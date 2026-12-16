@@ -220,11 +220,12 @@ void main(){
   float asp = uRes.x / uRes.y, t = uTime;
   vec2 ip; float edge = 1.0;
   if (uBand > 0.5) {
-    // inside a band: the picture is anchored right, so the hole runs off the band's right edge,
-    // and shows the arc's top down to the lower ring (0.76 of its height)
-    float Vh = 0.76, Iw = IA / Vh;
-    ip = vec2((uv.x * asp - (asp - Iw)) / Iw, (uv.y - 0.5) * Vh + 0.57);
-    edge = smoothstep(0.0, 0.16, ip.x);
+    // inside a band: the picture, black sky and all, is anchored right so the hole runs off the band's right edge.
+    // It spans the right 44% of a wide band (less of a narrow one, so the hole stays in view) and fades into the band on its left.
+    float Iw = clamp(asp * 0.44, 1.7, 2.6), Vh = IA / Iw;
+    float cy = mix(0.57, 0.4, (Iw - 1.7) / 0.9);            // wide bands show the middle: the hole down to the black under the ring
+    ip = vec2((uv.x * asp - (asp - Iw)) / Iw, (uv.y - 0.5) * Vh + cy);
+    edge = smoothstep(0.0, 0.14, ip.x);
   } else {
     vec2 lean = (uMouse - 0.5) * vec2(0.012, 0.01);
     ip = asp >= IA ? vec2(uv.x * 0.985 + 0.0075, (uv.y - 0.5) * IA / asp * 0.985 + 0.55)
@@ -245,9 +246,8 @@ void main(){
   L *= 1.0 - s.b * (1.0 - tw) * 0.85;
 
   if (uBand > 0.5) {
-    // the light lies over the band colour and the hole darkens it
-    float al = clamp(max(L * 1.05, s.g * 0.94), 0.0, 1.0) * edge;
-    o = vec4(vec3(L) * edge, al);
+    // the picture covers the band colour, its black included, and fades into it on the left
+    o = vec4(vec3(L) * edge, edge);
     return;
   }
   vec3 col = mix(vec3(L), L * INK, 0.25);
