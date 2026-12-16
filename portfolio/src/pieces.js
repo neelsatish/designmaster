@@ -1,13 +1,12 @@
 // The four effect pieces, each a WebGL2 fragment shader drawn at 16:10:
 // - glyphs:  an ASCII icon set. Four lit, detailed 3D icons turning under a fixed light, rebuilt from a 16-step glyph ramp.
 // - moss:    an organic style study. Moss on driftwood on warm beige, lit by a point light that follows the cursor.
-// - topo:   a terrain scan loop. Contour lines of a slowly shifting terrain, with a scan beam that lights them up.
-// - horizon: a game title screen. Neel's black hole reference, mapped in 1:1, with drifting matter and twinkling stars.
+// - sun:     a retro sunset loop. A striped sun behind a ridge, over a perspective grid that rolls toward you.
+// - horizon: a game title screen. A pixel-art black hole in black and white, off the right edge.
 // Each card is a small widget that runs its piece live while it is on screen; clicking it expands it into the
 // project page, which runs it full size. Reduced motion shows a still frame (it moves only under the cursor).
 
 import mossUrl from './pieces/moss.webp';
-import holeUrl from './pieces/blackhole.webp';
 
 const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -148,105 +147,199 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-/* ---------- survey: topographic terrain scan ---------- */
-// A slowly shifting terrain drawn as contour lines, every fifth one an index line. A scan beam sweeps across:
-// the lines it passes light up, then fade back. The cursor raises a hill under it.
-const TOPO = HEAD + `
-float fbm3(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ s += a * vn(p); p = p * 2.1 + 1.3; a *= 0.45; } return s; }
-float height(vec2 p, float t){                 // smooth terrain: few octaves, so the contours run long and clean
-  vec2 w = vec2(fbm3(p * 0.5 + vec2(t * 0.02, 0.0)), fbm3(p * 0.5 + vec2(5.2, -t * 0.015)));
-  return fbm3(p * 0.55 + (w - 0.5) * 1.4 + vec2(t * 0.012, 0.0)) * 1.6;
-}
-float lines(float v, float w){                 // anti-aliased contour lines of v, w pixels wide
-  float d = abs(fract(v - 0.5) - 0.5) / max(fwidth(v), 1e-4);
-  return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, d);
+/* ---------- nightdrive: retro sunset grid ---------- */
+// A striped sun sinking behind a ridge, over a perspective grid that rolls toward you. Stripe colours only:
+// the sun runs gold to red, the ground is navy, the grid is gold. The cursor steers the road a little.
+const SUN = HEAD + `
+float gridAA(float v, float w){ float d = abs(fract(v - 0.5) - 0.5) / max(fwidth(v), 1e-4); return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, d); }
+float ridge(float x){                          // mountain silhouette height above the horizon
+  float r = 0.0, a = 0.5, f = 1.3;
+  for (int i = 0; i < 4; i++){ r += a * abs(sin(x * f + float(i) * 1.7) + 0.6 * sin(x * f * 2.3 + float(i))); a *= 0.5; f *= 2.1; }
+  return r;
 }
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime;
-  float k = mix(2.6, 1.7, uBand);                          // terrain scale: one screen height spans k units
-  vec2 p = vec2(uv.x * asp, uv.y) * k + vec2(3.0, 1.0);
-  vec2 m = vec2(uMouse.x * asp, uMouse.y) * k + vec2(3.0, 1.0);
-  float h = height(p, t) + 0.35 * uHover * exp(-dot(p - m, p - m) * 2.2);
-  float N = mix(18.0, 12.0, uBand);
-  float minor = lines(h * N, 1.0);
-  float major = lines(h * N / 5.0, 2.0);
-  // the scan beam sweeps left to right every 9 s; lines behind it glow, then fade
-  float sx = fract(t / 9.0) * 1.3 - 0.15;
-  float behind = uv.x < sx ? exp(-(sx - uv.x) * 5.0) : 0.0;
-  float beam = exp(-pow((uv.x - sx) * uRes.x / 3.0, 2.0));
-  float glow = exp(-abs(uv.x - sx) * uRes.x / 40.0);
-  float lit = 0.35 + 0.65 * behind;
-  // ticks along the beam: survey marks where it crosses an index line
-  float mark = major * beam;
+  float hz = mix(0.4, 0.42, uBand);                        // the horizon
+  vec2 p = vec2(uv.x * asp, uv.y);
+  float R = mix(0.3, 0.44, uBand);
+  vec2 sc = vec2(mix(asp * 0.64, asp - 1.05, uBand), hz + R * 0.42);
+  vec4 c = vec4(0.0);                                      // premultiplied colour, over the band or the sky
 
-  if (uBand > 0.5) {
-    // inside the band: light lines over the orange (screen), brightest just behind the beam
-    vec3 c = INK * (minor * 0.22 + major * 0.5) * lit + INK * (beam * 0.55 + glow * 0.12) + INK * mark;
-    o = vec4(c, 1.0);
-    return;
+  if (uv.y > hz) {
+    // the page has its own sky: navy at the top, warm at the horizon, with a few stars
+    if (uBand < 0.5) {
+      vec3 sky = mix(vec3(0.85, 0.32, 0.2) * 0.5, vec3(0.03, 0.04, 0.09), smoothstep(hz, 1.0, uv.y));
+      vec2 g = floor(fc / 3.0);
+      sky += INK * step(0.997, h21(g)) * smoothstep(hz + 0.15, 1.0, uv.y) * (0.6 + 0.4 * sin(t * 2.0 + h21(g + 1.0) * 30.0));
+      c = vec4(sky, 1.0);
+    }
+    // the sun's glow
+    float d = length(p - sc);
+    float halo = exp(-max(d - R, 0.0) * 6.0) * 0.35 * smoothstep(R * 1.6, R, d);
+    c.rgb += ORNG * halo; c.a = max(c.a, halo * 0.6);
+    // the sun: gold at the top to red at the bottom, cut by stripes that widen toward the horizon and drift down
+    if (d < R) {
+      float y = (p.y - (sc.y - R)) / (2.0 * R);            // 0 bottom .. 1 top
+      vec3 sun = mix(RED, GOLD, smoothstep(0.05, 0.85, y));
+      float band = (sc.y - p.y) / R;                       // >0 in the lower half
+      float gaps = 0.0;
+      if (band > -0.6) {                                   // from just above the middle down
+        float f = fract(band * 6.0 + t * 0.35);
+        gaps = step(f, clamp(0.06 + (band + 0.6) * 0.32, 0.0, 0.7));
+      }
+      float edge = smoothstep(R, R - 1.5 / uRes.y, d);
+      float a = edge * (1.0 - gaps);
+      c = mix(c, vec4(sun, 1.0), a);
+    }
+    // the ridge, in front of the sun
+    float rh = hz + ridge(p.x * 2.2 + 3.0) * mix(0.07, 0.09, uBand) * smoothstep(0.0, 0.6, abs(p.x - sc.x) * 0.9 + 0.25);
+    if (uv.y < rh) {
+      float rim = exp(-(rh - uv.y) * uRes.y / 2.0);
+      vec3 m = mix(NAVY * 0.35, GOLD, rim * 0.8);
+      c = vec4(m, 1.0);
+    }
+  } else {
+    // the ground: a navy floor and a gold grid in perspective that rolls toward the viewer
+    float dy = hz - uv.y;
+    float z = 0.35 / max(dy, 1e-3);
+    float steer = (uMouse.x - 0.5) * 0.6 * (1.0 - uBand);
+    float gx = (p.x - sc.x - steer) * z * 2.4;
+    float gz = z * 1.2 + t * 1.6;
+    float l = max(gridAA(gx, 1.2), gridAA(gz, 1.2));
+    float fade = smoothstep(0.0, 0.12, dy);                // lines melt into the horizon haze
+    vec3 floorc = mix(NAVY * 0.25, NAVY * 0.55, smoothstep(0.0, hz, dy));
+    vec3 col = floorc + GOLD * l * fade * 0.9 + ORNG * exp(-dy * 30.0) * 0.5;
+    // the sun's reflection on the floor
+    col += ORNG * 0.25 * exp(-abs(p.x - sc.x) * 3.0) * exp(-dy * 6.0);
+    c = vec4(col, 1.0);
   }
-  vec3 bg = mix(vec3(0.035, 0.035, 0.06), vec3(0.07, 0.045, 0.04), uv.y);
-  vec3 col = bg + ORNG * minor * 0.55 * lit + GOLD * major * 0.95 * lit;
-  col += ORNG * (beam * 0.9 + glow * 0.18) + INK * mark;
-  // the title over the map, on a dark plate so the lines don't cross it
+
+  if (uBand > 0.5) { o = c; return; }
+  vec3 col = c.rgb;
+  // the title and the subtitle, on the sky
   vec4 tx = texture(uTex, uv) * uText;
-  col = mix(col, bg * 0.6, tx.b * 0.85);
   col = mix(col, INK, tx.r);
   col = mix(col, GOLD, tx.g);
-  col *= 1.0 - 0.3 * pow(length(uv - 0.5) * 1.1, 2.0);
+  col *= 1.0 - 0.25 * pow(length(uv - 0.5) * 1.1, 2.0);
   o = vec4(col, 1.0);
 }`;
 
 /* ---------- horizon: game title screen ---------- */
-// Neel's own black hole reference, mapped in pixel for pixel (src/pieces/blackhole.webp, the cursor painted out).
-// R is the picture, G the hole's shadow (measured from its dark pixels), B the stars. The shader only adds motion:
-// the matter drifts and shimmers along its streaks, the stars twinkle, and the page view leans a little with the cursor.
+// A pixel-art black hole, black and white: built in code to the structure of Neel's reference (thin photon ring,
+// lensed arc pouring into a wispy plume, the disc in front, a lower ring), then sampled once per art pixel and
+// dithered to one bit. Inside a band only the hole is filled black; the light lies over the band colour.
 const HORIZON = HEAD + `
-uniform sampler2D uImg;
-const float IA = 1600.0 / 1238.0;                         // the reference's aspect
-vec3 S(vec2 p){ return texture(uImg, p).rgb; }
-void main(){
-  vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
-  float asp = uRes.x / uRes.y, t = uTime;
-  vec2 ip; float edge = 1.0;
-  if (uBand > 0.5) {
-    // inside a band: the picture, black sky and all, is anchored right so the hole runs off the band's right edge.
-    // It spans the right 44% of a wide band (less of a narrow one, so the hole stays in view) and fades into the band on its left.
-    float Iw = clamp(asp * 0.44, 1.7, 2.6), Vh = IA / Iw;
-    float cy = mix(0.57, 0.4, (Iw - 1.7) / 0.9);            // wide bands show the middle: the hole down to the black under the ring
-    ip = vec2((uv.x * asp - (asp - Iw)) / Iw, (uv.y - 0.5) * Vh + cy);
-    edge = smoothstep(0.0, 0.14, ip.x);
-  } else {
-    vec2 lean = (uMouse - 0.5) * vec2(0.012, 0.01);
-    ip = asp >= IA ? vec2(uv.x * 0.985 + 0.0075, (uv.y - 0.5) * IA / asp * 0.985 + 0.55)
-                   : vec2((uv.x - 1.0) * asp / IA * 0.985 + 0.9925, uv.y * 0.985 + 0.0075);
-    ip += lean;
+vec3 stars(vec2 q){
+  vec3 c = vec3(0.0);
+  for (int l = 0; l < 2; l++) {
+    float sc = l == 0 ? 40.0 : 90.0;
+    vec2 g = floor(q * sc), f = fract(q * sc);
+    float h = h21(g + float(l) * 7.0);
+    if (h > (l == 0 ? 0.86 : 0.75)) {
+      vec2 sp = h22(g) * 0.8 + 0.1;
+      float tw = 0.7 + 0.3 * sin(uTime * (1.0 + h * 3.0) + h * 40.0);
+      c += mix(NAVYHI, INK, h) * exp(-pow(length(f - sp) * sc, 2.0) * 0.9) * tw * (l == 0 ? 1.0 : 0.6);
+    }
   }
-  if (ip.x < 0.0 || ip.y < 0.0 || ip.y > 1.0) { o = uBand > 0.5 ? vec4(0.0) : vec4(0.0, 0.0, 0.0, 1.0); return; }
+  return c;
+}
+// Matched to Neel's reference, measured in units of the thin photon ring's radius (1.0):
+// - a thin, crisp photon ring (r 1.0) with the hole's dark inside a larger shadow (r 1.4);
+// - a thick, streaky lensed arc over the top-left (r 1.4 to 1.95) that pours down into the disc;
+// - the disc crossing in front of the shadow's lower part, its top edge sharp, fanning out to the lower left
+//   into a long, wispy, turbulent plume;
+// - a thick lensed ring underneath (r 1.28 to 1.5), behind the disc.
+float wisps(vec2 p, float t){                  // streaky, turbulent texture; x runs along the flow
+  vec2 w = vec2(fbm(p * vec2(0.6, 2.0) + vec2(t * 0.05, 0.0)), fbm(p * vec2(0.6, 2.0) + 7.3));
+  return fbm(p + (w - 0.5) * vec2(1.2, 0.5));
+}
+float bayer(vec2 p){
+  const float m[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+  ivec2 q = ivec2(mod(p, 4.0));
+  return (m[q.y * 4 + q.x] + 0.5) / 16.0;
+}
+void main(){
+  // pixel art: the scene is sampled once per art pixel (about 3 CSS px), then dithered to black and white
+  float P = max(2.0, floor(uRes.y / mix(230.0, 66.0, uBand)));
+  vec2 cell = floor(gl_FragCoord.xy / P);
+  vec2 fc = (cell + 0.5) * P, uv = fc / uRes;
+  float asp = uRes.x / uRes.y, t = uTime;
+  // scale and place: the thin ring is 0.3 of the height on the page, 0.42 inside a band; the hole runs off the right
+  float U = mix(0.3, 0.36, uBand);
+  vec2 cen = mix(vec2(asp * 0.9, 0.62), vec2(asp - U * 1.25, 0.5), uBand);
+  vec2 c = (uMouse - 0.5) * vec2(0.04, 0.03) * (1.0 - uBand);
+  vec2 n = (vec2(uv.x * asp, uv.y) - cen - c) / U;          // in ring radii, y up
+  float r = length(n), a = atan(n.y, n.x);                 // a: 0 right, pi/2 top, pi left
 
-  // motion: the matter drifts a few pixels along its flow and shimmers; the hole and the sky stay still
-  vec3 b = S(ip);
-  float matter = smoothstep(0.05, 0.3, b.r) * (1.0 - b.g);
-  vec2 fl = vec2(fbm(ip * vec2(5.0, 14.0) + vec2(-t * 0.12, 0.0)), fbm(ip * vec2(5.0, 14.0) + vec2(3.1, t * 0.05))) - 0.5;
-  vec3 s = S(ip + fl * 0.004 * matter);
-  float L = s.r;
-  float sh = fbm(vec2(ip.x * 6.0 + t * 0.09, ip.y * 36.0 - ip.x * 9.0));
-  L *= mix(1.0, 0.86 + 0.3 * sh, matter);
-  float tw = smoothstep(0.25, 0.75, vn(ip * vec2(260.0, 200.0) + vec2(t * 0.9, t * 0.4)));   // smooth, so no cell edges show
-  L *= 1.0 - s.b * (1.0 - tw) * 0.85;
+  // stars (page only), a little bent near the hole
+  vec2 q = vec2(uv.x * asp, uv.y) + n / max(r * r, 1.0) * 0.02;
+  vec3 col = stars(q * 1.4 + 2.0) * (1.0 - uBand) * 0.8 + vec3(0.012, 0.012, 0.018) * (1.0 - uBand);
 
+  // the shadow
+  float shadow = smoothstep(1.43, 1.38, r);
+
+  // the lower lensed ring, behind the disc
+  float lowA = smoothstep(-0.05, -0.35, n.y / max(r, 1e-3));
+  float lowR = smoothstep(1.26, 1.31, r) * smoothstep(1.52, 1.44, r);
+  float lowT = 0.75 + 0.25 * fbm(vec2(a * 10.0 - t * 0.2, r * 30.0));
+  float lower = lowR * lowA * lowT * (0.75 + 0.25 * smoothstep(1.3, 1.42, r));
+
+  // the arc over the top: thick, brightest on its inner edge, streaked along its length; it widens where it meets the disc
+  float a2 = a < 0.0 ? a + 6.283 : a;                     // 0..2pi, so the arc runs on past the left side
+  float aa = clamp((a2 - 1.2) / (3.55 - 1.2), 0.0, 1.0);    // 0 near the top, 1 where it pours into the disc (lower left)
+  float outer = 1.9 + 0.35 * smoothstep(0.6, 1.0, aa);
+  float arcR = smoothstep(1.38, 1.43, r) * smoothstep(outer, outer - 0.45, r);
+  float arcA = smoothstep(0.55, 1.35, a2) * smoothstep(3.95, 3.45, a2);
+  float arcT = wisps(vec2(a2 * 6.0 - t * 0.12, r * 7.0), t);
+  float arcInner = exp(-(r - 1.4) * 2.2);
+  float arc = arcR * arcA * (0.35 + 0.75 * arcT) * (0.45 + 0.75 * arcInner);
+
+  // the disc and its plume: a band below a sharp top edge, fanning out to the lower left
+  float x = n.x;
+  float droop = 1.0;                      // inside a band the plume stays flatter, so it fits
+  float top = -0.18 + 0.11 * x + 0.2 * droop * min(x + 1.4, 0.0);
+  float yc = -0.46 + 0.1 * x + 0.3 * droop * min(x + 1.2, 0.0);
+  float hw = 0.27 + 0.3 * droop * max(-x - 1.2, 0.0);
+  float across = (n.y - yc) / hw;                          // -1 bottom .. 1 top
+  float crisp = mix(0.015, 0.25, smoothstep(-1.4, -3.5, x)); // the top edge is sharp near the hole, soft far out
+  float body = smoothstep(top + crisp, top - crisp, n.y) * smoothstep(-1.25, -0.5, across);
+  float reach = smoothstep(-4.6, -1.6, x) * smoothstep(1.9, 1.2, x);
+  float plumeT = wisps(vec2(x * 1.3 + t * 0.08, across * 2.8 + x * 0.5), t) * 0.6 + wisps(vec2(x * 4.0 - t * 0.1, across * 6.0) + 5.0, t) * 0.4;
+  float blot = smoothstep(0.62, 0.45, fbm(vec2(x * 2.2, across * 3.0) + 11.0));   // darker clumps
+  float lit = 0.45 + 0.55 * smoothstep(-0.6, 0.9, across);                         // brighter toward its top edge
+  float hot = exp(-pow((x + 0.9) / 0.9, 2.0)) * 0.5;                              // where the arc pours in
+  float disc = body * reach * (0.3 + 0.8 * plumeT) * (0.55 + 0.45 * blot) * (lit + hot);
+  // fine streaks along the disc near the hole
+  disc *= 0.88 + 0.12 * sin(n.y * 70.0 + x * 5.0 + fbm(vec2(x * 3.0, n.y * 14.0)) * 9.0);
+
+  // the thin photon ring
+  float ring = exp(-pow((r - 1.0) / 0.006, 2.0)) * 0.9;
+
+  // compose: shadow over the sky, lower ring and arc around it, the disc in front, the thin ring on top
+  vec3 W = mix(INK, vec3(1.0), 0.4);
+  col = col * (1.0 - shadow);
+  col += W * lower * (1.0 - smoothstep(0.0, 0.6, disc));
+  col += W * arc;
+  col = mix(col, W * disc * 1.15, clamp(body * reach * 0.92, 0.0, 1.0));
+  col += W * ring * (1.0 - clamp(body * reach, 0.0, 1.0) * 0.6);
+  col = min(col, vec3(1.2));
+
+  // one bit per art pixel: white where the light beats the ordered dither, black in the hole, else nothing
+  float l = clamp(max(max(col.r, col.g), col.b) * mix(1.1, 1.6, uBand), 0.0, 1.0);
+  float on = step(bayer(cell), l * 1.2 - 0.05);
+  // the hole: the shadow's whole disc, and the dark under the disc inside the lower ring, filled black
+  float hole = step(r, 1.41);
   if (uBand > 0.5) {
-    // the picture covers the band colour, its black included, and fades into it on the left
-    o = vec4(vec3(L) * edge, edge);
+    o = on > 0.5 ? vec4(vec3(0.96), 1.0) : hole > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0);
     return;
   }
-  vec3 col = mix(vec3(L), L * INK, 0.25);
+  vec3 c2 = on > 0.5 ? vec3(0.96) : vec3(0.0);
   // the title and a blinking prompt
-  vec4 tx = texture(uTex, uv) * uText;
-  col = mix(col, INK, tx.r);
-  col = mix(col, GOLD, tx.g * step(0.5, fract(t * 0.8)));
-  o = vec4(col, 1.0);
+  vec4 tx = texture(uTex, gl_FragCoord.xy / uRes) * uText;
+  c2 = mix(c2, INK, tx.r);
+  c2 = mix(c2, GOLD, tx.g * step(0.5, fract(t * 0.8)));
+  o = vec4(c2, 1.0);
 }`;
 
 /* ---------- textures ---------- */
@@ -260,16 +353,15 @@ function glyphAtlas() {
   [...ramp].forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
   return c;
 }
-function topoText() {
+function sunText() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#00f'; x.filter = 'blur(28px)'; x.fillRect(90, 250, 760, 300); x.filter = 'none';   // the dark plate (blue)
   x.textBaseline = 'alphabetic'; x.fillStyle = '#f00';
-  x.font = '800 120px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
-  x.fillText('SURVEY', 110, 420);
+  x.font = '800 112px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
+  x.fillText('NIGHTDRIVE', 110, 250);
   x.font = '500 22px "JetBrains Mono Variable", monospace'; x.letterSpacing = '4px'; x.fillStyle = '#0f0';
-  x.fillText('TERRAIN SCAN  ·  CONTOUR 20 M', 114, 480);
+  x.fillText('A SUNSET LOOP  ·  12 S', 114, 310);
   return c;
 }
 function horizonText() {
@@ -292,8 +384,8 @@ const loadMoss = () => load(mossUrl);
 const DEFS = {
   glyphs: { frag: GLYPHS, tex: async () => glyphAtlas(), t: 2.2 },
   moss: { frag: MOSS, tex: loadMoss, t: 0, imgAsp: 1344 / 756 },
-  topo: { frag: TOPO, tex: async () => topoText(), t: 4.0 },
-  horizon: { frag: HORIZON, tex: async () => horizonText(), img: () => load(holeUrl), t: 5.5 },
+  sun: { frag: SUN, tex: async () => sunText(), t: 4.0 },
+  horizon: { frag: HORIZON, tex: async () => horizonText(), t: 5.5 },
 };
 export const pieceKeys = Object.keys(DEFS);
 

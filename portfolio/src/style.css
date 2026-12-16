@@ -153,8 +153,8 @@ h1 {
 }
 /* the moss sits on beige, so it is multiplied into the gold instead of screened */
 .band-art .fit-moss { mix-blend-mode: multiply; opacity: 1; }
-/* the survey lines are light on black, screened over the orange */
-.band-art .fit-topo { mix-blend-mode: screen; opacity: 1; }
+/* the sunset draws its own sun and ground over the orange sky */
+.band-art .fit-sun { mix-blend-mode: normal; opacity: 1; }
 /* the black hole draws its own light and shadow over the band (premultiplied), so it blends normally */
 .band-art .fit-horizon { mix-blend-mode: normal; opacity: 1; }
 /* the moss photo keeps 16:10 and is cropped to the band */

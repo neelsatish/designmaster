@@ -76,7 +76,7 @@ $('#index').innerHTML = areas.map((a) => `
 /* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
 // Each band is a widget: the piece runs live across the whole coloured band (only while on screen), blended
 // with the band's colour; a light label box sits on the left. The band brightens on hover, and a click grows it
-// into the project page. The bands leave out the titles drawn into Survey and Event Horizon; the moss keeps 16:10.
+// into the project page. The bands leave out the titles drawn into Nightdrive and Event Horizon; the moss keeps 16:10.
 const BAND = { interfaces: 'var(--navy)', brands: 'var(--gold)', motion: 'var(--orange)', games: 'var(--red)' };
 $('.bands').innerHTML = areas.map((a) => {
   const p = byArea(a.id).find((x) => x.piece);

@@ -43,9 +43,9 @@ export const projects = [
   }),
   slot('brands', 2, 'Poster', 'poster'),
   piece('motion', 1, {
-    title: 'Survey', kind: 'Terrain scan', piece: 'topo',
-    line: 'A topographic map that never holds still: contour lines of a slowly shifting terrain, read by a sweeping scan beam.',
-    did: ['Drew the contours straight from a warped noise terrain, anti-aliased at any size, with every fifth line an index line.', 'A scan beam sweeps across every nine seconds; the lines it passes light up, then fade back.', 'The cursor raises a hill under it, and the lines flow around it.'],
+    title: 'Nightdrive', kind: 'Sunset loop', piece: 'sun',
+    line: 'A retro sunset in the stripe colours: a striped sun sinks behind a ridge while a gold grid rolls toward you.',
+    did: ['The sun runs gold to red, cut by stripes that widen toward the horizon and drift down through it.', 'The grid is drawn in true perspective and anti-aliased, so it stays crisp all the way to the haze.', 'On the full page the cursor steers the road.'],
     stack: ['WebGL shader', 'Claude'],
   }),
   slot('motion', 2, 'Loop', 'orbit'),
