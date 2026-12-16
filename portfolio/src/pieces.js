@@ -1,8 +1,8 @@
 // The four effect pieces, each a WebGL2 fragment shader drawn at 16:10:
-// - glyphs:  an ASCII icon set. Four lit 3D icons rebuilt from text glyphs, with colour fringing and scanlines.
+// - glyphs:  an ASCII icon set. Four lit, detailed 3D icons turning under a fixed light, rebuilt from a 16-step glyph ramp.
 // - moss:    an organic style study. Moss on driftwood on warm beige, lit by a point light that follows the cursor.
 // - kiln:    a light title loop. A furnace glow in the stripe colours, beams that run up the sides, embers.
-// - horizon: a game title screen. A black hole that bends the stars behind it, with a photon ring and infalling dust.
+// - horizon: a game title screen. A huge black hole off the right edge, matched to Neel's reference: lensed arc, wispy plume, rings.
 // Each card is a small widget that runs its piece live while it is on screen; clicking it expands it into the
 // project page, which runs it full size. Reduced motion shows a still frame (it moves only under the cursor).
 
@@ -43,17 +43,35 @@ float map(vec3 p, int k){
 }
 float shade(vec2 q, int k, float t){
   vec3 ro = vec3(0.0, 0.0, 2.6), rd = normalize(vec3(q, -1.9));
-  mat3 R = rot(t, (k == 2 ? 1.1 : 0.5) + 0.25 * sin(t * 0.7));
+  // each icon spins steadily about a fixed, slightly tilted axis; the light stays put, so the shading moves over it
+  mat3 R = rot(t, k == 2 ? 1.05 : k == 0 ? 0.35 : 0.42);
   float d = 0.0;
-  for (int i = 0; i < 44; i++) {
+  for (int i = 0; i < 56; i++) {
     vec3 p = R * (ro + rd * d);
     float s = map(p, k);
     if (s < 0.002) {
       vec2 e = vec2(0.003, 0.0);
       vec3 n = normalize(vec3(map(p + e.xyy, k) - map(p - e.xyy, k), map(p + e.yxy, k) - map(p - e.yxy, k), map(p + e.yyx, k) - map(p - e.yyx, k)));
       vec3 l = normalize(R * vec3(0.55, 0.65, 0.6)), v = normalize(R * -rd);
-      float dif = max(dot(n, l), 0.0), spec = pow(max(dot(reflect(-l, n), v), 0.0), 18.0);
-      return 0.14 + 0.72 * dif + 0.5 * spec;
+      float dif = max(dot(n, l), 0.0), spec = pow(max(dot(reflect(-l, n), v), 0.0), 24.0);
+      float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+      // surface detail, fixed to each icon, so you can see it turn
+      float det = 1.0;
+      if (k == 0) {
+        if (length(p) < 0.52) det = 0.72 + 0.28 * sin(p.y * 30.0 + 2.0 * sin(p.x * 5.0 + p.z * 4.0));   // cloud bands
+        else det = 0.6 + 0.4 * step(0.5, fract(length(p.xz) * 14.0));                                  // ring gaps
+      } else if (k == 1) {
+        vec3 a = abs(p);
+        float edge = min(min(abs(a.x - a.y), abs(a.y - a.z)), abs(a.z - a.x));
+        det = 0.55 + 0.45 * smoothstep(0.0, 0.06, edge);                                               // dark facet edges
+      } else if (k == 2) {
+        det = 0.7 + 0.3 * smoothstep(-0.2, 0.6, sin(atan(p.z, p.x) * 18.0));                           // ridges round the ring
+      } else {
+        vec3 g = abs(fract(p * 3.0 + 0.5) - 0.5);
+        float line = min(min(max(g.x, g.y), max(g.y, g.z)), max(g.z, g.x));
+        det = 0.6 + 0.4 * smoothstep(0.03, 0.08, min(min(g.x, g.y), g.z) + step(0.42, abs(p.x)) * step(0.42, abs(p.y)));  // panel grid
+      }
+      return (0.12 + 0.75 * dif) * det + 0.55 * spec + 0.25 * rim;
     }
     d += s; if (d > 5.0) break;
   }
@@ -61,10 +79,10 @@ float shade(vec2 q, int k, float t){
 }
 void main(){
   vec2 fc = gl_FragCoord.xy;
-  float cs = max(5.0, floor(uRes.y / mix(34.0, 17.0, uBand)));  // glyph cell, in px (bigger inside a band)
+  float cs = max(4.0, floor(uRes.y / mix(52.0, 24.0, uBand)));  // glyph cell, in px (bigger inside a band)
   vec2 cid = floor(fc / cs), inC = fract(fc / cs);
   // now and then a row slips sideways, like a bad signal
-  float slip = step(0.965, h21(vec2(cid.y, floor(uTime * 3.0)))) * (h21(cid.yy + floor(uTime * 3.0)) - 0.5) * 6.0;
+  float slip = step(0.988, h21(vec2(cid.y, floor(uTime * 3.0)))) * (h21(cid.yy + floor(uTime * 3.0)) - 0.5) * 6.0;
   vec2 cc = (cid + vec2(slip, 0.0) + 0.5) * cs;
   float phone = step(uRes.x / uRes.y, 3.2) * uBand;       // a band on a phone: room for two icons only
   float x0 = uRes.x * mix(0.3, 0.62, phone) * uBand;     // in a band, leave room for the label on the left
@@ -73,16 +91,18 @@ void main(){
   int k = int(clamp(floor((cc.x - x0) / w4), 0.0, nI - 1.0));
   vec2 ic = vec2(x0 + (float(k) + 0.5) * w4, uRes.y * 0.5);
   float sc = min(w4 * 0.86, uRes.y * 0.62);
-  float spin = uTime * 0.6 + float(k) * 1.4 + (uMouse.x - 0.5) * 2.0 * uHover;
-  float lum = pow(shade((cc - ic) / sc, k, spin), 0.8);
+  float spin = uTime * 0.7 + float(k) * 1.4 + (uMouse.x - 0.5) * 1.5 * uHover;
+  float sh = clamp(shade((cc - ic) / sc, k, spin), 0.0, 1.0);
+  float lum = sh > 0.001 ? pow(sh, 0.85) : 0.0;           // no pow(0): some GPUs return NaN
   vec3 tint = mix(k == 0 ? NAVYHI : k == 1 ? GOLD : k == 2 ? ORNG : REDHI, INK, uBand);
-  // glyph by brightness, from the atlas: " .:-=+*#%@"
-  float g = floor(clamp(lum, 0.0, 0.999) * 10.0);
-  float gx = (g + inC.x) / 10.0;
+  // glyph by brightness, from a 16-step ramp in the atlas
+  float g = lum > 0.0 ? 1.0 + floor(min(lum, 0.999) * 15.0) : 0.0;
+  float gx = (g + inC.x) / 16.0;
   float m = texture(uTex, vec2(gx, inC.y)).r;
-  float fr = 0.004 * (1.0 - uBand);                       // colour fringing (none inside a band: plain white)
+  float fr = 0.0025 * (1.0 - uBand);                       // colour fringing (none inside a band: plain white)
   float mr = texture(uTex, vec2(gx + fr, inC.y)).r, mb = texture(uTex, vec2(gx - fr, inC.y)).r;
-  vec3 col = vec3(mr, m, mb) * mix(tint, INK, smoothstep(0.65, 1.1, lum)) * (0.8 + 1.0 * lum);
+  float on = step(0.5, g);                                  // empty cells stay empty
+  vec3 col = vec3(mr, m, mb) * on * mix(tint, INK, smoothstep(0.65, 1.1, lum)) * (0.8 + 1.0 * lum);
   // a soft bloom behind the lit cells, so the icon reads from a distance
   col += tint * lum * 0.12;
   col *= 0.86 + 0.14 * sin(fc.y * 1.6);                   // scanlines
@@ -202,84 +222,90 @@ vec3 stars(vec2 q){
   }
   return c;
 }
-// the accretion disc's light at disc radius d (in hole radii) and angle a: hot inside, streaked, turning
-vec3 discLight(float d, float a, float side){
-  float t = uTime;
-  // crisp inner and outer edges, and ringlets, so the disc reads as a defined shape
-  float band = smoothstep(1.5, 1.56, d) * smoothstep(3.7, 3.55, d);
-  float rings = 0.72 + 0.28 * sin(d * 22.0) * sin(d * 7.0 + 1.0);
-  float gap = 1.0 - 0.75 * exp(-pow((d - 2.6) / 0.05, 2.0));           // one dark gap, like a ring division
-  float streak = (0.7 + 0.3 * fbm(vec2(a * 4.0 - t * 1.4 / d, d * 6.0))) * rings * gap;
-  float dop = 0.45 + 0.55 * smoothstep(-1.0, 1.0, side);          // the side turning toward us is brighter
-  float heat = smoothstep(3.6, 1.6, d);
-  vec3 c = mix(RED, ORNG, smoothstep(0.0, 0.5, heat));
-  c = mix(c, GOLD, smoothstep(0.4, 0.8, heat * dop));
-  c = mix(c, INK, smoothstep(0.75, 1.0, heat * dop));
-  return c * band * streak * dop * 1.6;
+// Matched to Neel's reference, measured in units of the thin photon ring's radius (1.0):
+// - a thin, crisp photon ring (r 1.0) with the hole's dark inside a larger shadow (r 1.4);
+// - a thick, streaky lensed arc over the top-left (r 1.4 to 1.95) that pours down into the disc;
+// - the disc crossing in front of the shadow's lower part, its top edge sharp, fanning out to the lower left
+//   into a long, wispy, turbulent plume;
+// - a thick lensed ring underneath (r 1.28 to 1.5), behind the disc.
+float wisps(vec2 p, float t){                  // streaky, turbulent texture; x runs along the flow
+  vec2 w = vec2(fbm(p * vec2(0.6, 2.0) + vec2(t * 0.05, 0.0)), fbm(p * vec2(0.6, 2.0) + 7.3));
+  return fbm(p + (w - 0.5) * vec2(1.2, 0.5));
 }
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime;
-  // centre: right of the title on the page, far right inside a band
-  float Rs = mix(0.15, 0.42, uBand);
-  // in a band the hole is big and runs off the right edge
-  vec2 cen = vec2(mix(0.6, 1.0 - Rs * 0.35 / asp, uBand), 0.5);
-  vec2 p = (uv - cen) * vec2(asp, 1.0);
-  vec2 c = (uMouse - 0.5) * vec2(0.06, 0.04) * (1.0 - uBand);
-  vec2 v = p - c; float r = length(v);
-  vec2 n = v / Rs;                                                  // in hole radii
-  float rn = length(n);
+  // scale and place: the thin ring is 0.3 of the height on the page, 0.42 inside a band; the hole runs off the right
+  float U = mix(0.3, 0.42, uBand);
+  vec2 cen = mix(vec2(asp * 0.9, 0.62), vec2(asp - U * 0.75, 0.58), uBand);
+  vec2 c = (uMouse - 0.5) * vec2(0.04, 0.03) * (1.0 - uBand);
+  vec2 n = (vec2(uv.x * asp, uv.y) - cen - c) / U;          // in ring radii, y up
+  float r = length(n), a = atan(n.y, n.x);                 // a: 0 right, pi/2 top, pi left
 
-  // the sky behind, pulled around the hole (lensing); in a band there is no sky, the band shows through
-  vec2 q = p + v / max(r, 1e-3) * (Rs * Rs * 1.6) / max(r, Rs * 0.5);
-  vec3 sky = vec3(0.02, 0.025, 0.06) + NAVY * 0.12 * fbm(q * 2.5 + 3.0) * smoothstep(1.2, 0.2, length(q)) + stars(q + 2.0);
-  vec3 col = sky * (1.0 - uBand);
+  // stars (page only), a little bent near the hole
+  vec2 q = vec2(uv.x * asp, uv.y) + n / max(r * r, 1.0) * 0.02;
+  vec3 col = stars(q * 1.4 + 2.0) * (1.0 - uBand) * 0.8 + vec3(0.012, 0.012, 0.018) * (1.0 - uBand);
 
-  // the disc, tilted almost edge-on. Its direct image: a thin ellipse through the hole
-  float k = mix(0.2, 0.3, uBand);                                   // how open the disc looks (0 is edge-on)
-  vec2 dn = vec2(n.x, n.y / k);
-  float dd = length(dn), da = atan(dn.y, dn.x);
-  float near = smoothstep(0.01, -0.01, n.y);
-  vec3 front = discLight(dd, da, -n.x) * near;                      // the near half, in front of the hole
-  vec3 back = discLight(dd, da, -n.x) * (1.0 - near);               // the far half, hidden by the hole
-  // the far half seen again over the top of the hole (and faintly under it), bent by gravity into an arc
-  float arcR = 1.0 + 0.55 * exp(-pow(n.x / 1.6, 2.0));
-  float arcBand = smoothstep(arcR - 0.02, arcR + 0.04, rn) * smoothstep(arcR + 0.42, arcR + 0.3, rn);
-  float top = smoothstep(-0.25, 0.35, n.y / max(rn, 1e-3));
-  vec3 arc = discLight(1.6 + (rn - 1.0) * 2.0, atan(n.y, n.x) * 2.0, -n.x) * arcBand * (top + 0.25 * (1.0 - top));
+  // the shadow
+  float shadow = smoothstep(1.43, 1.38, r);
 
-  float shadow = smoothstep(1.03, 0.97, rn);                        // the hole itself
-  float ring = exp(-pow((rn - 1.05) / 0.03, 2.0));                  // photon ring
-  vec3 light = arc + back * (1.0 - shadow) + ring * mix(GOLD, INK, 0.5) * 1.2;
-  col = col * (1.0 - shadow) + light;
-  col += front;                                                     // the near disc crosses in front of the shadow
-  // a faint glow round it all
-  float glow = exp(-max(rn - 1.0, 0.0) * 2.4) * 0.12;
-  col += mix(ORNG, GOLD, 0.5) * glow * (1.0 - shadow);
+  // the lower lensed ring, behind the disc
+  float lowA = smoothstep(-0.05, -0.35, n.y / max(r, 1e-3));
+  float lowR = smoothstep(1.26, 1.31, r) * smoothstep(1.52, 1.44, r);
+  float lowT = 0.75 + 0.25 * fbm(vec2(a * 10.0 - t * 0.2, r * 30.0));
+  float lower = lowR * lowA * lowT * (0.75 + 0.25 * smoothstep(1.3, 1.42, r));
 
-  // infalling dust: streaks that spiral in and vanish at the ring
-  for (int i = 0; i < 24; i++) {
-    float fi = float(i), life = fract(t * 0.12 + h21(vec2(fi, 1.0)));
-    float rad = mix(0.75, Rs * 1.05, pow(life, 1.4)), ang = h21(vec2(fi, 2.0)) * 6.283 + life * 2.6;
-    vec2 pos = c + rad * vec2(cos(ang), sin(ang) * 0.5);
-    vec2 tang = normalize(vec2(-sin(ang), cos(ang) * 0.5));
-    vec2 dd2 = p - pos; float al = dot(dd2, tang), of = dot(dd2, vec2(-tang.y, tang.x));
-    float streak = exp(-of * of * 9e4) * exp(-al * al * 900.0);
-    col += mix(INK, GOLD, h21(vec2(fi, 4.0))) * streak * smoothstep(0.0, 0.2, life) * smoothstep(1.0, 0.85, life) * 0.7;
-  }
+  // the arc over the top: thick, brightest on its inner edge, streaked along its length; it widens where it meets the disc
+  float a2 = a < 0.0 ? a + 6.283 : a;                     // 0..2pi, so the arc runs on past the left side
+  float aa = clamp((a2 - 1.2) / (3.55 - 1.2), 0.0, 1.0);    // 0 near the top, 1 where it pours into the disc (lower left)
+  float outer = 1.9 + 0.35 * smoothstep(0.6, 1.0, aa);
+  float arcR = smoothstep(1.38, 1.43, r) * smoothstep(outer, outer - 0.45, r);
+  float arcA = smoothstep(0.55, 1.35, a2) * smoothstep(3.95, 3.45, a2);
+  float arcT = wisps(vec2(a2 * 6.0 - t * 0.12, r * 7.0), t);
+  float arcInner = exp(-(r - 1.4) * 2.2);
+  float arc = arcR * arcA * (0.35 + 0.75 * arcT) * (0.45 + 0.75 * arcInner);
+
+  // the disc and its plume: a band below a sharp top edge, fanning out to the lower left
+  float x = n.x;
+  float droop = mix(1.0, 0.3, uBand);                      // inside a band the plume stays flatter, so it fits
+  float top = -0.18 + 0.11 * x + 0.2 * droop * min(x + 1.4, 0.0);
+  float yc = -0.46 + 0.1 * x + 0.3 * droop * min(x + 1.2, 0.0);
+  float hw = 0.27 + 0.3 * droop * max(-x - 1.2, 0.0);
+  float across = (n.y - yc) / hw;                          // -1 bottom .. 1 top
+  float crisp = mix(0.015, 0.25, smoothstep(-1.4, -3.5, x)); // the top edge is sharp near the hole, soft far out
+  float body = smoothstep(top + crisp, top - crisp, n.y) * smoothstep(-1.25, -0.5, across);
+  float reach = smoothstep(-4.6, -1.6, x) * smoothstep(1.9, 1.2, x);
+  float plumeT = wisps(vec2(x * 1.3 + t * 0.08, across * 2.8 + x * 0.5), t) * 0.6 + wisps(vec2(x * 4.0 - t * 0.1, across * 6.0) + 5.0, t) * 0.4;
+  float blot = smoothstep(0.62, 0.45, fbm(vec2(x * 2.2, across * 3.0) + 11.0));   // darker clumps
+  float lit = 0.45 + 0.55 * smoothstep(-0.6, 0.9, across);                         // brighter toward its top edge
+  float hot = exp(-pow((x + 0.9) / 0.9, 2.0)) * 0.5;                              // where the arc pours in
+  float disc = body * reach * (0.3 + 0.8 * plumeT) * (0.55 + 0.45 * blot) * (lit + hot);
+  // fine streaks along the disc near the hole
+  disc *= 0.88 + 0.12 * sin(n.y * 70.0 + x * 5.0 + fbm(vec2(x * 3.0, n.y * 14.0)) * 9.0);
+
+  // the thin photon ring
+  float ring = exp(-pow((r - 1.0) / 0.006, 2.0)) * 0.9;
+
+  // compose: shadow over the sky, lower ring and arc around it, the disc in front, the thin ring on top
+  vec3 W = mix(INK, vec3(1.0), 0.4);
+  col = col * (1.0 - shadow);
+  col += W * lower * (1.0 - smoothstep(0.0, 0.6, disc));
+  col += W * arc;
+  col = mix(col, W * disc * 1.15, clamp(body * reach * 0.92, 0.0, 1.0));
+  col += W * ring * (1.0 - clamp(body * reach, 0.0, 1.0) * 0.6);
+  col = min(col, vec3(1.2));
 
   if (uBand > 0.5) {
-    // inside a band: light adds on top of the band colour, and the hole darkens it
-    float a = clamp(max(max(col.r, col.g), col.b) * 1.1 + shadow * 0.92, 0.0, 1.0);
-    o = vec4(col, a);
+    // inside a band: the light lies over the band colour and the hole darkens it
+    float al = clamp(max(max(col.r, col.g), col.b) * 1.05 + shadow * 0.94 * (1.0 - body * reach), 0.0, 1.0);
+    o = vec4(col, al);
     return;
   }
   // the title and a blinking prompt
   vec4 tx = texture(uTex, uv) * uText;
   col = mix(col, INK, tx.r);
   col = mix(col, GOLD, tx.g * step(0.5, fract(t * 0.8)));
-  col *= 1.0 - 0.4 * pow(length(uv - 0.5) * 1.3, 2.0);
-  col *= 0.94 + 0.06 * sin(fc.y * 1.4);
+  col *= 1.0 - 0.35 * pow(length(uv - vec2(0.6, 0.5)) * 1.2, 2.0);
   col += grain(fc) * 0.03;
   o = vec4(col, 1.0);
 }`;
@@ -287,11 +313,12 @@ void main(){
 /* ---------- textures ---------- */
 const W = 1600, H = 1000; // every piece is 16:10; text textures are drawn at this size
 function glyphAtlas() {
-  const c = document.createElement('canvas'); c.width = 640; c.height = 64;
+  const ramp = " .'`,:;-=+*ox#%@";                       // 16 steps, dark to bright
+  const c = document.createElement('canvas'); c.width = 64 * ramp.length; c.height = 64;
   const x = c.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, 640, 64);
-  x.fillStyle = '#fff'; x.font = '600 52px "JetBrains Mono Variable", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  [...' .:-=+*#%@'].forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
+  x.fillStyle = '#000'; x.fillRect(0, 0, c.width, 64);
+  x.fillStyle = '#fff'; x.font = '700 50px "JetBrains Mono Variable", monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  [...ramp].forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
   return c;
 }
 function kilnText() {
