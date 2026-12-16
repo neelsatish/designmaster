@@ -1,0 +1,15 @@
+{
+  "name": "cyberpunk2077",
+  "slug": "cyberpunk2077",
+  "created": "2026-12-16",
+  "base_style": "Cyberpunk HUD",
+  "current": 1,
+  "versions": [
+    {
+      "v": 1,
+      "status": "draft",
+      "created": "2026-12-16"
+    }
+  ],
+  "test": true
+}

@@ -23,6 +23,8 @@ A **design rule** is a named, versioned style file the person made with the skil
 - **The person asks to define, set up or save their style**, or says "quiz me": run the **Design rule builder** (`vault.py note "Design rule builder"`). It covers the quiz, the references, naming, the detailed `RULE.md`, the six-screen preview (an image model or a small site), changes, and lock-in.
 - **No rule exists and the prompt names no look:** offer it in one line ("A 2-minute style quiz first, or should I one-shot from the vault?") and follow the answer.
 
+**Test rules** (marked TEST in `rule.py list`, with a banner in the rule) are trials. Never apply one, offer one, or count it as "a locked rule that fits" unless the person names it in that request.
+
 `python <skill>/scripts/rule.py list` shows the rules, and `rule.py --help` lists every command. A finished example is in the repo under `examples/designmaster/`.
 
 ## The loop

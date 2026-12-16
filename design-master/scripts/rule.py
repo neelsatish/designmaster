@@ -3,7 +3,8 @@
 
   python scripts/rule.py init                              create ./designmaster/ (rules live in designmaster/rules/)
   python scripts/rule.py swatches                          write designmaster/quiz.html: the quiz directions, drawn live
-  python scripts/rule.py new "<Name>" [--base-style S]     start <slug>/v1/RULE.md from the template (a draft)
+  python scripts/rule.py new "<Name>" [--base-style S] [--test]   start <slug>/v1/RULE.md (a draft); --test marks a trial rule
+  python scripts/rule.py test <slug> [--off]               mark a rule as a test (never applied unless named), or clear it
   python scripts/rule.py list                              every rule with its current version and status
   python scripts/rule.py path <slug>                       print the current RULE.md path
   python scripts/rule.py check <slug>                      required tokens, contrast, TODOs, edits to a locked version
@@ -41,6 +42,7 @@ A locked version is never edited. Changes go into a new version (`rule.py bump`)
 To use a rule, say "use <rule name>" in any design prompt.
 """
 
+TEST_LINE = "> **TEST RULE.** Made to try out the skill. Never apply it to any other work unless the person names it in that request."
 today = lambda: datetime.date.today().isoformat()
 slugify = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-") or "rule"
 sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
@@ -139,7 +141,7 @@ def cmd_init(rules):
     print(f"Ready: {rules.root.resolve()}")
 
 
-def cmd_new(rules, name, base):
+def cmd_new(rules, name, base, test=False):
     cmd_init(rules)
     slug = slugify(name)
     if rules.meta_path(slug).exists():
@@ -151,7 +153,10 @@ def cmd_new(rules, name, base):
     body = re.sub(r"\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]", r"\1", body)  # wikilinks -> plain text
     body = body.replace("{{NAME}}", name).replace("{{VERSION}}", "1").replace("{{DATE}}", today()).replace("{{BASE_STYLE}}", base or "TODO")
     (v1 / "RULE.md").write_text(body, encoding="utf-8")
-    rules.save({"name": name, "slug": slug, "created": today(), "base_style": base, "current": 1,
+    if test:
+        body = body.replace("**Status:**", TEST_LINE + "\n\n**Status:**", 1)
+        (v1 / "RULE.md").write_text(body, encoding="utf-8")
+    rules.save({"name": name, "slug": slug, "created": today(), "base_style": base, "current": 1, "test": test,
                 "versions": [{"v": 1, "status": "draft", "created": today()}]})
     print(v1 / "RULE.md")
 
@@ -163,7 +168,7 @@ def cmd_list(rules):
     for p in sorted(rules.dir.glob("*/rule.json")):
         m = json.loads(p.read_text(encoding="utf-8"))
         v = next(x for x in m["versions"] if x["v"] == m["current"])
-        print(f"{m['slug']:24} {m['name']:28} v{m['current']}  {v['status']}  base: {m.get('base_style') or '-'}")
+        print(f"{m['slug']:24} {m['name']:28} v{m['current']}  {v['status']}{'  TEST' if m.get('test') else ''}  base: {m.get('base_style') or '-'}")
         rows += 1
     if not rows:
         print("No rules yet. Start one with the Design rule builder.")
@@ -228,6 +233,19 @@ def cmd_lock(rules, m):
     v.update(status="locked", locked=today(), sha256=sha(path))
     rules.save(m)
     print(f"Locked {m['name']} v{v['v']}. Say 'use {m['name']}' in any design prompt.")
+
+
+def cmd_test(rules, m, on):
+    """Flag a rule as a test. The flag lives in rule.json (and a banner in the draft RULE.md), so a locked version is not edited."""
+    m["test"] = on
+    rules.save(m)
+    p = rules.vdir(m) / "RULE.md"
+    if rules.cur(m)["status"] == "draft":
+        text = p.read_text(encoding="utf-8").replace(TEST_LINE + "\n\n", "")
+        if on:
+            text = text.replace("**Status:**", TEST_LINE + "\n\n**Status:**", 1)
+        p.write_text(text, encoding="utf-8")
+    print(f"{m['name']}: test {'on' if on else 'off'}" + (" (never applied unless named)" if on else ""))
 
 
 def cmd_bump(rules, m):
@@ -295,7 +313,8 @@ def main():
     ap.add_argument("--root", default="designmaster")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init"); sub.add_parser("list"); sub.add_parser("swatches")
-    n = sub.add_parser("new"); n.add_argument("name"); n.add_argument("--base-style")
+    n = sub.add_parser("new"); n.add_argument("name"); n.add_argument("--base-style"); n.add_argument("--test", action="store_true")
+    t = sub.add_parser("test"); t.add_argument("slug"); t.add_argument("--off", action="store_true")
     for c in ("path", "check", "prompt", "lock", "bump"):
         sub.add_parser(c).add_argument("slug")
     p = sub.add_parser("preview"); p.add_argument("slug")
@@ -306,7 +325,7 @@ def main():
     if a.cmd == "init": cmd_init(r)
     elif a.cmd == "list": cmd_list(r)
     elif a.cmd == "swatches": cmd_swatches(r)
-    elif a.cmd == "new": cmd_new(r, a.name, a.base_style)
+    elif a.cmd == "new": cmd_new(r, a.name, a.base_style, a.test)
     else:
         m = r.load(a.slug)
         if a.cmd == "path": print(r.vdir(m) / "RULE.md")
@@ -315,6 +334,7 @@ def main():
         elif a.cmd == "prompt": cmd_prompt(r, m)
         elif a.cmd == "lock": cmd_lock(r, m)
         elif a.cmd == "bump": cmd_bump(r, m)
+        elif a.cmd == "test": cmd_test(r, m, not a.off)
 
 
 if __name__ == "__main__":

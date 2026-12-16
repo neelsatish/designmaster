@@ -152,6 +152,8 @@ def cmd_pack(v, brief, style=None, product=None, video=False, max_chars=60000, r
         cur = max(locked, key=lambda x: x["v"]) if locked else next(x for x in meta["versions"] if x["v"] == meta["current"])
         rule_text = (rd / meta["slug"] / f"v{cur['v']}" / "RULE.md").read_text(encoding="utf-8")
         rule_label = f"{meta['name']} v{cur['v']} ({cur['status']}{', not locked yet' if not locked else ''})"
+        if meta.get("test"):
+            rule_label += ", TEST rule: use only because it was named in this request"
         if not style and meta.get("base_style"):
             style = meta["base_style"]
     prod = v.get(product) if product else None
