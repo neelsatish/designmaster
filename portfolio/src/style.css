@@ -127,6 +127,11 @@ svg { display: block; }
 }
 .gx:hover .gx-cta, .gx:focus-visible .gx-cta { opacity: 1; transform: none; }
 
+/* No WebGL: draw each galaxy as a soft CSS glow so the sky still reads */
+.no-webgl body { background: radial-gradient(ellipse at 50% 40%, #0a0d1c, var(--bg) 70%); }
+.no-webgl .gx-ring { opacity: 1; transform: none; border: 0; background: radial-gradient(circle, #fff 0 4%, var(--g) 12%, color-mix(in srgb, var(--g) 25%, transparent) 38%, transparent 66%); }
+.no-webgl .gx:hover .gx-ring, .no-webgl .gx:focus-visible .gx-ring { opacity: 1; transform: scale(1.08); }
+
 /* ---------- deck ---------- */
 .deck-view { position: fixed; inset: 0; z-index: 10; }
 .deck-head {
@@ -250,10 +255,18 @@ svg { display: block; }
   .row span { grid-column: 1 / -1; grid-row: 2; }
   .deck-hint { display: none; }
 }
-@media (max-height: 640px) and (min-width: 701px) {
-  .intro h1 { font-size: 40px; }
-  .deck-head { top: 64px; }
+@media (max-height: 760px) and (min-width: 701px) {
+  :root { --card-w: clamp(220px, 23vw, 290px); }
+  .card-body { padding: 12px 14px 14px; gap: 4px; }
+  .card h3 { font-size: 26px; }
+  .card p { font-size: 14px; }
+  .deck-head { top: 60px; }
+  .deck-head h2 { font-size: 40px; }
   .deck-line { display: none; }
+  .deck-nav { bottom: 16px; }
+  .deck-hint { display: none; }
+  .intro h1 { font-size: 44px; }
+  .intro { bottom: 56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

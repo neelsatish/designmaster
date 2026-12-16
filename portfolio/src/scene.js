@@ -183,10 +183,16 @@ function makeWarp(count) {
 
 export function createScene(canvas, defs) {
   const mobile = Math.min(innerWidth, innerHeight) < 700;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
-  renderer.setClearColor('#03040a');
+  // No WebGL (old GPU, blocked, sandbox): everything still runs, the page just draws the sky in CSS.
+  let renderer = null;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false });
+    renderer.setClearColor('#03040a');
+  } catch (e) {
+    document.documentElement.classList.add('no-webgl');
+  }
   const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75);
-  renderer.setPixelRatio(dpr);
+  renderer?.setPixelRatio(dpr);
 
   const scene = new THREE.Scene();
   scene.fog = null;
@@ -226,7 +232,7 @@ export function createScene(canvas, defs) {
   const home = galaxies.map(() => new THREE.Vector3());
   function layout() {
     const w = innerWidth, h = innerHeight;
-    renderer.setSize(w, h, false);
+    renderer?.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const L = w / h > 1.05 ? layouts.wide : layouts.tall;
@@ -327,13 +333,14 @@ export function createScene(canvas, defs) {
     // stars drift a touch for depth
     nearStars.rotation.y = state.time * 0.004;
     camera.getWorldDirection(fwd);
-    renderer.render(scene, camera);
+    renderer?.render(scene, camera);
   }
-  renderer.setAnimationLoop(frame);
+  const loop = (f) => (renderer ? renderer.setAnimationLoop(f) : f && requestAnimationFrame(function tick() { if (state.running) { f(); requestAnimationFrame(tick); } }));
+  loop(frame);
 
   document.addEventListener('visibilitychange', () => {
     state.running = !document.hidden;
-    renderer.setAnimationLoop(state.running ? frame : null);
+    loop(state.running ? frame : null);
     if (state.running) last = performance.now();
   });
 

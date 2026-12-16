@@ -16,6 +16,7 @@ const plural = (n) => `${n} project${n === 1 ? '' : 's'}`;
 
 const S = createScene($('#sky'), G);
 const cam = S.camera;
+const noGL = document.documentElement.classList.contains('no-webgl'); // no 3D: jumps become fades
 const root = document.documentElement;
 const skyView = $('.sky-view'), deckView = $('.deck-view'), deck = $('.deck');
 const backBtn = $('.back'), flash = $('.flash');
@@ -102,7 +103,7 @@ async function enterGalaxy(i, instant = false) {
   buildDeck(i);
   backBtn.hidden = false;
 
-  if (instant || reduce) {
+  if (instant || reduce || noGL) {
     await fadeVeil(1, instant ? 0 : 0.25);
     skyView.hidden = true;
     S.state.focus = i;
@@ -142,7 +143,7 @@ async function exitGalaxy(instant = false) {
   backBtn.hidden = true;
   S.state.dir = -1;
   const from = gi;
-  if (instant || reduce) {
+  if (instant || reduce || noGL) {
     await fadeVeil(1, instant ? 0 : 0.25);
     S.state.focus = -1;
     S.state.yaw = 0;
@@ -424,7 +425,11 @@ let pending = null;
 function go(id, opts = {}) {
   if (location.hash.slice(1) === id) return route(opts);
   if (id) { pending = opts; location.hash = id; return; }
-  history.pushState(null, '', location.pathname + location.search); // clear the hash without a jump
+  try {
+    history.pushState(null, '', location.pathname + location.search); // clear the hash without a jump
+  } catch {
+    pending = opts; location.hash = ''; return; // sandboxed frames may refuse pushState
+  }
   route(opts);
 }
 addEventListener('hashchange', () => route(pending || {}));
