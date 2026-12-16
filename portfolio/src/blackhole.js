@@ -121,24 +121,33 @@ void main(){
   float skyL = smoothstep(hz - 0.32, hz, uv.y) * 4.2 * (0.55 + 0.6 * exp(-abs(uv.x - huv.x) * 2.2)) + (dith - 0.5) * 1.1;
   if (uv.y < hz && skyL > 1.4) col = vec4(skyL > 3.5 ? ramp(FIRE, skyL + 0.6) : ramp(HAZE, skyL + 2.4), 1.0);
 
-  // ---- the black hole, after Neel's reference: nearly level; a thin tapered disc crossing low, so most of the
-  // shadow sits above it; a thick gold upper arc that flares down into the disc like wings; a thin lower arc;
-  // a soft purple and blue halo in dithered steps; the right side of the disc breaking up into debris
-  const float TIL = 0.05;
+  // ---- the black hole, traced from Neel's reference (measured in horizon radii, overlaid to check):
+  // - tilted a little, right side up;
+  // - a thick disc crossing just below the centre (top edge -0.2), bowing down in front of the shadow: white on
+  //   top, then gold, with a blue underside;
+  // - a full lensed ring above AND below, white at the shadow's edge, gold, then a blue and orange fringe, about
+  //   0.45 thick;
+  // - from about 27 degrees above the disc the ring's top edge leaves the circle and slopes gently down into the
+  //   disc, so the upper ring and the disc read as one swept shape;
+  // - debris breaking off the right side.
+  const float TIL = -0.07;
   vec2 r = mat2(cos(TIL), sin(TIL), -sin(TIL), cos(TIL)) * q;
   float rl = length(r);
   float a = atan(r.y, r.x);
-  const float YD = -0.5, DL = 4.4;                                 // the disc's line (below centre) and half-length
+  const float DL = 4.6;                                            // the disc's half-length
   float ax = abs(r.x);
-  float taper = max(0.0, 1.0 - pow(ax / DL, 1.3));
-  float thick = 0.012 + 0.1 * pow(taper, 1.6);
-  float dy = r.y - YD;
-  // upper arc: thick on top, flaring outward toward the disc line
-  float sn = r.y / max(rl, 1e-3);
-  float ro = 1.42 + 0.95 * pow(clamp((0.05 - sn) / 0.6, 0.0, 1.0), 1.3);
-  // the halo: stepped purple and blue round the arc and along the disc
-  float glow = 0.85 * exp(-max(rl - ro, 0.0) * 1.7) * step(YD, r.y) + 0.55 * exp(-max(abs(dy) - thick, 0.0) * 5.0) * taper
-             + 0.5 * exp(-max(rl - 1.3, 0.0) * 2.5) * step(r.y, YD);
+  float taper = max(0.0, 1.0 - pow(ax / DL, 2.2));
+  float yc = -0.25 - 0.06 * exp(-r.x * r.x / 0.9);                // the disc's centre line, bowing down in front
+  float thick = 0.19 * pow(taper, 0.8);                            // half-thickness
+  float dy = r.y - yc;
+  float yTop = yc + thick;
+  // the upper envelope: a circle of 1.45 near the top, then a long gentle slope down to the disc
+  float env = max(sqrt(max(1.45 * 1.45 - ax * ax, 0.0)), yTop + (0.38 + 0.5 * exp(-max(ax - 1.3, 0.0) * 3.5) - 0.12) * taper);
+  // the lower ring: outer radius 1.47 at the bottom, thinner and dimmer toward the sides
+  float roL = 1.47 - 0.12 * ax * ax;
+  // the halo: stepped purple and blue round the ring and along the disc
+  float glow = 0.85 * exp(-max(r.y - env, 0.0) * 1.9) * step(yc, r.y) + 0.55 * exp(-max(abs(dy) - thick, 0.0) * 5.0) * taper
+             + 0.6 * exp(-max(rl - roL, 0.0) * 2.4) * step(r.y, yc);
   float g = glow * 4.4 + (dith - 0.5) * 1.3;
   if (g > 3.4) col = vec4(ramp(INDIGO, min(g + 0.6, 6.0)), 1.0);
   else if (g > 2.2) col = vec4(ramp(HAZE, g + 2.6), 1.0);
@@ -146,29 +155,26 @@ void main(){
   float neb = n2(vec2(dot(r, vec2(0.6, 0.8)) * 0.8, dot(r, vec2(-0.8, 0.6)) * 3.0) + 11.0) * exp(-abs(dot(r, vec2(-0.8, 0.6)) + 1.6) * 0.9);
   if (col.a == 0.0 && neb + (dith - 0.5) * 0.15 > 0.42) col = vec4(ramp(HAZE, 1.0 + (neb - 0.42) * 12.0), 1.0);
 
-  if (r.y > YD - 0.02 && rl > SHADOW && rl < ro) {
-    col = goldGas(a, (rl - SHADOW) / (ro - SHADOW), rl, dith, 1.0);
+  // the upper ring and its slopes: hot next to the shadow and next to the disc, cooling outward
+  if (r.y > yc && r.y < env && rl > SHADOW) {
+    float dIn = min(rl - SHADOW, max(r.y - yTop, 0.0) + 0.02);
+    float t = dIn / max(dIn + (env - r.y), 1e-3);
+    col = goldGas(a, pow(t, 0.72), rl, dith, 0.94);
   }
-  // the wings: the arc flaring down and out along the top of the disc, thinning toward the tips
-  float wingT = 0.62 * exp(-pow(max(ax - 0.85, 0.0) / 2.3, 1.4)) * smoothstep(0.55, 1.0, ax);
-  if (r.y > YD && dy < wingT && rl > SHADOW) {
-    float wt = dy / max(wingT, 1e-3);
-    if (wt < 0.85 + (dith - 0.5) * 0.3) col = goldGas(a, clamp(wt * 0.75 + ax / DL * 0.55, 0.0, 1.0), rl, dith, 1.0);
-  }
-  if (r.y <= YD && rl > SHADOW && rl < 1.24) {                     // the thin, dimmer lower arc
-    col = goldGas(a, (rl - SHADOW) / 0.24, rl, dith, 0.7);
+  // the lower ring
+  if (r.y <= yc && rl > SHADOW && rl < roL) {
+    col = goldGas(a, pow((rl - SHADOW) / max(roL - SHADOW, 0.05), 0.72), rl, dith, 0.9);
   }
   if (rl < SHADOW) col = vec4(0.0, 0.0, 0.0, 1.0);
-  else if (rl < SHADOW + 0.035 && r.y > YD) col = vec4(ramp(FIRE, 7.5 + (dith - 0.5)), 1.0); // photon ring
+  else if (rl < SHADOW + 0.03) col = vec4(ramp(FIRE, 7.6 + (dith - 0.5)), 1.0); // the photon ring
 
-  // the disc, in front: thin, tapered, hottest next to the hole; it frays into debris on the right
+  // the disc, in front: white on top, gold, then a blue underside; it frays into debris on the right
   if (abs(dy) < thick && ax < DL) {
-    float fray = r.x > 1.4 ? smoothstep(1.4, 4.0, r.x) : 0.0;
+    float fray = r.x > 1.6 ? smoothstep(1.6, 4.2, r.x) : 0.0;
     if (hash(cell * 0.5 + 3.0) > fray * 0.85) {
-      float t = clamp(ax / DL, 0.0, 1.0);
-      vec4 dg = goldGas(r.x > 0.0 ? 0.0 : 3.14159, t, 1.6 + ax, dith, 1.0 - abs(dy) / thick * 0.35);
-      col = dg;
-      if (abs(dy) < thick * 0.25 && t < 0.5) col = vec4(ramp(FIRE, 8.0 - t * 6.0 + (dith - 0.5)), 1.0); // the bright midline
+      float v = (yTop - r.y) / (2.0 * thick);                      // 0 on top, 1 underneath
+      float t = clamp(v * 1.2 - 0.05 + ax / DL * 0.25, 0.0, 1.0);
+      col = goldGas(r.x > 0.0 ? 0.0 : 3.14159, v < 0.06 ? 0.45 : t, 1.6 + ax, dith, 1.0 - ax / DL * 0.4);
     }
   }
   // debris: scattered fragments round the right side of the disc, drifting along it
