@@ -246,8 +246,8 @@ void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, T = uTime;
   // framing: the hole sits right of the title on the page, and big and clipped by the right edge in a band
-  vec2 hc = mix(vec2(asp * 0.78, 0.54), vec2(asp - 0.36, 0.5), uBand);
-  float zoom = mix(1.0, 0.4, uBand);
+  vec2 hc = mix(vec2(asp * 0.8, 0.52), vec2(asp - 0.62, 0.48), uBand);
+  float zoom = mix(0.72, 0.32, uBand);
   vec2 p = (vec2(uv.x * asp, uv.y) - hc) * zoom;
   p += (uMouse - 0.5) * 0.02 * (1.0 - uBand);
 
@@ -258,9 +258,10 @@ void main(){
   p = rot(0.08 * sin(T * 0.04)) * p;
   vec3 vel = normalize(f * 2.0 + p.x * rr + p.y * uu), pos = ro;
   vec3 hcr = cross(pos, vel); float h2 = dot(hcr, hcr);
-  float L = 0.0, al = 0.0; bool hole = false;
+  float L = 0.0, al = 0.0, rmin = 1e3; bool hole = false;
   for (int i = 0; i < 110; i++) {
     float r2 = dot(pos, pos), r = sqrt(r2);
+    rmin = min(rmin, r);
     if (r < 1.0) { hole = true; break; }
     if (r > 42.0) break;
     float dt = clamp(r * 0.07 - 0.02, 0.04, 1.4);
@@ -271,7 +272,7 @@ void main(){
       vec3 hp = mix(prev, pos, prev.y / (prev.y - pos.y));
       float dr = length(hp.xz);
       if (dr > 2.4 && dr < 14.0) {
-        float w = 1.3 / pow(dr, 1.5);
+        float w = 2.4 / pow(dr, 1.5);                 // spun up from the deck's 1.3
         float ph = atan(hp.z, hp.x) - T * w; vec2 cs = vec2(cos(ph), sin(ph));
         float n = fbm(cs * 2.2 + vec2(dr * 1.6, dr * 0.4)) * 0.6 + fbm3(cs * 5.0 + vec2(dr * 4.5, 0.0)) * 0.4;
         float rings = 0.82 + 0.18 * sin(dr * 11.0 + n * 5.0);
@@ -281,7 +282,7 @@ void main(){
         float D = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vd, -normalize(vel)));
         float g = sqrt(max(1.0 - 1.0 / dr, 0.0));
         float edge = smoothstep(2.4, 3.3, dr) * smoothstep(14.0, 7.0, dr);
-        float I = temp * rings * (0.15 + n * 1.1) * pow(D * g, 3.0) * edge;
+        float I = temp * rings * (0.15 + n * 1.1) * pow(D * g, 3.4) * edge * 1.25;
         float dl = hot(0.25 + temp * D * g * 0.7) * I * 2.1;
         float da = clamp(I * 1.1, 0.0, 1.0);
         L += (1.0 - al) * dl; al += (1.0 - al) * da;
@@ -289,10 +290,17 @@ void main(){
       }
     }
   }
-  L = min(L, 1.2);
+  // glow: rays that skim the photon sphere (r 1.5) light up, a sharp ring with a soft haze around it
+  float ring = hole ? 0.0 : exp(-max(rmin - 1.5, 0.0) * 9.0) * 0.9 + exp(-max(rmin - 1.5, 0.0) * 1.6) * 0.22;
+  L += (1.0 - al) * ring;
+  // a faint haze off the bright, approaching side of the disc
+  L += 0.18 * exp(-length(p - vec2(-0.06, 0.0)) * 5.0) * (hole ? 0.0 : 1.0);
+  L = min(L, 1.3);
   if (uBand > 0.5) {
     // the disc's light over the band; the hole (and the dark it leaves) black
-    float a2 = hole ? 1.0 : clamp(max(al, L), 0.0, 1.0);
+    // the dark just outside the shadow, where little light comes back, belongs to the hole too
+    float near = smoothstep(4.2, 2.2, rmin);
+    float a2 = hole ? 1.0 : clamp(max(max(al, L), near), 0.0, 1.0);
     o = vec4(vec3(min(L, a2)), a2);
     return;
   }
