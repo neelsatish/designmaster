@@ -1,18 +1,19 @@
-// Every galaxy is one area of design. Every piece below is a placeholder to replace.
-// Colours: `hue` tints the galaxy arms and the card accent; `core` is the bulge colour.
+// The four areas of work, catalogued like a star chart. Every piece is a placeholder to replace.
+// `accent` is the area's stripe colour (see the tokens in style.css); `code` is its catalogue number.
 
-export const galaxies = [
-  { id: 'interfaces', name: 'Interfaces', line: 'Screens, apps and the systems behind them.', hue: '#cfd8ff', core: '#fff6e8', arms: 2, curl: 1.9, seed: 11 },
-  { id: 'brands', name: 'Brands', line: 'Identities, marks and the rules that keep them consistent.', hue: '#ff7a3d', core: '#ffe2c4', arms: 3, curl: 1.4, seed: 23 },
-  { id: 'motion', name: 'Motion', line: 'Things that move: transitions, titles, loops.', hue: '#46e0cf', core: '#e8fffb', arms: 4, curl: 1.1, seed: 37 },
-  { id: 'games', name: 'Games', line: 'Game screens, sprites and the parts in between.', hue: '#c8f24a', core: '#fbffe6', arms: 2, curl: 2.6, seed: 51 },
+export const areas = [
+  { id: 'interfaces', code: 'NS-01', name: 'Interfaces', line: 'Screens, apps and the systems behind them.', accent: 'var(--navy-hi)' },
+  { id: 'brands', code: 'NS-02', name: 'Brands', line: 'Identities, marks and the rules that keep them consistent.', accent: 'var(--gold)' },
+  { id: 'motion', code: 'NS-03', name: 'Motion', line: 'Things that move: transitions, titles, loops.', accent: 'var(--orange)' },
+  { id: 'games', code: 'NS-04', name: 'Games', line: 'Game screens, sprites and the parts in between.', accent: 'var(--red-hi)' },
 ];
 
 // Placeholders only: Neel picks the real designed pieces later.
-// Each one: id, galaxy, title, kind, line, did[], stack[], repo (or null), art key (see art.js), draft.
-const slot = (galaxy, n, kind, art) => ({
-  id: `${galaxy}-${n}`,
-  galaxy,
+// Each one: id, area, code, title, kind, line, did[], stack[], repo (or null), art key (see art.js), draft.
+const slot = (area, n, kind, art) => ({
+  id: `${area}-${n}`,
+  area,
+  code: `${areas.find((a) => a.id === area).code}.${n}`,
   title: kind,
   kind: 'Placeholder',
   line: 'Placeholder. One line on what this piece is and who it was for.',
@@ -34,4 +35,4 @@ export const projects = [
   slot('games', 2, 'Sprite sheet', 'sprites'),
 ];
 
-export const byGalaxy = (id) => projects.filter((p) => p.galaxy === id);
+export const byArea = (id) => projects.filter((p) => p.area === id);

@@ -4,56 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel, design with AI</title>
-<meta name="claude:search" content="A portfolio laid out as a night sky. Each galaxy is one area of work; choosing one flies the viewer into it at hyperspeed, where cards for designed pieces float in an arc in front of them. A plain list of all the work is always one click away.">
-<meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, laid out as galaxies.">
-<meta name="theme-color" content="#03040a">
+<meta name="claude:search" content="Neel's portfolio, laid out like a star catalogue: a striped planet with four orbits, one per area of work, and an index of designed pieces. Every piece opens in one click.">
+<meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, catalogued like a star chart.">
+<meta name="theme-color" content="#0b0c17">
 </head>
 <body>
-<a class="skip" href="#all" data-open-all>Skip to the list of all work</a>
-<canvas id="sky" aria-hidden="true"></canvas>
-<div class="flash" aria-hidden="true"></div>
+<a class="skip" href="#index">Skip to the work</a>
 
 <header class="bar">
-  <div class="bar-left">
-    <button class="btn ghost back" type="button" hidden>
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-      Back to sky
-    </button>
-    <a class="mark" href="#" data-home>Neel</a>
-  </div>
-  <button class="btn ghost all-btn" type="button" data-open-all aria-haspopup="dialog">
-    All work <span class="num"></span>
-  </button>
+  <a class="mark" href="#" data-home>Neel</a>
+  <p class="bar-meta">Catalogue of designed work, 2026</p>
+  <nav class="bar-nav" aria-label="Site">
+    <a href="#index" class="navlink">Index</a>
+    <button class="btn all-btn" type="button" data-open-all aria-haspopup="dialog">All work <span class="num"></span></button>
+  </nav>
 </header>
 
 <main>
-  <section class="sky-view" aria-labelledby="sky-title">
-    <div class="intro">
-      <h1 id="sky-title">I design interfaces, brands and motion with AI.</h1>
-      <p>Each galaxy is one area of my work. Pick one to fly in.</p>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow">Observer’s log, vol. 1</p>
+      <h1 id="hero-title">I design interfaces, brands, motion and games with AI.</h1>
+      <p class="hero-lead">Eight pieces in four areas, charted below. Each one opens in one click.</p>
+      <ol class="legend" aria-label="Areas of work"></ol>
     </div>
-    <ul class="gx-list" aria-label="Areas of work"></ul>
-    <p class="hint"><span class="hint-pointer">Click a galaxy</span><span class="hint-touch">Tap a galaxy</span>, or press Tab then Enter.</p>
+    <figure class="chart" aria-hidden="true"></figure>
   </section>
+  <div class="stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
-  <section class="deck-view" hidden aria-labelledby="deck-title">
-    <div class="deck-head">
-      <h2 id="deck-title"></h2>
-      <p class="deck-line"></p>
-    </div>
-    <div class="deck" role="list"></div>
-    <div class="deck-nav">
-      <button class="btn round prev" type="button" aria-label="Previous piece">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
-      </button>
-      <p class="count" aria-live="polite"></p>
-      <button class="btn round next" type="button" aria-label="Next piece">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
-      </button>
-    </div>
-    <p class="hint deck-hint"><span class="hint-pointer">Scroll or use the arrow keys.</span><span class="hint-touch">Swipe to move.</span> Open a card to see it up close.</p>
-  </section>
+  <section id="index" class="index" aria-label="Index of work"></section>
 </main>
+
+<footer class="foot">
+  <div class="stripes small" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <p>Neel, 2026. About and contact are on the way.</p>
+</footer>
 
 <div class="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
   <div class="detail-scrim"><canvas class="contours" aria-hidden="true"></canvas></div>
@@ -89,7 +74,6 @@
 </div>
 
 <p class="sr-only" aria-live="polite" id="announce"></p>
-<noscript><p class="noscript">This portfolio needs JavaScript for the sky. Turn it on to see the work.</p></noscript>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

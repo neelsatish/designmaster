@@ -1,6 +1,8 @@
-# Portfolio (layout demo)
+# Portfolio (retro stripe, star catalogue)
 
-A night sky with one galaxy per area of work. Pick a galaxy and the camera jumps into it; the projects float in an arc in front of you. Every project is two clicks from the sky, and "All projects" is a plain list that skips the 3D entirely.
+A flat near-black page whose one graphic is four stripes: navy, gold, orange and red. The hero is a striped planet in a star-chart graticule with four orbits, one per area of work. Below it, an index lists every designed piece, so each one opens in one click. "All work" is a plain list in a dialog.
+
+The earlier black hole version is saved at commit 255c113 on this branch.
 
 ```bash
 npm install
@@ -9,16 +11,25 @@ npm run build    # static site in dist/, relative paths, host anywhere
 ```
 
 ## What is where
-- `src/data.js` – galaxies (areas of design) and the designed pieces in each. All eight pieces are placeholders for now.
-- `src/art.js` – wireframe stand-ins for each piece. Replace with real 16:10 images.
-- `src/scene.js` – Three.js: starfield, particle galaxies round the black hole, hyperspace streaks, camera positions.
-- `src/blackhole.js` – the pixel-art scene: a black hole (thin edge-on disc, full lensed ring, debris) over a horizon of lit clouds, a sea of cloud and cliffs. A shader draws the spinning gas, a stepped glow and the clouds lit by the hole into a small texture each frame (one texel = one art pixel, about 2 CSS px), shown on a plane that covers the sky. Colours snap to 9-step fire, indigo and purple ramps with ordered dithering.
-- `src/contours.js` – animated contour lines behind an open project, after Neel's Unicorn Studio scene "Topographic Contour Map" (rebuilt as one shader; runs only while a project is open).
-- `src/main.js` – views (sky, galaxy deck, project, list), the jump timeline (GSAP), input, hash routes.
-- `src/style.css` – tokens at the top (contrast written beside them), then components.
+- `src/data.js`: the four areas (catalogue codes NS-01 to NS-04, stripe colour) and the pieces in each. All eight pieces are placeholders for now.
+- `src/art.js`: wireframe stand-ins for each piece, tinted per area. Replace them with real 16:10 images.
+- `src/chart.js`: the hero chart (SVG). It draws the planet bands, graticule, hour labels, stars, one constellation, and orbits with a back half behind the planet. A dot moves on each orbit, and only while the chart is on screen.
+- `src/contours.js`: animated gold contour lines behind an open piece. It is rebuilt from Neel's Unicorn Studio scene "Topographic Contour Map" and runs only while a piece is open.
+- `src/main.js`: the legend, the index, the piece dialog, the list, hash routes and the keyboard.
+- `src/style.css`: tokens at the top (contrast is written beside them), then the components.
+
+## Type
+- **Display:** Archivo, stretched to 112–125% width.
+- **Body:** Archivo at normal width.
+- **Catalogue data:** JetBrains Mono.
 
 ## Routes
-`#brands` opens a galaxy, `#cinder` opens a project. No hash is the sky.
+- `#brands` scrolls to an area.
+- `#brands-2` opens a piece.
+- No hash shows the top of the page.
 
-## Input
-Mouse, trackpad (one card per flick), arrow keys, Home/End, Esc to go back a level, touch swipe. Reduced motion swaps the jump for a short fade.
+## Motion
+- **Entrance (once):** the stripes and planet bands wipe in, the orbits draw, and the copy rises.
+- **Signature:** hovering an area in the legend lights its orbit and body.
+- **Hover:** a card shows its area's stripe along the top.
+- **Reduced motion:** the entrance and the orbiting dots are off.
