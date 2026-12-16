@@ -97,86 +97,135 @@ void main(){
   vec2 hs = vec2(uNdc.x * asp, uNdc.y);              // the hole, same units
   vec2 toHole = normalize(hs - s);
 
-  // ---- light: a stepped purple glow round the ring and along the disc
-  float ringOut = 1.42 + 0.14 * (q.y / max(len, 1e-3));
-  float glow = 0.75 * exp(-max(len - ringOut, 0.0) * 1.6) + 0.5 * exp(-abs(q.y) * 4.0) * exp(-max(abs(q.x) - 4.5, 0.0) * 0.6);
-  float g = glow * 4.0 + (dith - 0.5) * 1.3;
-  if (g > 3.0) col = vec4(ramp(INDIGO, min(g - 1.0, 4.0)), 1.0);
-  else if (g > 1.2) col = vec4(ramp(HAZE, g + 0.1), 1.0);
+  // screen uv (0..1, top down), as in Neel's reference image 2
+  vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+  vec2 huv = vec2(uNdc.x * 0.5 + 0.5, 0.5 - uNdc.y * 0.5);
+  bool tall = asp < 1.05;
 
-  // ---- the black hole (image 3): a full lensed ring, thicker on top, and a thin disc seen almost edge-on
-  float a = atan(q.y, q.x);
-  if (len > SHADOW && len < ringOut) {
-    vec4 gg = gas(a, R0 + (len - SHADOW) / (ringOut - SHADOW) * (R1 - R0), dith);
+  // ---- the sky: dark at the top, warming to a gold and pink glow at the horizon (stepped, dithered)
+  float hz = tall ? 0.7 : 0.7;                                     // horizon (uv.y)
+  float skyL = smoothstep(hz - 0.32, hz, uv.y) * 4.2 * (0.55 + 0.6 * exp(-abs(uv.x - huv.x) * 2.2)) + (dith - 0.5) * 1.1;
+  if (uv.y < hz && skyL > 1.4) col = vec4(skyL > 3.5 ? ramp(FIRE, skyL + 0.6) : ramp(HAZE, skyL + 2.4), 1.0);
+
+  // ---- the black hole (image 3), tilted: a stepped purple glow, a full lensed ring thicker on top,
+  // a thin disc seen from just above its plane, debris and falling comets
+  const float TIL = 0.17;                                          // tilt, radians
+  vec2 r = mat2(cos(TIL), sin(TIL), -sin(TIL), cos(TIL)) * q;     // the hole's own frame
+  float rl = length(r);
+  float ringOut = 1.42 + 0.16 * (r.y / max(rl, 1e-3));
+  float glow = 0.8 * exp(-max(rl - ringOut, 0.0) * 1.5) + 0.5 * exp(-abs(r.y) * 3.0) * exp(-max(abs(r.x) - 4.0, 0.0) * 0.7);
+  float g = glow * 4.2 + (dith - 0.5) * 1.3;
+  if (g > 3.0) col = vec4(ramp(HAZE, min(g + 2.0, 8.0)), 1.0);
+  else if (g > 1.3) col = vec4(ramp(HAZE, g + 1.6), 1.0);
+  // a faint purple nebula band behind, crossing the sky
+  float neb = n2(vec2(dot(r, vec2(0.6, 0.8)) * 0.8, dot(r, vec2(-0.8, 0.6)) * 3.0) + 11.0) * exp(-abs(dot(r, vec2(-0.8, 0.6)) - 0.3) * 0.9);
+  if (col.a == 0.0 && neb + (dith - 0.5) * 0.15 > 0.42) col = vec4(ramp(HAZE, 1.0 + (neb - 0.42) * 12.0), 1.0);
+
+  float a = atan(r.y, r.x);
+  if (rl > SHADOW && rl < ringOut) {
+    vec4 gg = gas(a, R0 + (rl - SHADOW) / (ringOut - SHADOW) * (R1 - R0), dith);
     if (gg.a > 0.0) col = gg;
   }
-  if (len < SHADOW) col = (len > SHADOW - 0.06 && dith < (len - SHADOW + 0.06) / 0.06) ? vec4(ramp(FIRE, 1.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
-  else if (len < SHADOW + 0.04) {
+  if (rl < SHADOW) col = (rl > SHADOW - 0.06 && dith < (rl - SHADOW + 0.06) / 0.06) ? vec4(ramp(FIRE, 1.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+  else if (rl < SHADOW + 0.04) {
     float f = pn(vec2((a / TAU + uTime * 0.25) * 40.0, 1.0), 40.0);
     col = vec4(ramp(FIRE, 6.5 + f * 2.5 + (dith - 0.5)), 1.0);
   }
-  const float DT = 0.032, D0 = 1.15, D1 = 6.6;        // disc flattening, inner and outer radius
-  float dr = length(vec2(q.x, q.y / DT));
-  if (dr > D0 && dr < D1 * 1.08 && (q.y < 0.0 || len > SHADOW + 0.04)) {
-    vec4 gg = gas(atan(q.y / DT, q.x), R0 + (dr - D0) / (D1 - D0) * (R1 - R0), dith);
+  const float DT = 0.085, D0 = 1.15, D1 = 5.2;
+  float dr = length(vec2(r.x, r.y / DT));
+  if (dr > D0 && dr < D1 * 1.08 && (r.y < 0.0 || rl > SHADOW + 0.04)) {
+    vec4 gg = gas(atan(r.y / DT, r.x), R0 + (dr - D0) / (D1 - D0) * (R1 - R0), dith);
     if (gg.a > 0.0) col = gg;
   }
-  // debris: bright fragments orbiting off the right side of the disc, scattered above and below it
-  float ddr = length(vec2(q.x, q.y / 0.32));
-  if (q.x > 0.9 && ddr > 1.6 && ddr < 6.5) {
-    vec2 gcell = floor(vec2((atan(q.y / 0.32, q.x) / TAU - uTime * 0.018 * pow(1.6 / ddr, 1.5)) * 520.0, ddr * 26.0));
+  float ddr = length(vec2(r.x, r.y / 0.3));
+  if (r.x > 0.7 && ddr > 1.5 && ddr < 5.6) {
+    vec2 gcell = floor(vec2((atan(r.y / 0.3, r.x) / TAU - uTime * 0.018 * pow(1.6 / ddr, 1.5)) * 520.0, ddr * 26.0));
     float hsh = hash(gcell);
-    float dens = (1.0 - smoothstep(1.6, 6.5, ddr)) * smoothstep(0.9, 2.5, q.x) * 0.06;
+    float dens = (1.0 - smoothstep(1.5, 5.6, ddr)) * smoothstep(0.7, 2.2, r.x) * 0.07;
     if (hsh < dens) col = vec4(hsh < dens * 0.25 ? ramp(FIRE, 7.0) : ramp(INDIGO, 5.0 + hsh / dens * 3.0), 1.0);
   }
+  for (int i = 0; i < 3; i++) {                                    // comets falling in from the upper right
+    float fi = float(i);
+    float ph = fract(uTime * (0.07 + fi * 0.013) + fi * 0.37);
+    vec2 dir = normalize(vec2(-1.0, -0.62 + fi * 0.1));
+    vec2 head = vec2(3.2 + fi * 0.5, 1.6 + fi * 0.45) + dir * ph * 2.6;
+    vec2 dq = r - head;
+    float al = dot(dq, -dir), pe = abs(dq.x * dir.y - dq.y * dir.x);
+    float px = (uRect.y - uRect.x) / uRes.x;                        // one art pixel, in horizon radii
+    if (al > -px && al < 0.75 && pe < px * (al < px * 2.0 ? 1.6 : 0.8) && dith < 1.0 - al / 0.75)
+      col = vec4(al < px * 2.0 ? ramp(FIRE, 8.0) : ramp(INDIGO, 7.0 - al * 6.0), 1.0);
+  }
 
-  // ---- the scene (image 2): clouds framing the hole, a lit horizon, a sea of cloud, cliffs
-  float y0 = asp > 1.05 ? -0.36 : -0.4;              // horizon (NDC)
-  // high clouds at the sides and top corners, in front of the disc
-  float side = smoothstep(0.5, 1.45, length((s - hs) * vec2(0.85, 1.3))) + max(0.0, ndc.y - 0.6) * 0.8;
-  float c = cloudN(s * 1.3) + (n2(s * 9.0) - 0.5) * 0.22;         // big billows, puffy edges
-  float mass = c * 1.25 + side * 0.55 - 0.9;
-  if (mass > 0.0 && ndc.y > y0) {
-    // light the billows from the hole: a normal from the density gradient, lambert toward the hole
-    float e = 0.02;
-    vec2 gr = vec2(cloudN((s + vec2(e, 0.0)) * 1.3) - cloudN((s - vec2(e, 0.0)) * 1.3), cloudN((s + vec2(0.0, e)) * 1.3) - cloudN((s - vec2(0.0, e)) * 1.3));
-    float lam = dot(normalize(-gr + 1e-5), toHole);                  // 1: the face looks straight at the hole
-    float edge = 1.0 - smoothstep(0.0, 0.1, mass);                    // thin parts glow, thick parts stay in shade
-    float near = exp(-length(s - hs) * 0.9);
-    float lit = max(lam, 0.0) * (0.45 + edge * 0.8) * (0.5 + near * 1.2) + (dith - 0.5) * 0.25;
-    if (lit > 0.62) col = vec4(ramp(FIRE, 3.5 + lit * 4.0), 1.0);                // gold and peach
-    else if (lit > 0.32) col = vec4(ramp(HAZE, 5.5 + lit * 4.0), 1.0);          // pink
-    else col = vec4(ramp(HAZE, 1.5 + lit * 6.0 + mass * 3.0 + (dith - 0.5)), 1.0); // purple shade
+  // ---- the setting (image 2, placed by hand): billowing clouds on both sides lit by the hole, a bright cloud
+  // bank on the horizon, a sea of cloud with broken light, a cliff bottom left and scrub bottom right
+  const int NP = 20;
+  const vec3 PUFF[20] = vec3[20](   // x, y (uv, top down), radius (share of the height)
+    vec3(0.03, 0.06, 0.16), vec3(0.16, 0.08, 0.12), vec3(0.28, 0.12, 0.09), vec3(0.06, 0.3, 0.15), vec3(0.17, 0.36, 0.12),
+    vec3(0.27, 0.44, 0.1), vec3(0.37, 0.52, 0.08), vec3(0.08, 0.5, 0.13), vec3(0.2, 0.56, 0.1), vec3(0.31, 0.62, 0.08),
+    vec3(0.43, 0.63, 0.06), vec3(0.97, 0.06, 0.15), vec3(0.85, 0.12, 0.1), vec3(0.93, 0.32, 0.14), vec3(0.83, 0.4, 0.09),
+    vec3(0.95, 0.56, 0.12), vec3(0.84, 0.6, 0.08), vec3(0.75, 0.64, 0.06), vec3(0.62, 0.02, 0.06), vec3(0.71, 0.04, 0.05)
+  );
+  vec2 su = vec2(uv.x * asp, uv.y);
+  // a smooth union of soft puffs, so they merge into masses; its gradient gives the outward normal
+  float f = 0.0; vec2 grad = vec2(0.0);
+  for (int i = 0; i < NP; i++) {
+    vec3 P = PUFF[i];
+    // phones: smaller puffs pushed out to the edges, so the hole stays clear
+    float pr = P.z * (tall ? 0.62 : 1.15);
+    vec2 pc = vec2((tall ? 0.5 + (P.x - 0.5) * 1.2 : P.x) * asp, P.y);
+    vec2 d = (su - pc) / pr;
+    float k = exp(-dot(d, d) * 1.6);
+    f += k; grad += -3.2 * d * k / pr;
   }
-  // the bank of cloud along the horizon, brightest under the hole
-  float under = exp(-abs(s.x - hs.x) * 1.4);
-  float top = y0 + 0.06 + 0.16 * n2(vec2(s.x * 2.6, 1.0)) + 0.07 * n2(vec2(s.x * 9.0, 4.0)) + 0.03 * n2(vec2(s.x * 30.0, 2.0)) + 0.3 * smoothstep(0.45, 1.4, abs(s.x - hs.x));
-  if (ndc.y < top && ndc.y > y0 - 0.04) {
-    float b = n2(s * vec2(7.0, 11.0) + 2.0) + (n2(s * 26.0) - 0.5) * 0.3; // puffs
-    float depth = (top - ndc.y) / 0.11;
-    float lit = (1.0 - smoothstep(0.0, 0.7, depth + (b - 0.5) * 0.5)) * (0.35 + under * 1.3) + (dith - 0.5) * 0.18;
-    if (lit > 0.55) col = vec4(ramp(FIRE, 3.5 + lit * 4.5), 1.0);
-    else if (lit > 0.25) col = vec4(ramp(HAZE, 5.0 + lit * 5.0), 1.0);
-    else col = vec4(ramp(HAZE, 1.5 + b * 3.5 + lit * 4.0 + (dith - 0.5)), 1.0);
+  vec2 out1 = -grad;
+  float bill = n2(su * 7.0 + 1.0) * 0.55 + n2(su * 19.0 + 5.0) * 0.3 + n2(su * 45.0 + 9.0) * 0.15;
+  float mass = f + (bill - 0.5) * 0.95 - 0.42;                       // cauliflower edges, solid insides
+  if (mass > 0.0 && uv.y < hz) {
+    // light from the hole and the horizon glow: the outward normal of the puff, bent by the billows
+    vec2 toH = normalize(vec2((huv.x - uv.x) * asp, (huv.y + 0.15 - uv.y)));
+    float e = 0.012;
+    float bx = n2((su + vec2(e, 0.0)) * 7.0 + 1.0) - n2((su - vec2(e, 0.0)) * 7.0 + 1.0);
+    float by = n2((su + vec2(0.0, e)) * 7.0 + 1.0) - n2((su - vec2(0.0, e)) * 7.0 + 1.0);
+    vec2 nrm = normalize(normalize(out1 + 1e-4) + vec2(-bx, -by) * 12.0);
+    float lam = max(dot(nrm, toH), 0.0);
+    float rimT = 1.0 - smoothstep(0.0, 0.3, mass);                 // the thin edge catches the light
+    float low = smoothstep(0.2, hz, uv.y);                           // lower clouds are nearer the glow
+    float lit = lam * (0.4 + rimT * 0.8) * (0.6 + low * 1.0) + (dith - 0.5) * 0.22;
+    if (lit > 0.62) col = vec4(ramp(FIRE, 4.2 + lit * 4.2), 1.0);                       // gold, peach
+    else if (lit > 0.4) col = vec4(ramp(FIRE, 2.8 + lit * 3.2), 1.0);                  // orange, red
+    else if (lit > 0.25) col = vec4(ramp(HAZE, 5.0 + lit * 6.0), 1.0);                  // pink, mauve
+    else col = vec4(ramp(HAZE, 1.4 + lit * 5.0 + low * 1.6 + bill * 1.4 + (dith - 0.5)), 1.0); // purple shade
   }
-  // the sea of cloud below: perspective streaks, with the hole's light reflected in a column
-  if (ndc.y <= y0 - 0.04) {
-    float v = (y0 - ndc.y);
-    vec2 sp = vec2(s.x / (v + 0.06), 1.0 / (v + 0.06));
-    float st = n2(sp * vec2(1.4, 0.6) + vec2(uTime * 0.02, 0.0));
-    float refl = exp(-abs(s.x - hs.x) * (2.5 + v * 3.0)) * (1.0 - v * 1.2);
-    float l = 1.0 + st * 3.5 * (1.0 - v) + (dith - 0.5);
-    float glint = refl * smoothstep(0.5, 0.75, st + (n2(sp * vec2(6.0, 2.0)) - 0.5) * 0.4);   // broken light on the ripples
-    col = vec4(glint > 0.22 + (dith - 0.5) * 0.12 ? ramp(FIRE, 3.0 + glint * 6.0) : ramp(st > 0.55 ? INDIGO : HAZE, l), 1.0);
+  // the horizon bank
+  float top = hz - 0.035 - 0.035 * n2(vec2(su.x * 9.0, 1.0)) - 0.02 * n2(vec2(su.x * 30.0, 2.0)) - 0.06 * smoothstep(0.2, 0.0, uv.x) - 0.05 * smoothstep(0.75, 1.0, uv.x);
+  if (uv.y > top && uv.y < hz + 0.02) {
+    float b = n2(su * vec2(16.0, 30.0) + 2.0);
+    float depth = (uv.y - top) / 0.05;
+    float under = exp(-abs(uv.x - huv.x) * 2.0);
+    float lit = (1.0 - smoothstep(0.0, 0.8, depth + (b - 0.5) * 0.6)) * (0.5 + under * 0.9) + (dith - 0.5) * 0.18;
+    col = vec4(lit > 0.5 ? ramp(FIRE, 4.0 + lit * 4.0) : (lit > 0.22 ? ramp(HAZE, 6.0 + lit * 4.0) : ramp(HAZE, 3.0 + b * 2.5 + (dith - 0.5))), 1.0);
   }
-  // cliffs: dark silhouettes in the bottom corners, with a faint lit edge
-  float cl = -0.62 + 0.3 * smoothstep(-0.6, -1.0, ndc.x) + 0.07 * n2(vec2(ndc.x * 14.0, 1.0)) + 0.02 * n2(vec2(ndc.x * 60.0, 3.0)) - 0.5 * smoothstep(-0.55, -0.3, ndc.x);
-  float cr = -0.7 + 0.24 * smoothstep(0.62, 1.0, ndc.x) + 0.06 * n2(vec2(ndc.x * 16.0, 7.0)) + 0.02 * n2(vec2(ndc.x * 60.0, 9.0)) - 0.5 * smoothstep(0.6, 0.4, ndc.x);
-  float edgeL = cl - ndc.y, edgeR = cr - ndc.y;
-  if (edgeL > 0.0 || edgeR > 0.0) {
-    float e = max(edgeL, edgeR);
-    col = vec4(e < 0.012 ? ramp(HAZE, 4.0) : ramp(HAZE, 0.5 + n2(s * 12.0) * 1.2), 1.0);
+  // the sea of cloud: perspective bands, lit tops, the hole's light broken across them
+  if (uv.y >= hz + 0.02) {
+    float v = uv.y - hz;
+    vec2 sp = vec2(su.x / (v + 0.05), 1.0 / (v + 0.05));
+    float st = n2(sp * vec2(1.6, 0.5) + vec2(uTime * 0.02, 0.0));
+    float crest = n2(sp * vec2(1.6, 0.5) + vec2(uTime * 0.02, 0.02)) - st;
+    float refl = exp(-abs(uv.x - huv.x) * (3.0 + v * 6.0)) * (1.0 - v * 2.0);
+    float l = 1.2 + st * 3.6 * (1.0 - v * 1.5) + (dith - 0.5);
+    if (refl > 0.15 && crest > 0.01 && st > 0.5) col = vec4(ramp(FIRE, 3.5 + refl * 4.5), 1.0);
+    else col = vec4(crest > 0.012 && st > 0.45 ? ramp(HAZE, l + 2.0) : ramp(st > 0.6 ? INDIGO : HAZE, l), 1.0);
   }
+  // cliff, bottom left: a flat top, a drop, rock strata lit faintly on the right
+  float clTop = 0.6 + 0.02 * n2(vec2(uv.x * 40.0, 3.0)) + smoothstep(0.13, 0.26, uv.x) * 0.16 + step(0.27, uv.x) * 1.0;
+  if (uv.y > clTop - (tall ? 0.04 : 0.0)) {
+    float strata = n2(vec2(uv.x * 30.0, uv.y * 90.0));
+    float edge = uv.y - clTop;
+    col = vec4(edge < 0.006 ? ramp(HAZE, 5.0) : ramp(HAZE, 0.4 + strata * 1.6 + (dith - 0.5) * 0.6), 1.0);
+  }
+  // scrub, bottom right: bumpy dark bushes
+  float brTop = 0.86 - 0.05 * n2(vec2(uv.x * 22.0, 6.0)) - 0.03 * n2(vec2(uv.x * 70.0, 1.0)) + smoothstep(0.86, 0.76, uv.x) * 0.3;
+  if (uv.y > brTop) col = vec4(uv.y - brTop < 0.005 ? ramp(HAZE, 4.0) : ramp(HAZE, 0.6 + n2(su * 40.0) * 1.4), 1.0);
 
   gl_FragColor = col;
 }`;

@@ -235,11 +235,11 @@ export function createScene(canvas, defs) {
   // Neel's layout (image 2 of his references): the hole in the upper middle, framed by lit clouds, a horizon and
   // a sea of cloud below. The galaxies sit in the open sky round it, clear of the intro text (bottom left).
   const layouts = {
-    wide: [[-0.64, 0.62, 15], [0.8, 0.66, 21], [-0.56, -0.08, 13], [0.74, -0.12, 17]],
-    tall: [[-0.56, 0.8, 16], [0.56, 0.8, 20], [-0.52, 0.04, 15], [0.52, 0.0, 18]],
+    wide: [[-0.3, 0.74, 15], [0.72, 0.74, 21], [-0.62, 0.1, 13], [0.66, -0.06, 17]],
+    tall: [[-0.55, 0.8, 16], [0.55, 0.8, 20], [-0.5, 0.0, 15], [0.5, -0.02, 18]],
   };
   // the hole: centre (NDC), depth, horizon radius as a share of the view's half-height (wide) / half-width (tall)
-  const holeAt = { wide: [0.16, 0.3, 26, 0.36], tall: [0, 0.42, 26, 0.4] };
+  const holeAt = { wide: [0.18, 0.3, 26, 0.24], tall: [0, 0.42, 26, 0.3] };
   const home = galaxies.map(() => new THREE.Vector3());
   function layout() {
     const w = innerWidth, h = innerHeight;
