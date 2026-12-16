@@ -7,7 +7,7 @@
 // Positions come from the planet's own geometry (planet.js), so the pointers land on the right spots.
 // Each of the four ring bands is one area of work; hovering an area in the legend lights its band.
 
-import { createPlanet, roll, VOLC, ELEV, RING_OUT } from './planet.js';
+import { createPlanet, roll, ELEV, RING_OUT } from './planet.js';
 
 const C = 300, R = 132, SPAN = 672; // chart units: centre, planet radius, canvas width (viewBox -36..636)
 const toSvg = (x, y) => { const [sx, sy] = roll(x, y); return [C + R * sx, C - R * sy]; };
@@ -17,9 +17,8 @@ const f1 = (n) => n.toFixed(1);
 const PANELS = [
   { box: [-30, -30, 196], k: 'AXIAL TILT', v: '26.7°', at: [0, Math.cos(ELEV)], keep: true },
   { box: [440, -30, 196], k: 'DIAMETER', v: '7,214.06 km', at: [0.62, 0.74] },
-  { box: [452, 236, 184], k: 'RING SPAN', v: '16,880 km', at: [RING_OUT - 0.04, 0], keep: true },
-  { box: [440, 540, 196], k: 'SHIELD VOLCANO', v: '21.9 km high', at: VOLC },
-  { box: [-30, 540, 196], k: 'SURFACE TEMP', v: '−63.4 °C', at: [-0.42, -0.78], keep: true },
+  { box: [452, 236, 184], k: 'RING SPAN', v: '16,880 km', at: [RING_OUT - 0.04, 0] },
+  { box: [-30, 250, 196], k: 'SURFACE TEMP', v: '−63.4 °C', at: [-0.42, -0.78], keep: true },
 ];
 
 // a seeded random, so the wireframe is the same on every visit

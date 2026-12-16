@@ -5,6 +5,7 @@ import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
 import { buildChart } from './chart.js';
 import { createStars } from './stars.js';
+import { createScene } from './scene.js';
 import { createContours } from './contours.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -19,6 +20,29 @@ const areaOf = (p) => areas.find((a) => a.id === p.area);
 /* ---------------- hero: legend and chart ---------------- */
 createStars($('.starfield'));
 const chart = buildChart($('.chart'), areas);
+// the scene over the planet: the horizon sits where the title ends, the glitter path under the planet
+const wrap = $('.hero-wrap'), scene = createScene($('.scene'));
+const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
+function placeScene() {
+  const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
+  // on wide screens the planet's chart sits on the horizon: its scan tag ends just above the water
+  if (wide.matches) {
+    const hy = h.bottom - w.top, size = Math.min(hy / 0.8, w.width * 0.5, 660);
+    fig.style.width = `${size}px`; fig.style.top = `${Math.max(0, hy - size * 0.8)}px`;
+  } else { fig.style.width = ''; fig.style.top = ''; }
+  if (!scene) return;
+  const c = fig.getBoundingClientRect();
+  // the ribbon falls in the gap between the title and the planet's rings (near the right edge on phones)
+  const rx = wide.matches ? ((h.right + c.left + c.width * 0.1) / 2 - w.left) / w.width : 0.9;
+  scene.place(1 - (h.bottom + 3 - w.top) / w.height, (c.left + c.width / 2 - w.left) / w.width, 1 - (c.top + c.height / 2 - w.top) / w.height, rx);
+}
+new ResizeObserver(placeScene).observe(wrap);
+document.fonts?.ready.then(placeScene);
+if (!reduce) addEventListener('pointermove', (e) => {
+  const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
+  wrap.style.setProperty('--px', `${(-x * 14).toFixed(1)}px`);
+  wrap.style.setProperty('--py', `${(-y * 8).toFixed(1)}px`);
+});
 $('.legend').innerHTML = areas.map((a, i) => `
   <li style="--c:${a.accent}"><a href="#${a.id}" data-i="${i}">
     <span class="sw" aria-hidden="true"></span><span class="code">${a.code}</span>
