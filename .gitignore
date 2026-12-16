@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+shots/
+node_modules/
+.obsidian/workspace*.json
+.DS_Store

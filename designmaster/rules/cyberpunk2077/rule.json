@@ -1,0 +1,17 @@
+{
+  "name": "cyberpunk2077",
+  "slug": "cyberpunk2077",
+  "created": "2026-12-16",
+  "base_style": "Cyberpunk HUD",
+  "current": 1,
+  "versions": [
+    {
+      "v": 1,
+      "status": "locked",
+      "created": "2026-12-16",
+      "locked": "2026-12-16",
+      "sha256": "42c617aac7298537458f5a5581d573602f21653a5c867623dd673889ef7efe78"
+    }
+  ],
+  "test": true
+}
