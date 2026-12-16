@@ -3,6 +3,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
+import { live } from './pieces.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
 import { createScene } from './scene.js';
@@ -65,22 +66,34 @@ $('#index').innerHTML = areas.map((a) => `
     </header>
     <ul class="cards">${byArea(a.id).map((p) => `
       <li><a class="card" href="#${p.id}">
-        <span class="card-art">${artFor(p.art)}</span>
+        <span class="card-art">${p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : artFor(p.art)}</span>
         <span class="card-meta"><span class="code">${p.code}</span><span class="kind">${esc(p.kind)}</span></span>
         <span class="card-title">${esc(p.title)} ${arrow}</span>
       </a></li>`).join('')}
     </ul>
   </section>`).join('');
 
+// widgets: each real piece runs live in its card, only while the card is on screen
+const minis = new Map();
+const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
+$$('.card-art canvas[data-piece]').forEach((c) => { minis.set(c, live(c, c.dataset.piece)); seen.observe(c); });
+// clicking a card expands it into the project page: remember where it was
+let fromRect = null;
+$$('.card').forEach((c) => c.addEventListener('click', () => { fromRect = $('.card-art', c).getBoundingClientRect(); }));
+
 /* ---------------- detail ---------------- */
 const detail = $('.detail'), panel = $('.panel');
 const contours = createContours($('.contours'));
-let openId = null, lastFocus = null;
+let openId = null, lastFocus = null, running = null;
 
 function fillDetail(p) {
   const a = areaOf(p), sib = byArea(p.area), next = sib[(sib.indexOf(p) + 1) % sib.length];
   panel.style.setProperty('--c', a.accent);
-  $('.panel-art').innerHTML = artFor(p.art);
+  running?.stop(); running = null;
+  if (p.piece) {
+    $('.panel-art').innerHTML = '<canvas class="piece-live" aria-hidden="true"></canvas>';
+    running = live($('.piece-live'), p.piece);
+  } else $('.panel-art').innerHTML = artFor(p.art);
   $('.panel .meta').textContent = `${p.code} · ${a.name} · ${p.kind}`;
   $('#d-title').textContent = p.title;
   $('.panel .lead').textContent = p.line;
@@ -100,7 +113,18 @@ function openDetail(p) {
   document.body.classList.add('locked');
   contours.start();
   panel.scrollTop = 0;
-  detail.classList.remove('in'); void detail.offsetWidth; detail.classList.add('in');
+  detail.classList.remove('in', 'grow'); void detail.offsetWidth;
+  if (fromRect && !reduce) {
+    // grow from the card: the panel starts scaled so its picture sits exactly on the card's, then opens out
+    const to = $('.panel-art').getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    const s = fromRect.width / to.width;
+    detail.classList.add('grow');
+    panel.animate([
+      { transform: `translate(${fromRect.left - pr.left}px, ${fromRect.top - pr.top}px) scale(${s})`, borderRadius: `${10 / s}px` },
+      { transform: 'none', borderRadius: '14px' },
+    ], { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  } else detail.classList.add('in');
+  fromRect = null;
   $('.close', panel).focus({ preventScroll: true });
   announce(`${p.title} opened.`);
 }
@@ -111,6 +135,7 @@ function closeDetail() {
   detail.hidden = true;
   document.body.classList.remove('locked');
   contours.stop();
+  running?.stop(); running = null;
   const card = $(`.card[href="#${p.id}"]`);
   (card || lastFocus)?.focus({ preventScroll: true });
   announce(`${p.title} closed.`);

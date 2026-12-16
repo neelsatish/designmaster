@@ -1,4 +1,4 @@
-// The four areas of work, catalogued like a star chart. Every piece is a placeholder to replace.
+// The four areas of work, catalogued like a star chart. One real piece per area so far; the rest are placeholders.
 // `accent` is the area's stripe colour (see the tokens in style.css); `code` is its catalogue number.
 
 export const areas = [
@@ -24,14 +24,37 @@ const slot = (area, n, kind, art) => ({
   draft: true,
 });
 
+// A real piece: a live shader (see pieces.js) instead of a wireframe.
+const piece = (area, n, o) => ({ id: `${area}-${n}`, area, code: `${areas.find((a) => a.id === area).code}.${n}`, repo: null, draft: false, ...o });
+
 export const projects = [
-  slot('interfaces', 1, 'App screen', 'ui'),
+  piece('interfaces', 1, {
+    title: 'Glyph icons', kind: 'Icon set', piece: 'glyphs',
+    line: 'Four 3D icons drawn entirely in text characters: a ringed planet, a crystal, a ring and a cube, each in one stripe colour.',
+    did: ['Lit each icon in 3D, then rebuilt it from ten glyphs chosen by brightness.', 'Added colour fringing, scanlines and the odd slipped row, so it reads like a signal, not a font.', 'Move the cursor over it to turn the icons.'],
+    stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
+  }),
   slot('interfaces', 2, 'Dashboard', 'dash'),
-  slot('brands', 1, 'Identity', 'mark'),
+  piece('brands', 1, {
+    title: 'Moss and driftwood', kind: 'Style study', piece: 'moss',
+    line: 'An organic style: warm beige paper, weathered wood and living moss, lit like a studio still life.',
+    did: ['Generated the subject with AI, then lit it live: a point light that follows the cursor, with relief from the image itself.', 'A soft shadow falls away from the light, and the subject drifts slightly against the cursor.', 'A second style next to the stripes, to show range.'],
+    stack: ['WebGL shader', 'Unicorn Studio (image and reference)', 'Claude'],
+  }),
   slot('brands', 2, 'Poster', 'poster'),
-  slot('motion', 1, 'Title sequence', 'timeline'),
+  piece('motion', 1, {
+    title: 'Kiln', kind: 'Title loop', piece: 'kiln',
+    line: 'A title card lit by a furnace: a bar of light along the floor that turns up both walls, in the stripe colours.',
+    did: ['Built the light as one path, so the glow, the thin echo lines and the flow along it all agree.', 'Heat ramps from red at the edges to gold and near-white in the core, and embers flicker in a dot grid.', 'The title is lit from below and breathes with the light.'],
+    stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
+  }),
   slot('motion', 2, 'Loop', 'orbit'),
-  slot('games', 1, 'Game screen', 'arcade'),
+  piece('games', 1, {
+    title: 'Event Horizon', kind: 'Title screen', piece: 'horizon',
+    line: 'The title screen for a game about falling slowly into a black hole.',
+    did: ['Bent the star field around the hole, so the sky behind it is lensed.', 'A photon ring that is brighter on the side turning toward you, a thin disc, and dust spiralling in.', 'The hole leans toward the cursor, and the prompt blinks.'],
+    stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
+  }),
   slot('games', 2, 'Sprite sheet', 'sprites'),
 ];
 
