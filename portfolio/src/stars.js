@@ -1,65 +1,86 @@
-// Glowing stars behind the hero: a few hundred points, the brighter ones with a soft halo and some with
-// four-point spikes, over two faint nebula washes in the stripe colours. They twinkle slowly. One canvas,
-// redrawn at about 30 fps only while it is on screen; a single still frame under reduced motion.
+// The star field behind the hero, rendered once per resize in a fragment shader (WebGL2):
+// - three layers of stars, from countless faint pinpricks to a few bright ones with a soft glow and
+//   diffraction spikes, coloured by temperature (blue-white to amber);
+// - a faint Milky Way band with dust lanes, crossing behind the planet.
+// It is a still image, so it is sharp and costs nothing after the first frame. Stars stay quieter behind the text.
 
-export function createStars(canvas) {
-  const ctx = canvas.getContext('2d');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const tint = ['242,233,214', '242,233,214', '242,233,214', '255,214,150', '170,190,255', '255,170,140'];
-  const stars = Array.from({ length: 320 }, () => {
-    const m = Math.pow(rnd(), 4.2); // most are faint, a few are bright
-    return { x: rnd(), y: rnd(), m, c: tint[(rnd() * tint.length) | 0], ph: rnd() * 6.28, sp: 0.4 + rnd() * 1.4, spike: m > 0.72 };
-  });
-  let w = 0, h = 0, dpr = 1, raf = 0, last = 0, visible = true;
-
-  function size() {
-    dpr = Math.min(devicePixelRatio || 1, 2);
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  function wash(x, y, r, rgb, a) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  function draw(t) {
-    ctx.clearRect(0, 0, w, h);
-    wash(w * 0.78, h * 0.45, Math.max(w, h) * 0.45, '45,63,143', 0.22); // navy haze round the planet
-    wash(w * 0.62, h * 0.8, Math.max(w, h) * 0.3, '199,53,45', 0.07);   // a little red low down
-    wash(w * 0.9, h * 0.15, Math.max(w, h) * 0.25, '242,179,61', 0.05);
-    for (const s of stars) {
-      const tw = reduce ? 1 : 0.7 + 0.3 * Math.sin(t * s.sp + s.ph);
-      const x = s.x * w, y = s.y * h;
-      // quieter behind the text: the left side on wide screens, the lower part on narrow ones
-      const calm = w > 880 ? 0.3 + 0.7 * Math.min(Math.max((s.x - 0.12) / 0.38, 0), 1) : (s.y < 0.45 ? 1 : 0.3);
-      const a = (0.25 + s.m * 0.75) * tw * calm;
-      const r = 0.5 + s.m * 1.6;
-      if (s.m > 0.25) { // halo
-        const hr = r * (4 + s.m * 6);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, hr);
-        g.addColorStop(0, `rgba(${s.c},${(a * 0.5).toFixed(3)})`); g.addColorStop(1, `rgba(${s.c},0)`);
-        ctx.fillStyle = g; ctx.fillRect(x - hr, y - hr, hr * 2, hr * 2);
-      }
-      if (s.spike) {
-        const L = 6 + s.m * 14;
-        ctx.strokeStyle = `rgba(${s.c},${(a * 0.45).toFixed(3)})`; ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.moveTo(x - L, y); ctx.lineTo(x + L, y); ctx.moveTo(x, y - L); ctx.lineTo(x, y + L); ctx.stroke();
-      }
-      ctx.fillStyle = `rgba(${s.c},${a.toFixed(3)})`;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+const VERT = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+const FRAG = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform float uDpr;
+float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 17.0)); }
+float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++){ s += a * vn(p); p = p * 2.02 + 3.1; a *= 0.5; } return s; }
+vec3 temp(float t){ // star colour by temperature, 0 cool (amber) .. 1 hot (blue-white)
+  return mix(mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.95, 0.88), smoothstep(0.0, 0.5, t)), vec3(0.72, 0.82, 1.0), smoothstep(0.55, 1.0, t));
+}
+// one star layer: cells of size cs (CSS px), a star in some cells
+vec3 layer(vec2 fc, float cs, float dens, float bright, bool glowy, float band){
+  vec3 acc = vec3(0.0);
+  vec2 g = floor(fc / cs);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 c = g + vec2(x, y);
+    if (h21(c + cs) > dens * (1.0 + band * 2.5)) continue;
+    vec2 pos = (c + h22(c + 7.0)) * cs;
+    float d = length(fc - pos);
+    float m = pow(h21(c + 3.3), 8.0) * bright + 0.08;       // most are faint
+    vec3 col = temp(h21(c + 9.1));
+    acc += col * exp(-d * d / (0.45 + m * 0.9)) * m * 1.6;  // a sharp, round point
+    if (glowy && m > 0.35) {
+      acc += col * exp(-d / (1.5 + m * 5.0)) * m * 0.16;     // soft glow
+      vec2 v = abs(fc - pos);
+      float spike = exp(-v.y * 1.4) * exp(-v.x / (6.0 + m * 18.0)) + exp(-v.x * 1.4) * exp(-v.y / (6.0 + m * 18.0));
+      acc += col * spike * smoothstep(0.9, 1.4, m) * 0.3;
     }
   }
-  function frame(now) {
-    raf = 0;
-    if (now - last > 33) { draw(now / 1000); last = now; }
-    if (!reduce && visible && !document.hidden) raf = requestAnimationFrame(frame);
+  return acc;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy / uDpr;                            // CSS px
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float asp = uRes.x / uRes.y;
+  // the Milky Way: a soft band from lower left to upper right, with dust lanes
+  vec2 bp = vec2(uv.x * asp, uv.y);
+  float across = dot(bp - vec2(asp * 0.62, 0.5), normalize(vec2(-0.55, 1.0)));
+  float along = dot(bp, normalize(vec2(1.0, 0.55)));
+  float band = exp(-across * across * 14.0);
+  float cloud = fbm(vec2(along * 3.0, across * 7.0) + 4.0);
+  float dust = smoothstep(0.45, 0.75, fbm(vec2(along * 5.0, across * 16.0) + 9.0));
+  float glow = band * (0.35 + 0.65 * cloud) * (1.0 - dust * 0.75);
+  vec3 col = vec3(0.30, 0.31, 0.46) * glow * 0.16 + vec3(0.55, 0.40, 0.28) * pow(glow, 2.0) * 0.1;
+  col += vec3(0.18, 0.24, 0.55) * 0.05 * exp(-length(vec2((uv.x - 0.75) * asp, uv.y - 0.5)) * 1.8); // navy haze
+  float b = band * (1.0 - dust * 0.6);                          // more stars inside the band
+  col += layer(fc, 6.0, 0.08, 0.6, false, b) * 0.8;
+  col += layer(fc, 16.0, 0.16, 1.0, true, b * 0.5);
+  col += layer(fc, 60.0, 0.3, 1.6, true, 0.0);
+  o = vec4(col + vec3(0.043, 0.047, 0.09), 1.0);               // over the page's near-black
+}`;
+
+export function createStars(canvas) {
+  const gl = canvas.getContext('webgl2', { antialias: false });
+  if (!gl) return;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const uRes = gl.getUniformLocation(prog, 'uRes'), uDpr = gl.getUniformLocation(prog, 'uDpr');
+  function draw() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (!w || !h) return;
+    canvas.width = w; canvas.height = h;
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(uRes, w, h); gl.uniform1f(uDpr, dpr);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  const kick = () => { if (!raf && !reduce && visible && !document.hidden) raf = requestAnimationFrame(frame); };
-  size(); draw(0);
-  addEventListener('resize', () => { size(); draw(performance.now() / 1000); });
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; kick(); }).observe(canvas);
-  document.addEventListener('visibilitychange', kick);
+  draw();
+  new ResizeObserver(draw).observe(canvas);
 }
