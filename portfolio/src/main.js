@@ -3,7 +3,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
-import { live } from './pieces.js';
+import { live, still } from './pieces.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
 import { createScene } from './scene.js';
@@ -66,20 +66,40 @@ $('#index').innerHTML = areas.map((a) => `
     </header>
     <ul class="cards">${byArea(a.id).map((p) => `
       <li><a class="card" href="#${p.id}">
-        <span class="card-art">${p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : artFor(p.art)}</span>
+        <span class="card-art">${p.piece ? `<img alt="" data-piece="${p.piece}">` : artFor(p.art)}</span>
         <span class="card-meta"><span class="code">${p.code}</span><span class="kind">${esc(p.kind)}</span></span>
         <span class="card-title">${esc(p.title)} ${arrow}</span>
       </a></li>`).join('')}
     </ul>
   </section>`).join('');
 
-// widgets: each real piece runs live in its card, only while the card is on screen
+/* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
+// Each band is a widget: the piece runs live in its window (only while on screen), the band brightens on hover,
+// and a click grows the window into the project page.
+const BAND = { interfaces: 'var(--navy)', brands: 'var(--gold)', motion: 'var(--orange)', games: 'var(--red)' };
+$('.bands').innerHTML = areas.map((a) => {
+  const p = byArea(a.id).find((x) => x.piece);
+  return p ? `
+  <a class="band band-${a.id}" href="#${p.id}" style="--b:${BAND[a.id]}">
+    <span class="band-art"><canvas data-piece="${p.piece}" aria-hidden="true"></canvas></span>
+    <span class="band-text"><span class="code">${p.code} · ${esc(a.name)}</span><b>${esc(p.title)}</b><span class="kind">${esc(p.kind)}</span></span>
+    ${arrow}
+  </a>` : '';
+}).join('');
 const minis = new Map();
 const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
-$$('.card-art canvas[data-piece]').forEach((c) => { minis.set(c, live(c, c.dataset.piece)); seen.observe(c); });
-// clicking a card expands it into the project page: remember where it was
+$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece)); seen.observe(c); });
+// the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
+(async () => {
+  for (const img of $$('.card-art img[data-piece]')) {
+    const r = img.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const url = await still(img.dataset.piece, Math.round(r.width * dpr) || 640, Math.round(r.height * dpr) || 400);
+    if (url) img.src = url;
+  }
+})();
+// clicking a band or a card grows its picture into the project page: remember where it was
 let fromRect = null;
-$$('.card').forEach((c) => c.addEventListener('click', () => { fromRect = $('.card-art', c).getBoundingClientRect(); }));
+$$('.card, .band').forEach((c) => c.addEventListener('click', () => { fromRect = $('.card-art, .band-art', c).getBoundingClientRect(); }));
 
 /* ---------------- detail ---------------- */
 const detail = $('.detail'), panel = $('.panel');

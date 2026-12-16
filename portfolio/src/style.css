@@ -137,12 +137,37 @@ h1 {
 .stripes.small i { height: 4px; }
 .stripes.small i:nth-child(n) { height: 4px; }
 
-/* entrance, once: the stripes wipe in, the planet fades up, then the copy */
+/* the bands: the four stripes grown into rounded bars, each holding one piece in a window on the left */
+.bands { max-width: var(--max); margin: 0 auto; padding: 18px var(--gutter) 8px; display: grid; gap: 8px; }
+.band {
+  --ink-on: var(--bg);
+  display: grid; grid-template-columns: clamp(120px, 18vw, 220px) 1fr auto; align-items: center; gap: clamp(16px, 3vw, 32px);
+  padding: 12px clamp(18px, 3vw, 32px) 12px 12px; border-radius: 26px; background: var(--b); color: var(--ink-on);
+  transition: background-color var(--t2), transform var(--t2) var(--ease-out), box-shadow var(--t2);
+}
+.band-interfaces, .band-games { --ink-on: var(--ink); }
+.band:hover, .band:focus-visible { background: color-mix(in srgb, var(--b) 80%, #fff6e0); transform: translateX(6px); box-shadow: 0 0 0 1px rgba(242, 233, 214, 0.25), 0 10px 40px -12px var(--b); }
+.band-art { display: block; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.band-art canvas { display: block; width: 100%; height: 100%; transition: filter var(--t2); }
+.band:hover .band-art canvas { filter: brightness(1.15) saturate(1.05); }
+.band-text { display: grid; gap: 6px; }
+.band-text .code { font: 500 12px/1 var(--mono); letter-spacing: 0.04em; color: inherit; opacity: 0.85; }
+.band-text b { font: 750 clamp(22px, 2.6vw, 34px)/1 var(--display); font-stretch: 118%; letter-spacing: -0.015em; }
+.band-text .kind { font: 500 13px/1 var(--mono); opacity: 0.8; }
+.band > svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform var(--t2) var(--ease-out); }
+.band:hover > svg { transform: translateX(6px); }
+@media (max-width: 560px) {
+  .band { grid-template-columns: 112px 1fr; border-radius: 20px; padding-right: 16px; }
+  .band-art { border-radius: 12px; }
+  .band > svg { display: none; }
+}
+
+/* entrance, once: the bands wipe in, the planet fades up, then the copy */
 @media (prefers-reduced-motion: no-preference) {
-  .ready .stripes:not(.small) i { animation: wipe 900ms var(--ease-out) both; }
-  .ready .stripes:not(.small) i:nth-child(2) { animation-delay: 80ms; }
-  .ready .stripes:not(.small) i:nth-child(3) { animation-delay: 160ms; }
-  .ready .stripes:not(.small) i:nth-child(4) { animation-delay: 240ms; }
+  .ready .band { animation: wipe 900ms var(--ease-out) both; transform-origin: left; }
+  .ready .band:nth-child(2) { animation-delay: 80ms; }
+  .ready .band:nth-child(3) { animation-delay: 160ms; }
+  .ready .band:nth-child(4) { animation-delay: 240ms; }
   .ready .sky-copy > * { animation: rise 700ms var(--ease-out) both; }
   .ready .mirror { animation: fade 1200ms ease both 500ms; }
   .ready .sea-copy > .hero-lead { animation: rise 700ms var(--ease-out) both 160ms; }
@@ -176,13 +201,13 @@ h1 {
   position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px;
   background: var(--bg);
 }
-.card-art svg, .card-art canvas { display: block; width: 100%; height: 100%; transition: transform 500ms var(--ease-out); }
+.card-art svg, .card-art img { display: block; object-fit: cover; width: 100%; height: 100%; transition: transform 500ms var(--ease-out); }
 .card-art::after { /* the area's stripe slides in along the top on hover */
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c);
   transform: scaleX(0); transform-origin: left; transition: transform 380ms var(--ease-out);
 }
 .card:hover .card-art::after, .card:focus-visible .card-art::after { transform: scaleX(1); }
-.card:hover .card-art svg { transform: scale(1.03); }
+.card:hover .card-art svg, .card:hover .card-art img { transform: scale(1.03); }
 .card-meta { display: flex; justify-content: space-between; gap: 12px; }
 .card-meta .kind { font: 500 12px/1.2 var(--mono); color: var(--faint); }
 .card-title { display: flex; align-items: center; gap: 8px; font: 650 19px/1.2 var(--display); font-stretch: 110%; }
