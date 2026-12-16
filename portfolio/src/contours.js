@@ -26,7 +26,7 @@ void main(){
   float line = 1.0 - smoothstep(0.6, 1.6, f);
   float major = mod(floor(k + 0.5), 5.0) == 0.0 ? 1.0 : 0.55;    // every fifth line a little brighter
   vec3 bg = mix(vec3(0.043, 0.047, 0.090), vec3(0.071, 0.078, 0.165), smoothstep(0.3, 0.75, h));
-  vec3 ink = vec3(0.949, 0.702, 0.239);                            // the stripe gold, kept low
+  vec3 ink = vec3(0.831, 0.675, 0.392);                            // the stripe gold, kept low
   o = vec4(mix(bg, ink, line * major * 0.3), 1.0);
 }`;
 

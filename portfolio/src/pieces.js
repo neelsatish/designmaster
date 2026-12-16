@@ -1,7 +1,7 @@
 // The four effect pieces, each a WebGL2 fragment shader drawn at 16:10:
 // - glyphs:  an ASCII icon set. Four lit, detailed 3D icons turning under a fixed light, rebuilt from a 16-step glyph ramp.
 // - moss:    an organic style study. Moss on driftwood on warm beige, lit by a point light that follows the cursor.
-// - kiln:    a light title loop. A furnace glow in the stripe colours, beams that run up the sides, embers.
+// - topo:   a terrain scan loop. Contour lines of a slowly shifting terrain, with a scan beam that lights them up.
 // - horizon: a game title screen. Neel's black hole reference, mapped in 1:1, with drifting matter and twinkling stars.
 // Each card is a small widget that runs its piece live while it is on screen; clicking it expands it into the
 // project page, which runs it full size. Reduced motion shows a still frame (it moves only under the cursor).
@@ -17,8 +17,8 @@ precision highp float;
 out vec4 o;
 uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uHover; uniform float uText; uniform float uBand; // 1 when drawn inside a band
 uniform sampler2D uTex;
-const vec3 NAVY = vec3(0.176, 0.247, 0.561), NAVYHI = vec3(0.561, 0.639, 0.941), GOLD = vec3(0.949, 0.702, 0.239);
-const vec3 ORNG = vec3(0.925, 0.416, 0.173), RED = vec3(0.780, 0.208, 0.176), REDHI = vec3(0.941, 0.439, 0.365), INK = vec3(0.949, 0.914, 0.839);
+const vec3 NAVY = vec3(0.173, 0.298, 0.486), NAVYHI = vec3(0.561, 0.690, 0.878), GOLD = vec3(0.831, 0.675, 0.392);
+const vec3 ORNG = vec3(0.894, 0.392, 0.204), RED = vec3(0.800, 0.141, 0.204), REDHI = vec3(0.941, 0.416, 0.447), INK = vec3(0.949, 0.914, 0.839);
 float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
 vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 19.0)); }
 float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -148,62 +148,53 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-/* ---------- kiln: light title loop ---------- */
-const KILN = HEAD + `
-// distance to a "U" of light: a bar along the floor that turns up both sides
-float uPath(vec2 q, float W, float r, out float along){
-  q.x = abs(q.x);
-  // the bar along the floor
-  float bx = clamp(q.x, 0.0, W - r);
-  float d = length(q - vec2(bx, 0.0)); along = bx;
-  // the rounded corner
-  vec2 c = vec2(W - r, r);
-  float ang = clamp(atan(q.x - c.x, c.y - q.y), 0.0, 1.5708);
-  float d2 = length(q - (c + r * vec2(sin(ang), -cos(ang))));
-  if (d2 < d) { d = d2; along = W - r + ang * r; }
-  // the wall, flaring out as it rises
-  float y = max(q.y - r, 0.0);
-  float d3 = length(vec2(q.x - W - 0.05 * pow(y, 1.4), q.y - r - y));
-  if (d3 < d) { d = d3; along = W - r + 1.5708 * r + y; }
-  return d;
+/* ---------- survey: topographic terrain scan ---------- */
+// A slowly shifting terrain drawn as contour lines, every fifth one an index line. A scan beam sweeps across:
+// the lines it passes light up, then fade back. The cursor raises a hill under it.
+const TOPO = HEAD + `
+float fbm3(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++){ s += a * vn(p); p = p * 2.1 + 1.3; a *= 0.45; } return s; }
+float height(vec2 p, float t){                 // smooth terrain: few octaves, so the contours run long and clean
+  vec2 w = vec2(fbm3(p * 0.5 + vec2(t * 0.02, 0.0)), fbm3(p * 0.5 + vec2(5.2, -t * 0.015)));
+  return fbm3(p * 0.55 + (w - 0.5) * 1.4 + vec2(t * 0.012, 0.0)) * 1.6;
+}
+float lines(float v, float w){                 // anti-aliased contour lines of v, w pixels wide
+  float d = abs(fract(v - 0.5) - 0.5) / max(fwidth(v), 1e-4);
+  return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, d);
 }
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime;
-  vec2 p = vec2((uv.x - 0.5) * asp, uv.y - 0.2);
-  float W = 0.47 * asp, r = 0.1;
-  float along, d = uPath(p, W, r, along);
-  float up = max(p.y - r, 0.0);
-  float fade = exp(-up * 3.2) * (0.75 + 0.25 * smoothstep(W, 0.0, abs(p.x)));
-  float flow = 0.75 + 0.25 * sin(along * 26.0 - t * 2.4) * sin(along * 7.0 + t * 0.9);
-  float breath = 0.88 + 0.12 * sin(t * 1.3);
-  float I = (exp(-d * 260.0) * 1.3 + exp(-d * 40.0) * 0.5 + exp(-d * 9.0) * 0.2) * fade * flow * breath;
-  // thin chromatic copies just outside the main line
-  float d2, d3, a2; d2 = uPath(p + vec2(0.0, 0.012), W + 0.01, r, a2); d3 = uPath(p - vec2(0.0, 0.016), W - 0.012, r, a2);
-  vec3 col = vec3(0.0);
-  col += GOLD * exp(-d2 * 420.0) * 0.5 * fade + RED * exp(-d3 * 380.0) * 0.6 * fade;
-  // the heat ramp: red at the edges of the glow, orange, then gold, then near-white in the core
-  vec3 ramp = mix(RED * 0.7, ORNG, smoothstep(0.05, 0.35, I));
-  ramp = mix(ramp, GOLD, smoothstep(0.35, 0.8, I));
-  ramp = mix(ramp, INK, smoothstep(0.8, 1.5, I));
-  col += ramp * I;
-  // floor glow and the haze it throws up into the room
-  float room = smoothstep(W + 0.1, 0.0, abs(p.x)) * exp(-max(p.y, 0.0) * 4.5) * smoothstep(-0.12, 0.0, p.y);
-  col += mix(RED, ORNG, 0.4) * room * 0.18 * breath;
-  col += RED * exp(-abs(p.y) * 14.0) * 0.12 * smoothstep(W + 0.2, 0.0, abs(p.x));
-  // embers: a dot grid that flickers inside the glow
-  float cs = max(4.0, uRes.y / 120.0);
-  vec2 gc = floor(fc / cs), gf = fract(fc / cs) - 0.5;
-  float heat = room * smoothstep(0.35, 0.7, fbm(gc * 0.08 + vec2(0.0, -t * 0.6)));
-  col += ORNG * smoothstep(0.32, 0.1, length(gf)) * heat * 0.5;
-  // the title, lit from below
+  float k = mix(2.6, 1.7, uBand);                          // terrain scale: one screen height spans k units
+  vec2 p = vec2(uv.x * asp, uv.y) * k + vec2(3.0, 1.0);
+  vec2 m = vec2(uMouse.x * asp, uMouse.y) * k + vec2(3.0, 1.0);
+  float h = height(p, t) + 0.35 * uHover * exp(-dot(p - m, p - m) * 2.2);
+  float N = mix(18.0, 12.0, uBand);
+  float minor = lines(h * N, 1.0);
+  float major = lines(h * N / 5.0, 2.0);
+  // the scan beam sweeps left to right every 9 s; lines behind it glow, then fade
+  float sx = fract(t / 9.0) * 1.3 - 0.15;
+  float behind = uv.x < sx ? exp(-(sx - uv.x) * 5.0) : 0.0;
+  float beam = exp(-pow((uv.x - sx) * uRes.x / 3.0, 2.0));
+  float glow = exp(-abs(uv.x - sx) * uRes.x / 40.0);
+  float lit = 0.35 + 0.65 * behind;
+  // ticks along the beam: survey marks where it crosses an index line
+  float mark = major * beam;
+
+  if (uBand > 0.5) {
+    // inside the band: light lines over the orange (screen), brightest just behind the beam
+    vec3 c = INK * (minor * 0.22 + major * 0.5) * lit + INK * (beam * 0.55 + glow * 0.12) + INK * mark;
+    o = vec4(c, 1.0);
+    return;
+  }
+  vec3 bg = mix(vec3(0.035, 0.035, 0.06), vec3(0.07, 0.045, 0.04), uv.y);
+  vec3 col = bg + ORNG * minor * 0.55 * lit + GOLD * major * 0.95 * lit;
+  col += ORNG * (beam * 0.9 + glow * 0.18) + INK * mark;
+  // the title over the map, on a dark plate so the lines don't cross it
   vec4 tx = texture(uTex, uv) * uText;
-  float lift = smoothstep(0.0, 1.0, (sin(t * 0.8) * 0.5 + 0.5));
-  vec3 tcol = mix(INK * 0.55, INK, smoothstep(0.75, 0.55, uv.y)) * (0.8 + 0.2 * lift);
-  col = mix(col, tcol, tx.r);
-  col += GOLD * texture(uTex, uv + vec2(0.0, 0.006)).r * 0.08 * uText;
-  col *= 1.0 - 0.5 * pow(length((uv - vec2(0.5, 0.35)) * vec2(1.0, 1.2)), 2.0);
-  col += grain(fc) * 0.035;
+  col = mix(col, bg * 0.6, tx.b * 0.85);
+  col = mix(col, INK, tx.r);
+  col = mix(col, GOLD, tx.g);
+  col *= 1.0 - 0.3 * pow(length(uv - 0.5) * 1.1, 2.0);
   o = vec4(col, 1.0);
 }`;
 
@@ -269,16 +260,16 @@ function glyphAtlas() {
   [...ramp].forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
   return c;
 }
-function kilnText() {
+function topoText() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#f00'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '600 64px "Archivo Variable", sans-serif';
-  x.letterSpacing = '64px';
-  x.fillText('KILN', W / 2 + 32, H * 0.42);
-  x.font = '500 20px "JetBrains Mono Variable", monospace'; x.letterSpacing = '6px';
-  x.fillStyle = '#800'; x.fillText('A LIGHT STUDY  ·  LOOP 12 S', W / 2 + 3, H * 0.52);
+  x.fillStyle = '#00f'; x.filter = 'blur(28px)'; x.fillRect(90, 250, 760, 300); x.filter = 'none';   // the dark plate (blue)
+  x.textBaseline = 'alphabetic'; x.fillStyle = '#f00';
+  x.font = '800 120px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
+  x.fillText('SURVEY', 110, 420);
+  x.font = '500 22px "JetBrains Mono Variable", monospace'; x.letterSpacing = '4px'; x.fillStyle = '#0f0';
+  x.fillText('TERRAIN SCAN  ·  CONTOUR 20 M', 114, 480);
   return c;
 }
 function horizonText() {
@@ -301,7 +292,7 @@ const loadMoss = () => load(mossUrl);
 const DEFS = {
   glyphs: { frag: GLYPHS, tex: async () => glyphAtlas(), t: 2.2 },
   moss: { frag: MOSS, tex: loadMoss, t: 0, imgAsp: 1344 / 756 },
-  kiln: { frag: KILN, tex: async () => kilnText(), t: 3.0 },
+  topo: { frag: TOPO, tex: async () => topoText(), t: 4.0 },
   horizon: { frag: HORIZON, tex: async () => horizonText(), img: () => load(holeUrl), t: 5.5 },
 };
 export const pieceKeys = Object.keys(DEFS);

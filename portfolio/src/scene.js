@@ -22,8 +22,8 @@ uniform float uHz;      // horizon height (0..1 from the bottom)
 uniform vec2 uPlanet;   // planet centre (0..1, y up), for the glitter path and the fog light
 uniform float uRib;     // where the ribbon falls (0..1 across)
 
-const vec3 NAVY = vec3(0.176, 0.247, 0.561), GOLD = vec3(0.949, 0.702, 0.239);
-const vec3 ORNG = vec3(0.925, 0.416, 0.173), RED = vec3(0.780, 0.208, 0.176), INK = vec3(0.949, 0.914, 0.839);
+const vec3 NAVY = vec3(0.173, 0.298, 0.486), GOLD = vec3(0.831, 0.675, 0.392);
+const vec3 ORNG = vec3(0.894, 0.392, 0.204), RED = vec3(0.800, 0.141, 0.204), INK = vec3(0.949, 0.914, 0.839);
 const vec3 BG = vec3(0.043, 0.047, 0.090);
 
 float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }

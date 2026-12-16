@@ -43,10 +43,10 @@ export const projects = [
   }),
   slot('brands', 2, 'Poster', 'poster'),
   piece('motion', 1, {
-    title: 'Kiln', kind: 'Title loop', piece: 'kiln',
-    line: 'A title card lit by a furnace: a bar of light along the floor that turns up both walls, in the stripe colours.',
-    did: ['Built the light as one path, so the glow, the thin echo lines and the flow along it all agree.', 'Heat ramps from red at the edges to gold and near-white in the core, and embers flicker in a dot grid.', 'The title is lit from below and breathes with the light.'],
-    stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
+    title: 'Survey', kind: 'Terrain scan', piece: 'topo',
+    line: 'A topographic map that never holds still: contour lines of a slowly shifting terrain, read by a sweeping scan beam.',
+    did: ['Drew the contours straight from a warped noise terrain, anti-aliased at any size, with every fifth line an index line.', 'A scan beam sweeps across every nine seconds; the lines it passes light up, then fade back.', 'The cursor raises a hill under it, and the lines flow around it.'],
+    stack: ['WebGL shader', 'Claude'],
   }),
   slot('motion', 2, 'Loop', 'orbit'),
   piece('games', 1, {
