@@ -166,64 +166,85 @@ vec3 spec(float w){                            // 0 red .. 1 violet
 }
 float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
 mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+// the scene behind and around the glass: the beam, its reflection and the spectrum (globals set in main)
+vec2 gC, gE, gX, gIn, gOut, gDin; float gPx, gT;
+vec3 lightAt(vec2 p, float outside){
+  float bd = seg(p, gE - gDin * 4.0, gE);
+  vec3 col = vec3(1.0) * (exp(-bd / (gPx * 2.2)) * 0.95 + exp(-bd * 40.0) * 0.18);
+  vec2 dr = reflect(gDin, gIn);
+  col += vec3(1.0) * exp(-seg(p, gE, gE + dr * 3.0) / (gPx * 1.8)) * 0.3 * exp(-length(p - gE) * 2.0);
+  vec2 v = p - gX; float dist = length(v);
+  float base = atan(gOut.y, gOut.x) - 0.35, spread = mix(0.75, 0.6, uBand);
+  float w = (base + spread * 0.5 - atan(v.y, v.x)) / spread;
+  float inFan = smoothstep(-0.12, 0.1, w) * smoothstep(1.12, 0.9, w) * step(0.0, dot(v, gOut) + 0.01) * outside;
+  float fringes = 0.8 + 0.2 * sin(w * 46.0 + sin(dist * 6.0 - gT * 1.5) * 1.5);
+  col += spec(w) * inFan * (fringes * exp(-dist * mix(0.9, 0.55, uBand)) * smoothstep(0.0, 0.04, dist) * 1.1 + exp(-dist * 10.0) * 0.6);
+  col += spec(w + 0.08 * sin(gT * 0.4)) * inFan * 0.12 * smoothstep(0.1, 0.6, dist) * (0.6 + 0.4 * vn(p * 6.0 + gT * 0.2));
+  return col;
+}
+// liquid glass: a rounded triangle whose surface swells and drifts a little
+float glass(vec2 lp, float S, float t){
+  float wob = (vn(lp * 6.0 + vec2(t * 0.4, -t * 0.3)) - 0.5) * S * 0.035;   // a slow swell across the surface
+  return sdTri(lp, S * 0.9) - S * 0.1 + wob;
+}
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime, px = 1.0 / uRes.y;
   vec2 p = vec2(uv.x * asp, uv.y);
-  vec2 C = mix(vec2(asp * 0.46, 0.52), vec2(asp < 4.0 ? asp - 0.95 : asp * 0.5, 0.5), uBand);   // phones: clear of the label
-  float S = mix(0.2, 0.3, uBand);                          // the prism's half side
-  float ang = 0.62 + 0.12 * sin(t * 0.35);                  // tipped well over, rocking slowly
+  vec2 C = mix(vec2(asp * 0.46, 0.52), vec2(asp < 4.0 ? asp - 0.95 : asp * 0.5, 0.5), uBand);
+  float S = mix(0.2, 0.3, uBand);
+  float ang = 0.62 + 0.12 * sin(t * 0.35);
   mat2 R = rot2(ang), Ri = rot2(-ang);
-  vec2 lp = R * (p - C);                                   // prism space
-  float d = sdTri(lp, S);
+  vec2 lp = R * (p - C);
   float hgt = S * sqrt(3.0), my = -S / sqrt(3.0) + hgt * 0.5;
-  vec2 E = C + Ri * vec2(-S * 0.5, my);                    // the middle of the entry face
-  vec2 X = C + Ri * vec2(S * 0.5, my);                     // the middle of the exit face
-  vec2 nIn = Ri * vec2(-0.866, 0.5), nOut = Ri * vec2(0.866, 0.5);   // the faces' outward normals, on screen
-  // the incoming beam, steeply from the upper left; the cursor swings it on the page
-  vec2 din = normalize(vec2(1.0, -0.5 + (uMouse.y - 0.5) * 0.4 * (1.0 - uBand)));
-  vec2 src = E - din * 4.0;
-  float bd = seg(p, src, E);
-  vec3 col = vec3(1.0) * (exp(-bd / (px * 2.2)) * 0.95 + exp(-bd * 40.0) * 0.18);
-  // a faint reflection off the entry face
-  vec2 dr = reflect(din, nIn);
-  float rd = seg(p, E, E + dr * 3.0);
-  col += vec3(1.0) * exp(-rd / (px * 1.8)) * 0.3 * exp(-length(p - E) * 2.0);
-  // inside the glass: the beam crosses, faint
-  float id = seg(p, E, X);
-  col += vec3(1.0) * exp(-id / (px * 3.0)) * 0.35 * step(d, 0.0);
-  // the spectrum: a wide, soft fan out of the exit face, bent toward the prism's base, violet bent most
-  vec2 v = p - X;
-  float dist = length(v);
-  float base = atan(nOut.y, nOut.x) - 0.35;
-  float spread = mix(0.75, 0.6, uBand);
-  float aa = atan(v.y, v.x);
-  float w = (base + spread * 0.5 - aa) / spread;           // 0 red .. 1 violet
-  float inFan = smoothstep(-0.12, 0.1, w) * smoothstep(1.12, 0.9, w) * step(0.0, d) * step(0.0, dot(v, nOut) + 0.01);
-  float fringes = 0.8 + 0.2 * sin(w * 46.0 + sin(dist * 6.0 - t * 1.5) * 1.5);   // diffraction fringes across the fan
-  float fall = exp(-dist * mix(0.9, 0.55, uBand)) * smoothstep(0.0, 0.04, dist);
-  col += spec(w) * inFan * fringes * fall * 1.1;
-  col += spec(w) * inFan * exp(-dist * 10.0) * 0.6;         // hot where it leaves the glass
-  // a soft caustic wash where the fan lands, drifting
-  col += spec(w + 0.08 * sin(t * 0.4)) * inFan * 0.12 * smoothstep(0.1, 0.6, dist) * (0.6 + 0.4 * vn(p * 6.0 + t * 0.2));
-  // the glass: a faint body, bright edges with a chromatic fringe, a sheen that slides with the turn
-  float body = smoothstep(px * 1.5, -px * 1.5, d);
-  vec3 edge = vec3(sdTri(lp * 1.004, S), sdTri(lp, S), sdTri(lp * 0.996, S));
-  vec3 rim = exp(-abs(edge) / (px * 1.6));
-  col += rim * 0.9;
-  col += vec3(1.0) * body * (0.05 + 0.12 * smoothstep(-0.12, 0.25, lp.y + lp.x * 0.4 * sin(t * 0.35)));
-  col += spec(fract(lp.y * 2.0 - t * 0.05)) * body * exp(d * 26.0) * 0.18;   // dispersion along the inner edges
+  gC = C; gE = C + Ri * vec2(-S * 0.5, my); gX = C + Ri * vec2(S * 0.5, my);
+  gIn = Ri * vec2(-0.866, 0.5); gOut = Ri * vec2(0.866, 0.5);
+  gDin = normalize(vec2(1.0, -0.5 + (uMouse.y - 0.5) * 0.4 * (1.0 - uBand))); gPx = px; gT = t;
+
+  float d = glass(lp, S, t);
+  float inside = smoothstep(px * 1.5, -px * 1.5, d);
+  vec2 bend2 = vec2(0.0);
+  vec3 col = lightAt(p, step(0.0, d));
+  if (inside > 0.0) {
+    // the surface normal from the field; thick glass bends what is behind it most near the edge
+    vec2 e = vec2(0.002, 0.0);
+    vec2 n = normalize(vec2(glass(lp + e.xy, S, t) - glass(lp - e.xy, S, t), glass(lp + e.yx, S, t) - glass(lp - e.yx, S, t)));
+    vec2 ns = Ri * n;
+    float depth = clamp(-d / (S * 0.45), 0.0, 1.0);                    // 0 at the rim, 1 deep inside
+    float bendAmt = (1.0 - depth) * (1.0 - depth) * S * 0.45;
+    bend2 = -ns * bendAmt;
+    vec3 seen;                                                         // the scene through the glass, split by colour
+    seen.r = lightAt(p - ns * bendAmt * 0.92, 1.0).r;
+    seen.g = lightAt(p - ns * bendAmt, 1.0).g;
+    seen.b = lightAt(p - ns * bendAmt * 1.08, 1.0).b;
+    // the beam inside the glass, softened
+    seen += vec3(1.0) * exp(-seg(p, gE, gX) / (px * 5.0)) * 0.45;
+    // specular: a bright rim where the edge faces the light (upper left), a softer one opposite, and a gloss streak
+    vec2 L = normalize(vec2(-0.6, 0.8));
+    float rimW = exp(d / (px * 3.0 + S * 0.03));
+    float spec1 = pow(max(dot(ns, L), 0.0), 3.0) * rimW;
+    float spec2 = pow(max(dot(ns, -L), 0.0), 2.0) * rimW * 0.35;
+    float streak = smoothstep(0.02, 0.0, abs(dot(p - C, vec2(0.8, 0.6)) - S * 0.25 - 0.02 * sin(t * 0.7))) * smoothstep(0.4, 1.0, depth) * 0.25;
+    float fres = exp(d / (px * 1.6)) * 0.85;                           // a crisp bright edge all round
+    vec3 g = seen + vec3(1.0) * (spec1 * 0.9 + spec2 + streak + fres);
+    g += spec(fract(dot(ns, L) * 0.6 + t * 0.05)) * rimW * 0.18;         // a thin oily rainbow along the rim
+    g += vec3(1.0) * (0.02 + 0.03 * (1.0 - depth));                    // the body: nearly clear, lighter toward the rim
+    col = mix(col, g, inside);
+  }
+  // a soft shadow and caustic just outside the glass, on the side away from the light
+  col += vec3(1.0) * exp(-max(d, 0.0) / (S * 0.06)) * step(0.0, d) * 0.06;
 
   if (uBand > 0.5) {
-    // over the orange: light adds, the glass darkens a touch
     float l = max(max(col.r, col.g), col.b);
-    float a2 = clamp(max(l, body * 0.18), 0.0, 1.0);
+    float a2 = clamp(max(l, inside * 0.1), 0.0, 1.0);
     o = vec4(min(col, vec3(a2)), a2);
     return;
   }
   vec3 bg = mix(vec3(0.02, 0.025, 0.05), vec3(0.05, 0.04, 0.07), uv.y);
-  bg += vec3(1.0) * step(0.996, h21(floor(fc / 2.0))) * 0.35;
-  col += bg * (1.0 - body * 0.4);
+  // the stars, also bent by the glass
+  vec2 sp = fc + bend2 * uRes.y;
+  bg += vec3(1.0) * step(0.996, h21(floor(sp / 2.0))) * 0.35;
+  col += bg;
   vec4 tx = texture(uTex, uv) * uText;
   col = mix(col, INK, tx.r);
   col = mix(col, GOLD, tx.g);
