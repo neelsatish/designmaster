@@ -1,7 +1,8 @@
 // The star field behind the hero, rendered once per resize in a fragment shader (WebGL2):
 // - three layers of stars, from countless faint pinpricks to a few bright ones with a soft glow and
 //   diffraction spikes, coloured by temperature (blue-white to amber);
-// - a faint Milky Way band with dust lanes, crossing behind the planet.
+// - a Milky Way band with dust lanes, a warm bulge and faint navy and rust gas, crossing behind the planet;
+// - a few small distant galaxies.
 // It is a still image, so it is sharp and costs nothing after the first frame. Stars stay quieter behind the text.
 
 const VERT = `#version 300 es
@@ -39,6 +40,17 @@ vec3 layer(vec2 fc, float cs, float dens, float bright, bool glowy, float band){
   }
   return acc;
 }
+// a small distant galaxy: a tilted disc with a bright core and a dark lane, a few px across
+vec3 galaxy(vec2 fc, vec2 at, float size, float ang, float tilt, vec3 tint){
+  vec2 d = fc - at; float c = cos(ang), s = sin(ang);
+  d = vec2(c * d.x + s * d.y, -s * d.x + c * d.y) / size;
+  d.y /= tilt;
+  float r = length(d);
+  float disc = exp(-r * 3.2), core = exp(-r * r * 60.0);
+  float lane = 1.0 - 0.55 * exp(-pow(d.y * tilt * 9.0 + 0.12, 2.0)) * step(r, 0.9);
+  float arms = 0.75 + 0.25 * sin(atan(d.y, d.x) * 2.0 - r * 9.0);
+  return tint * disc * lane * arms * 0.7 + vec3(1.0, 0.92, 0.8) * core * 0.9;
+}
 void main(){
   vec2 fc = gl_FragCoord.xy / uDpr;                            // CSS px
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -51,12 +63,23 @@ void main(){
   float cloud = fbm(vec2(along * 3.0, across * 7.0) + 4.0);
   float dust = smoothstep(0.45, 0.75, fbm(vec2(along * 5.0, across * 16.0) + 9.0));
   float glow = band * (0.35 + 0.65 * cloud) * (1.0 - dust * 0.75);
-  vec3 col = vec3(0.30, 0.31, 0.46) * glow * 0.16 + vec3(0.55, 0.40, 0.28) * pow(glow, 2.0) * 0.1;
+  float bulge = exp(-pow(along - 1.05, 2.0) * 3.0);             // a warmer, brighter stretch of the band
+  vec3 col = mix(vec3(0.30, 0.33, 0.52), vec3(0.62, 0.46, 0.32), bulge * 0.7) * glow * 0.26 + vec3(0.7, 0.5, 0.32) * pow(glow, 2.0) * (0.12 + 0.2 * bulge);
+  // faint gas along the band: navy on one side, rust on the other
+  float gas = smoothstep(0.5, 0.85, fbm(bp * 3.2 + 21.0)) * exp(-across * across * 6.0);
+  col += mix(vec3(0.16, 0.22, 0.55), vec3(0.55, 0.20, 0.14), smoothstep(-0.15, 0.15, across + (fbm(bp * 1.5) - 0.5) * 0.3)) * gas * 0.09;
   col += vec3(0.18, 0.24, 0.55) * 0.05 * exp(-length(vec2((uv.x - 0.75) * asp, uv.y - 0.5)) * 1.8); // navy haze
   float b = band * (1.0 - dust * 0.6);                          // more stars inside the band
   col += layer(fc, 6.0, 0.08, 0.6, false, b) * 0.8;
   col += layer(fc, 16.0, 0.16, 1.0, true, b * 0.5);
+  col += layer(fc, 30.0, 0.18, 1.2, true, b * 0.3);
   col += layer(fc, 60.0, 0.3, 1.6, true, 0.0);
+  // a few distant galaxies (placed in CSS px from the corners, so they stay put across sizes)
+  vec2 R = uRes / uDpr;
+  col += galaxy(fc, vec2(R.x * 0.31, R.y * 0.86), 22.0, 0.5, 0.35, vec3(0.75, 0.8, 1.0));
+  col += galaxy(fc, vec2(R.x * 0.47, R.y * 0.74), 9.0, -0.9, 0.5, vec3(1.0, 0.8, 0.6));
+  col += galaxy(fc, vec2(R.x * 0.08, R.y * 0.8), 8.0, 1.9, 0.8, vec3(0.85, 0.85, 1.0));
+  col += galaxy(fc, vec2(R.x * 0.93, R.y * 0.95), 7.0, 0.2, 0.3, vec3(1.0, 0.75, 0.55));
   o = vec4(col + vec3(0.043, 0.047, 0.09), 1.0);               // over the page's near-black
 }`;
 

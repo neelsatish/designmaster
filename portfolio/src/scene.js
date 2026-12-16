@@ -3,6 +3,7 @@
 // - fog drifting along the horizon, lit warm on the planet's side;
 // - a twisting ribbon of the four stripes falling out of the sky into the sea, mirrored, with rings where it lands;
 // - glass shards that break around the cursor while it moves, and settle when it stops;
+// - a meteor now and then;
 // - an ordered dither pass over everything, drawn at half resolution so the dither reads as pixels.
 // The sky stays transparent, so the stars and the planet show through behind the fog and the ribbon.
 // It pauses off screen and in a hidden tab, and draws one still frame under reduced motion.
@@ -88,6 +89,14 @@ void main(){
   if (uv.y > uHz) {
     // ---- sky: transparent, the ribbon only
     col = ribbon(p + vec2(par.x, 0.0), asp);
+    // now and then a meteor: a short streak that burns out (one every 7 s, in a new place each time)
+    float k = floor(uTime / 7.0), lt = fract(uTime / 7.0) * 7.0;
+    vec2 m0 = vec2((0.25 + 0.6 * h21(vec2(k, 1.0))) * asp, uHz + 0.3 + 0.25 * h21(vec2(k, 2.0)));
+    vec2 dir = normalize(vec2(-0.9, -0.42)), head = m0 + dir * lt * 0.9;
+    vec2 rel = p - head; float along = -dot(rel, dir), off = abs(dot(rel, vec2(-dir.y, dir.x)));
+    float life = smoothstep(0.0, 0.1, lt) * smoothstep(0.7, 0.35, lt);
+    float trail = smoothstep(0.22, 0.0, along) * step(0.0, along) * exp(-off * off * 2.0e5) * life;
+    col += vec4(INK, 1.0) * trail * 0.85 * (1.0 - col.a);
   } else {
     // ---- sea: waves stretched along the horizon, finer with distance
     float depth = uHz - uv.y;                                  // 0 at the horizon
