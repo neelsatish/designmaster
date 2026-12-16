@@ -74,21 +74,21 @@ $('#index').innerHTML = areas.map((a) => `
   </section>`).join('');
 
 /* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
-// Each band is a widget: the piece runs live in its window (only while on screen), the band brightens on hover,
-// and a click grows the window into the project page.
+// Each band is a widget: the piece runs live across the whole coloured band (only while on screen), blended
+// with the band's colour; a light label box sits on the left. The band brightens on hover, and a click grows it
+// into the project page. The bands leave out the titles drawn into Kiln and Event Horizon; the moss keeps 16:10.
 const BAND = { interfaces: 'var(--navy)', brands: 'var(--gold)', motion: 'var(--orange)', games: 'var(--red)' };
 $('.bands').innerHTML = areas.map((a) => {
   const p = byArea(a.id).find((x) => x.piece);
   return p ? `
   <a class="band band-${a.id}" href="#${p.id}" style="--b:${BAND[a.id]}">
-    <span class="band-art"><canvas data-piece="${p.piece}" aria-hidden="true"></canvas></span>
-    <span class="band-text"><span class="code">${p.code} · ${esc(a.name)}</span><b>${esc(p.title)}</b><span class="kind">${esc(p.kind)}</span></span>
-    ${arrow}
+    <span class="band-art"><canvas class="fit-${p.piece}" data-piece="${p.piece}" aria-hidden="true"></canvas></span>
+    <span class="band-label"><span class="code">${p.code} · ${esc(a.name)}</span><b>${esc(p.title)}</b><span class="kind">${esc(p.kind)} ${arrow}</span></span>
   </a>` : '';
 }).join('');
 const minis = new Map();
 const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
-$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece)); seen.observe(c); });
+$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false })); seen.observe(c); });
 // the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
 (async () => {
   for (const img of $$('.card-art img[data-piece]')) {

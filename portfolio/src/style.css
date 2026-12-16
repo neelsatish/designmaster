@@ -137,29 +137,41 @@ h1 {
 .stripes.small i { height: 4px; }
 .stripes.small i:nth-child(n) { height: 4px; }
 
-/* the bands: the four stripes grown into rounded bars, each holding one piece in a window on the left */
+/* the bands: the four stripes grown into rounded bars. Each piece runs across the whole coloured part,
+   blended with the band's colour; a light label box sits on the left. */
 .bands { max-width: var(--max); margin: 0 auto; padding: 18px var(--gutter) 8px; display: grid; gap: 8px; }
 .band {
-  --ink-on: var(--bg);
-  display: grid; grid-template-columns: clamp(120px, 18vw, 220px) 1fr auto; align-items: center; gap: clamp(16px, 3vw, 32px);
-  padding: 12px clamp(18px, 3vw, 32px) 12px 12px; border-radius: 26px; background: var(--b); color: var(--ink-on);
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center;
+  min-height: clamp(150px, 16vw, 200px); padding: 14px; border-radius: 28px; background: var(--b);
   transition: background-color var(--t2), transform var(--t2) var(--ease-out), box-shadow var(--t2);
 }
-.band-interfaces, .band-games { --ink-on: var(--ink); }
-.band:hover, .band:focus-visible { background: color-mix(in srgb, var(--b) 80%, #fff6e0); transform: translateX(6px); box-shadow: 0 0 0 1px rgba(242, 233, 214, 0.25), 0 10px 40px -12px var(--b); }
-.band-art { display: block; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: var(--bg); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25); }
-.band-art canvas { display: block; width: 100%; height: 100%; transition: filter var(--t2); }
-.band:hover .band-art canvas { filter: brightness(1.15) saturate(1.05); }
-.band-text { display: grid; gap: 6px; }
-.band-text .code { font: 500 12px/1 var(--mono); letter-spacing: 0.04em; color: inherit; opacity: 0.85; }
-.band-text b { font: 750 clamp(22px, 2.6vw, 34px)/1 var(--display); font-stretch: 118%; letter-spacing: -0.015em; }
-.band-text .kind { font: 500 13px/1 var(--mono); opacity: 0.8; }
-.band > svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform var(--t2) var(--ease-out); }
-.band:hover > svg { transform: translateX(6px); }
+.band-art { position: absolute; inset: 0; }
+.band-label { position: relative; }
+.band-art canvas {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+  mix-blend-mode: screen; opacity: 0.9; transition: filter var(--t2), opacity var(--t2);
+}
+/* the moss sits on beige, so it is multiplied into the gold instead of screened */
+.band-art .fit-moss { mix-blend-mode: multiply; opacity: 1; }
+/* the kiln light is orange on orange, so it is dodged in: the band stays orange and the light burns through bright */
+.band-art .fit-kiln { mix-blend-mode: color-dodge; opacity: 1; }
+/* the moss photo keeps 16:10 and is cropped to the band */
+.band-art .fit-moss { height: auto; aspect-ratio: 16 / 10; top: 50%; transform: translateY(-46%); }
+.band:hover, .band:focus-visible { background: color-mix(in srgb, var(--b) 78%, #fff6e0); transform: translateX(6px); box-shadow: 0 12px 44px -14px var(--b); }
+.band:hover .band-art canvas, .band:focus-visible .band-art canvas { filter: brightness(1.35) saturate(1.1); opacity: 1; }
+.band-label {
+  display: grid; gap: 6px; align-content: center; width: clamp(180px, 24vw, 300px); align-self: stretch;
+  padding: 16px 20px; border-radius: 18px; background: var(--ink); color: var(--bg);
+  box-shadow: 0 6px 24px -10px rgba(0, 0, 0, 0.6);
+}
+.band-label .code { font: 500 12px/1 var(--mono); letter-spacing: 0.04em; color: #4a4658; }
+.band-label b { font: 750 clamp(20px, 2.2vw, 28px)/1.05 var(--display); font-stretch: 116%; letter-spacing: -0.015em; }
+.band-label .kind { display: flex; align-items: center; gap: 8px; font: 500 13px/1 var(--mono); color: #4a4658; }
+.band-label svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform var(--t2) var(--ease-out); }
+.band:hover .band-label svg { transform: translateX(5px); }
 @media (max-width: 560px) {
-  .band { grid-template-columns: 112px 1fr; border-radius: 20px; padding-right: 16px; }
-  .band-art { border-radius: 12px; }
-  .band > svg { display: none; }
+  .band { min-height: 128px; border-radius: 22px; padding: 10px; }
+  .band-label { width: 62%; padding: 12px 14px; border-radius: 14px; }
 }
 
 /* entrance, once: the bands wipe in, the planet fades up, then the copy */

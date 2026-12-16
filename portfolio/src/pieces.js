@@ -14,7 +14,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const HEAD = `#version 300 es
 precision highp float;
 out vec4 o;
-uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uHover;
+uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uHover; uniform float uText;
 uniform sampler2D uTex;
 const vec3 NAVY = vec3(0.176, 0.247, 0.561), NAVYHI = vec3(0.561, 0.639, 0.941), GOLD = vec3(0.949, 0.702, 0.239);
 const vec3 ORNG = vec3(0.925, 0.416, 0.173), RED = vec3(0.780, 0.208, 0.176), REDHI = vec3(0.941, 0.439, 0.365), INK = vec3(0.949, 0.914, 0.839);
@@ -102,13 +102,14 @@ void main(){
   // the subject: fills the width, drifts a little against the cursor
   vec2 par = (uMouse - 0.5) * vec2(-0.012, -0.008);
   float s = 1.04;
-  vec2 tuv = vec2((uv.x - 0.5) / s + 0.5, (uv.y - 0.5) * (asp / uImgAsp) / s + 0.52) + par;
+  vec2 tuv = vec2((uv.x - 0.5) / s + 0.5, (uv.y - 0.5) * (uImgAsp / asp) / s + 0.52) + par;
+  float inside = step(0.0, tuv.y) * step(tuv.y, 1.0) * step(0.0, tuv.x) * step(tuv.x, 1.0);
   // cast shadow, away from the light, soft
   vec2 away = normalize((uv - lp) * vec2(asp, 1.0) + 1e-4) * vec2(1.0 / asp, 1.0) * 0.05;
   float sh = 0.0;
   for (int i = 0; i < 12; i++) { vec2 j = (h22(vec2(float(i), 3.0)) - 0.5) * 0.03; sh += texture(uTex, tuv - away + j).a; }
   bg *= 1.0 - 0.32 * sh / 12.0;
-  vec4 c = texture(uTex, tuv);
+  vec4 c = texture(uTex, tuv) * inside;
   // relief from brightness, lit by the point light
   vec2 e = vec2(1.5 / 1344.0, 1.5 / 756.0);
   float dx = L(tuv + vec2(e.x, 0.0)) - L(tuv - vec2(e.x, 0.0)), dy = L(tuv + vec2(0.0, e.y)) - L(tuv - vec2(0.0, e.y));
@@ -171,11 +172,11 @@ void main(){
   float heat = room * smoothstep(0.35, 0.7, fbm(gc * 0.08 + vec2(0.0, -t * 0.6)));
   col += ORNG * smoothstep(0.32, 0.1, length(gf)) * heat * 0.5;
   // the title, lit from below
-  vec4 tx = texture(uTex, uv);
+  vec4 tx = texture(uTex, uv) * uText;
   float lift = smoothstep(0.0, 1.0, (sin(t * 0.8) * 0.5 + 0.5));
   vec3 tcol = mix(INK * 0.55, INK, smoothstep(0.75, 0.55, uv.y)) * (0.8 + 0.2 * lift);
   col = mix(col, tcol, tx.r);
-  col += GOLD * texture(uTex, uv + vec2(0.0, 0.006)).r * 0.08;
+  col += GOLD * texture(uTex, uv + vec2(0.0, 0.006)).r * 0.08 * uText;
   col *= 1.0 - 0.5 * pow(length((uv - vec2(0.5, 0.35)) * vec2(1.0, 1.2)), 2.0);
   col += grain(fc) * 0.035;
   o = vec4(col, 1.0);
@@ -235,7 +236,7 @@ void main(){
     col += mix(NAVYHI, GOLD, h21(vec2(fi, 4.0))) * streak * smoothstep(0.0, 0.2, life) * smoothstep(1.0, 0.85, life) * 0.8;
   }
   // the title and a blinking prompt
-  vec4 tx = texture(uTex, uv);
+  vec4 tx = texture(uTex, uv) * uText;
   col = mix(col, INK, tx.r);
   col = mix(col, GOLD, tx.g * step(0.5, fract(t * 0.8)));
   col *= 1.0 - 0.4 * pow(length(uv - 0.5) * 1.3, 2.0);
@@ -324,7 +325,8 @@ async function prepare(gl, key) {
   const U = (n) => gl.getUniformLocation(pr, n);
   gl.uniform1i(U('uTex'), 0);
   if (d.imgAsp) gl.uniform1f(U('uImgAsp'), d.imgAsp);
-  return { res: U('uRes'), time: U('uTime'), mouse: U('uMouse'), hover: U('uHover') };
+  gl.uniform1f(U('uText'), 1);
+  return { res: U('uRes'), time: U('uTime'), mouse: U('uMouse'), hover: U('uHover'), text: U('uText') };
 }
 // where each piece's cursor sits when nobody is pointing at it (the moss light drifts on its own)
 const rest = (key, t) => key === 'moss' ? [0.72 + 0.12 * Math.sin(t * 0.35), 0.78 + 0.08 * Math.cos(t * 0.27)] : [0.5, 0.5];
@@ -348,7 +350,7 @@ export async function still(key, w, h) {
 }
 
 /* ---------- live, on the project page ---------- */
-export function live(canvas, key) {
+export function live(canvas, key, { text = true } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) return { stop() {} };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -376,7 +378,7 @@ export function live(canvas, key) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (on && (!reduce || over)) raf = requestAnimationFrame(frame);
   }
-  prepare(gl, key).then((x) => { u = x; if (!stopped) raf = requestAnimationFrame(frame); });
+  prepare(gl, key).then((x) => { u = x; gl.uniform1f(u.text, text ? 1 : 0); if (!stopped) raf = requestAnimationFrame(frame); });
   if (reduce) canvas.addEventListener('pointerenter', () => { if (u && !raf) raf = requestAnimationFrame(frame); });
   return {
     // run only while on screen
