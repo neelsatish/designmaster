@@ -200,24 +200,47 @@ def cmd_preview(rules, m, headline, lead):
     print(out)
 
 
-def section(text, name):
+def section(text, name, limit=600):
+    """A section as plain prose for prompts: no markdown, no code, cut at a sentence end."""
     sm = re.search(r"^## " + re.escape(name) + r"\s*$(.*?)(?=^## |\Z)", text, re.S | re.M)
-    return re.sub(r"\s+", " ", sm.group(1)).strip()[:600] if sm else ""
+    if not sm:
+        return ""
+    t = re.sub(r"```.*?```", " ", sm.group(1), flags=re.S)
+    t = re.sub(r"`([^`]*)`", r"\1", t)
+    t = re.sub(r"\*\*|__|^\s*[-*]\s+|^\s*\d+\.\s+", "", t, flags=re.M)
+    t = re.sub(r"--([\w-]+)", lambda m: (f"{m.group(1)} {TOK[m.group(1)]}" if re.fullmatch(r"#[0-9a-fA-F]{3,6}", TOK.get(m.group(1), "")) else m.group(1).replace("-", " ")), t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) > limit:
+        cut = t[:limit]
+        end = max(cut.rfind(". "), cut.rfind("; "))
+        t = cut[: end + 1] if end > limit // 3 else cut.rsplit(" ", 1)[0] + "."
+    return t
+
+
+TOK = {}
 
 
 def cmd_prompt(rules, m):
     text = (rules.vdir(m) / "RULE.md").read_text(encoding="utf-8")
     _, t = tokens(text)
+    TOK.update(t)
     ess = re.search(r"^\*\*Essence:\*\*\s*(.+)$", text, re.M)
-    col = ", ".join(f"{k} {t[k]}" for k in ("bg", "surface", "ink", "ink-2", "accent") if k in t)
+    names = {"bg": "background", "surface": "panels", "raised": "raised panels", "ink": "text", "ink-2": "muted text", "accent": "accent", "border": "lines"}
+    col = ", ".join(f"{names[k]} {t[k]}" for k in names if k in t)
+    std = set(REQUIRED)
+    extra = ", ".join(f"{k} {v}" for k, v in t.items() if k not in std and re.fullmatch(r"#[0-9a-fA-F]{3,6}", v))
+    if extra:
+        col += f"; also: {extra}"
     print(f"""A presentation sheet of six UI mockups for a design system called "{m['name']}", arranged in a 3x2 grid on a {t.get('bg', 'neutral')} background, 16:9, crisp and high resolution, flat front-on screenshots, no devices except the phone, no people. Each panel is labelled in small monospace text: 01 Landing, 02 Dashboard, 03 Card, 04 Form, 05 Mobile, 06 Motion.
 Style: {ess.group(1).strip() if ess else ''}
-Exact colours: {col}. Use the accent sparingly, for primary buttons and one highlight per screen.
-Typography: headings in {first_family(t.get('font-display', '')) or 'the display face'}, body in {first_family(t.get('font-text', '')) or 'the text face'}. {section(text, 'Typography')[:300]}
-Shape and depth: corner radius {t.get('radius', '?')} (large {t.get('radius-lg', '?')}), borders {t.get('border-w', '?')} in {t.get('border', '?')}, shadow: {t.get('shadow', 'none')}. {section(text, 'Shape and depth')[:250]}
-Imagery: {section(text, 'Imagery and icons')[:250]}
+Exact colours: {col}.
+Colour use: {section(text, 'Colour', 500)}
+Typography: headings in {first_family(t.get('font-display', '')) or 'the display face'}, body in {first_family(t.get('font-text', '')) or 'the text face'}, numbers in {first_family(t.get('font-mono', '')) or 'a monospace'}. {section(text, 'Typography', 400)}
+Shape and depth: corner radius {t.get('radius', '?')}, borders {t.get('border-w', '?')}, shadow {t.get('shadow', 'none')}. {section(text, 'Shape and depth', 450)}
+Imagery: {section(text, 'Imagery and icons', 300)}
+Per screen: {section(text, 'Mockup set notes', 600)}
 Screens: 01 a landing hero with headline, lead, primary and secondary button and a hero visual; 02 an app dashboard with sidebar, three stat tiles, a bar chart and a short table; 03 one product card with image, title, price and button; 04 a sign-up form with labels, one field showing an error, a checkbox and a submit button; 05 a phone screen with header, list and bottom tab bar; 06 three frames of a headline entrance animation side by side with a toggle switch.
-Avoid: {section(text, 'Never (hard bans)')[:300]} Also avoid lorem ipsum, gibberish text, emoji icons, purple-blue gradients, and inconsistent styles between panels.""")
+Avoid: {section(text, 'Never (hard bans)', 500)} Also avoid lorem ipsum, gibberish text, emoji icons, purple-blue gradients, and inconsistent styles between panels.""")
 
 
 def cmd_lock(rules, m):
