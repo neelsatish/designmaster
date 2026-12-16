@@ -14,7 +14,7 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const HEAD = `#version 300 es
 precision highp float;
 out vec4 o;
-uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uHover; uniform float uText;
+uniform vec2 uRes; uniform float uTime; uniform vec2 uMouse; uniform float uHover; uniform float uText; uniform float uBand; // 1 when drawn inside a band
 uniform sampler2D uTex;
 const vec3 NAVY = vec3(0.176, 0.247, 0.561), NAVYHI = vec3(0.561, 0.639, 0.941), GOLD = vec3(0.949, 0.702, 0.239);
 const vec3 ORNG = vec3(0.925, 0.416, 0.173), RED = vec3(0.780, 0.208, 0.176), REDHI = vec3(0.941, 0.439, 0.365), INK = vec3(0.949, 0.914, 0.839);
@@ -61,23 +61,27 @@ float shade(vec2 q, int k, float t){
 }
 void main(){
   vec2 fc = gl_FragCoord.xy;
-  float cs = max(5.0, floor(uRes.y / 34.0));             // glyph cell, in px
+  float cs = max(5.0, floor(uRes.y / mix(34.0, 17.0, uBand)));  // glyph cell, in px (bigger inside a band)
   vec2 cid = floor(fc / cs), inC = fract(fc / cs);
   // now and then a row slips sideways, like a bad signal
   float slip = step(0.965, h21(vec2(cid.y, floor(uTime * 3.0)))) * (h21(cid.yy + floor(uTime * 3.0)) - 0.5) * 6.0;
   vec2 cc = (cid + vec2(slip, 0.0) + 0.5) * cs;
-  float w4 = uRes.x / 4.0;
-  int k = int(clamp(floor(cc.x / w4), 0.0, 3.0));
-  vec2 ic = vec2((float(k) + 0.5) * w4, uRes.y * 0.5);
+  float phone = step(uRes.x / uRes.y, 3.2) * uBand;       // a band on a phone: room for two icons only
+  float x0 = uRes.x * mix(0.3, 0.62, phone) * uBand;     // in a band, leave room for the label on the left
+  float nI = mix(4.0, 2.0, phone);
+  float w4 = (uRes.x - x0) / nI;
+  int k = int(clamp(floor((cc.x - x0) / w4), 0.0, nI - 1.0));
+  vec2 ic = vec2(x0 + (float(k) + 0.5) * w4, uRes.y * 0.5);
   float sc = min(w4 * 0.86, uRes.y * 0.62);
   float spin = uTime * 0.6 + float(k) * 1.4 + (uMouse.x - 0.5) * 2.0 * uHover;
   float lum = pow(shade((cc - ic) / sc, k, spin), 0.8);
-  vec3 tint = k == 0 ? NAVYHI : k == 1 ? GOLD : k == 2 ? ORNG : REDHI;
+  vec3 tint = mix(k == 0 ? NAVYHI : k == 1 ? GOLD : k == 2 ? ORNG : REDHI, INK, uBand);
   // glyph by brightness, from the atlas: " .:-=+*#%@"
   float g = floor(clamp(lum, 0.0, 0.999) * 10.0);
   float gx = (g + inC.x) / 10.0;
   float m = texture(uTex, vec2(gx, inC.y)).r;
-  float mr = texture(uTex, vec2(gx + 0.004, inC.y)).r, mb = texture(uTex, vec2(gx - 0.004, inC.y)).r; // colour fringing
+  float fr = 0.004 * (1.0 - uBand);                       // colour fringing (none inside a band: plain white)
+  float mr = texture(uTex, vec2(gx + fr, inC.y)).r, mb = texture(uTex, vec2(gx - fr, inC.y)).r;
   vec3 col = vec3(mr, m, mb) * mix(tint, INK, smoothstep(0.65, 1.1, lum)) * (0.8 + 1.0 * lum);
   // a soft bloom behind the lit cells, so the icon reads from a distance
   col += tint * lum * 0.12;
@@ -198,42 +202,73 @@ vec3 stars(vec2 q){
   }
   return c;
 }
+// the accretion disc's light at disc radius d (in hole radii) and angle a: hot inside, streaked, turning
+vec3 discLight(float d, float a, float side){
+  float t = uTime;
+  float band = smoothstep(1.45, 1.7, d) * smoothstep(4.2, 2.2, d);
+  float streak = 0.55 + 0.45 * fbm(vec2(a * 4.0 - t * 1.4 / d, d * 6.0));
+  float dop = 0.45 + 0.55 * smoothstep(-1.0, 1.0, side);          // the side turning toward us is brighter
+  float heat = smoothstep(3.6, 1.6, d);
+  vec3 c = mix(RED, ORNG, smoothstep(0.0, 0.5, heat));
+  c = mix(c, GOLD, smoothstep(0.4, 0.8, heat * dop));
+  c = mix(c, INK, smoothstep(0.75, 1.0, heat * dop));
+  return c * band * streak * dop * 1.6;
+}
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime;
-  vec2 p = (uv - vec2(0.58, 0.5)) * vec2(asp, 1.0);
-  vec2 c = (uMouse - 0.5) * vec2(0.06, 0.04);
-  vec2 v = p - c; float r = length(v), a = atan(v.y, v.x);
-  float Rs = 0.17;
-  // gravitational lensing: the sky behind is pulled around the hole
-  vec2 q = p + v / max(r, 1e-3) * (Rs * Rs * 1.5) / max(r, Rs * 0.5);
-  vec3 col = vec3(0.02, 0.025, 0.06) + NAVY * 0.12 * fbm(q * 2.5 + 3.0) * smoothstep(1.2, 0.2, length(q));
-  col += stars(q * vec2(1.0, 1.0) + 2.0);
-  // the shadow
-  col *= smoothstep(Rs * 0.98, Rs * 1.02, r);
-  // the photon ring, brighter on the side moving toward us
-  float boost = 0.5 + 0.5 * cos(a - 0.9);
-  float swirl = 0.75 + 0.25 * fbm(vec2(a * 3.0 - t * 0.9, r * 12.0));
-  float ring = exp(-pow((r - Rs * 1.05) / 0.005, 2.0)) * 1.1 + exp(-pow((r - Rs * 1.06) / 0.03, 2.0)) * 0.45;
-  vec3 rc = mix(NAVYHI, mix(GOLD, INK, 0.3), boost * boost);
-  col += rc * ring * (0.35 + 0.9 * boost) * swirl;
-  // the hot crescent of the disc on the bright side
-  float cres = exp(-pow((r - Rs * 1.38) / 0.045, 2.0)) * smoothstep(0.15, 1.0, cos(a - 0.5)) * swirl;
-  col += mix(GOLD, ORNG, 0.3) * cres * 0.55;
-  // a thin disc seen nearly edge-on, in front of the hole
-  float ct = cos(-0.18), st = sin(-0.18);
-  vec2 dv = mat2(ct, -st, st, ct) * v;
-  float disc = exp(-pow(dv.y / (0.004 + 0.012 * smoothstep(Rs, 0.6, abs(dv.x))), 2.0)) * smoothstep(Rs * 0.9, Rs * 1.3, abs(dv.x)) * smoothstep(0.75, 0.3, abs(dv.x));
-  col += mix(NAVYHI, GOLD, smoothstep(-0.1, 0.4, dv.x)) * disc * 0.8;
+  // centre: right of the title on the page, far right inside a band
+  vec2 cen = vec2(mix(0.6, 0.8, uBand), 0.5);
+  vec2 p = (uv - cen) * vec2(asp, 1.0);
+  vec2 c = (uMouse - 0.5) * vec2(0.06, 0.04) * (1.0 - uBand);
+  vec2 v = p - c; float r = length(v);
+  float Rs = mix(0.15, 0.2, uBand);
+  vec2 n = v / Rs;                                                  // in hole radii
+  float rn = length(n);
+
+  // the sky behind, pulled around the hole (lensing); in a band there is no sky, the band shows through
+  vec2 q = p + v / max(r, 1e-3) * (Rs * Rs * 1.6) / max(r, Rs * 0.5);
+  vec3 sky = vec3(0.02, 0.025, 0.06) + NAVY * 0.12 * fbm(q * 2.5 + 3.0) * smoothstep(1.2, 0.2, length(q)) + stars(q + 2.0);
+  vec3 col = sky * (1.0 - uBand);
+
+  // the disc, tilted almost edge-on. Its direct image: a thin ellipse through the hole
+  float k = 0.2;                                                    // how open the disc looks (0 is edge-on)
+  vec2 dn = vec2(n.x, n.y / k);
+  float dd = length(dn), da = atan(dn.y, dn.x);
+  float near = smoothstep(0.01, -0.01, n.y);
+  vec3 front = discLight(dd, da, -n.x) * near;                      // the near half, in front of the hole
+  vec3 back = discLight(dd, da, -n.x) * (1.0 - near);               // the far half, hidden by the hole
+  // the far half seen again over the top of the hole (and faintly under it), bent by gravity into an arc
+  float arcR = 1.0 + 0.55 * exp(-pow(n.x / 1.6, 2.0));
+  float arcBand = exp(-pow((rn - arcR - 0.12) / 0.16, 2.0));
+  float top = smoothstep(-0.25, 0.35, n.y / max(rn, 1e-3));
+  vec3 arc = discLight(1.6 + (rn - 1.0) * 2.0, atan(n.y, n.x) * 2.0, -n.x) * arcBand * (top + 0.25 * (1.0 - top));
+
+  float shadow = smoothstep(1.03, 0.97, rn);                        // the hole itself
+  float ring = exp(-pow((rn - 1.05) / 0.03, 2.0));                  // photon ring
+  vec3 light = arc + back * (1.0 - shadow) + ring * mix(GOLD, INK, 0.5) * 1.2;
+  col = col * (1.0 - shadow) + light;
+  col += front;                                                     // the near disc crosses in front of the shadow
+  // a faint glow round it all
+  float glow = exp(-max(rn - 1.0, 0.0) * 1.6) * 0.18;
+  col += mix(ORNG, GOLD, 0.5) * glow * (1.0 - shadow);
+
   // infalling dust: streaks that spiral in and vanish at the ring
-  for (int i = 0; i < 28; i++) {
+  for (int i = 0; i < 24; i++) {
     float fi = float(i), life = fract(t * 0.12 + h21(vec2(fi, 1.0)));
     float rad = mix(0.75, Rs * 1.05, pow(life, 1.4)), ang = h21(vec2(fi, 2.0)) * 6.283 + life * 2.6;
-    vec2 pos = c + rad * vec2(cos(ang), sin(ang) * 0.8);
-    vec2 tang = normalize(vec2(-sin(ang), cos(ang) * 0.8));
-    vec2 dd = p - pos; float al = dot(dd, tang), of = dot(dd, vec2(-tang.y, tang.x));
+    vec2 pos = c + rad * vec2(cos(ang), sin(ang) * 0.5);
+    vec2 tang = normalize(vec2(-sin(ang), cos(ang) * 0.5));
+    vec2 dd2 = p - pos; float al = dot(dd2, tang), of = dot(dd2, vec2(-tang.y, tang.x));
     float streak = exp(-of * of * 9e4) * exp(-al * al * 900.0);
-    col += mix(NAVYHI, GOLD, h21(vec2(fi, 4.0))) * streak * smoothstep(0.0, 0.2, life) * smoothstep(1.0, 0.85, life) * 0.8;
+    col += mix(INK, GOLD, h21(vec2(fi, 4.0))) * streak * smoothstep(0.0, 0.2, life) * smoothstep(1.0, 0.85, life) * 0.7;
+  }
+
+  if (uBand > 0.5) {
+    // inside a band: light adds on top of the band colour, and the hole darkens it
+    float a = clamp(max(max(col.r, col.g), col.b) * 1.1 + shadow * 0.92, 0.0, 1.0);
+    o = vec4(col, a);
+    return;
   }
   // the title and a blinking prompt
   vec4 tx = texture(uTex, uv) * uText;
@@ -325,8 +360,8 @@ async function prepare(gl, key) {
   const U = (n) => gl.getUniformLocation(pr, n);
   gl.uniform1i(U('uTex'), 0);
   if (d.imgAsp) gl.uniform1f(U('uImgAsp'), d.imgAsp);
-  gl.uniform1f(U('uText'), 1);
-  return { res: U('uRes'), time: U('uTime'), mouse: U('uMouse'), hover: U('uHover'), text: U('uText') };
+  gl.uniform1f(U('uText'), 1); gl.uniform1f(U('uBand'), 0);
+  return { res: U('uRes'), time: U('uTime'), mouse: U('uMouse'), hover: U('uHover'), text: U('uText'), band: U('uBand') };
 }
 // where each piece's cursor sits when nobody is pointing at it (the moss light drifts on its own)
 const rest = (key, t) => key === 'moss' ? [0.72 + 0.12 * Math.sin(t * 0.35), 0.78 + 0.08 * Math.cos(t * 0.27)] : [0.5, 0.5];
@@ -350,7 +385,7 @@ export async function still(key, w, h) {
 }
 
 /* ---------- live, on the project page ---------- */
-export function live(canvas, key, { text = true } = {}) {
+export function live(canvas, key, { text = true, band = false } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) return { stop() {} };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -378,7 +413,7 @@ export function live(canvas, key, { text = true } = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (on && (!reduce || over)) raf = requestAnimationFrame(frame);
   }
-  prepare(gl, key).then((x) => { u = x; gl.uniform1f(u.text, text ? 1 : 0); if (!stopped) raf = requestAnimationFrame(frame); });
+  prepare(gl, key).then((x) => { u = x; gl.uniform1f(u.text, text ? 1 : 0); gl.uniform1f(u.band, band ? 1 : 0); if (!stopped) raf = requestAnimationFrame(frame); });
   if (reduce) canvas.addEventListener('pointerenter', () => { if (u && !raf) raf = requestAnimationFrame(frame); });
   return {
     // run only while on screen

@@ -155,6 +155,8 @@ h1 {
 .band-art .fit-moss { mix-blend-mode: multiply; opacity: 1; }
 /* the kiln light is orange on orange, so it is dodged in: the band stays orange and the light burns through bright */
 .band-art .fit-kiln { mix-blend-mode: color-dodge; opacity: 1; }
+/* the black hole draws its own light and shadow over the band (premultiplied), so it blends normally */
+.band-art .fit-horizon { mix-blend-mode: normal; opacity: 1; }
 /* the moss photo keeps 16:10 and is cropped to the band */
 .band-art .fit-moss { height: auto; aspect-ratio: 16 / 10; top: 50%; transform: translateY(-46%); }
 .band:hover, .band:focus-visible { background: color-mix(in srgb, var(--b) 78%, #fff6e0); transform: translateX(6px); box-shadow: 0 12px 44px -14px var(--b); }

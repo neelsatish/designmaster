@@ -88,7 +88,7 @@ $('.bands').innerHTML = areas.map((a) => {
 }).join('');
 const minis = new Map();
 const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
-$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false })); seen.observe(c); });
+$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false, band: true })); seen.observe(c); });
 // the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
 (async () => {
   for (const img of $$('.card-art img[data-piece]')) {
