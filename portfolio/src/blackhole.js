@@ -17,9 +17,10 @@ precision highp float;
 varying vec2 vUv;
 uniform float uTime;
 uniform vec2 uRes;
+uniform vec4 uNdc;  // the hole's centre in NDC (xy) and NDC per horizon radius (zw)
 uniform vec4 uRect; // the plane in horizon radii from the hole's centre: left, right, bottom, top
 #define TAU 6.2831853
-const float TILT = 0.2, R0 = 1.55, R1 = 3.55, SHADOW = 0.93;
+const float R0 = 1.55, R1 = 3.55, SHADOW = 1.0; // gas radii (for colour and spin), horizon
 
 // Three 9-step ramps, dark to light: fire (the hot gas), indigo (the cool outer gas, rims),
 // haze (purple to pink: the dust and the light it scatters).
@@ -78,89 +79,103 @@ vec4 gas(float a, float r, float dith){
   return vec4(ramp(FIRE, l), 1.0);
 }
 
+// screen position (NDC, -1..1) of a point q, and a version with square units for noise
+vec2 ndcOf(vec2 q){ return uNdc.xy + q * uNdc.zw; }
+
+// a cloud field in square screen units, drifting slowly
+float cloudN(vec2 s){ vec2 w = vec2(n2(s * 1.1 + 3.0), n2(s * 1.1 + 8.0)); return n2(s * 1.6 + w * 0.9 + vec2(uTime * 0.01, 0.0)); }
+
 void main(){
   vec2 cell = floor(vUv * uRes);
   vec2 q = mix(uRect.xz, uRect.yw, (cell + 0.5) / uRes);
   float dith = bayer(cell);
   float len = length(q);
   vec4 col = vec4(0.0);
+  vec2 ndc = ndcOf(q);
+  float asp = uNdc.w / uNdc.z;                       // view width / height
+  vec2 s = vec2(ndc.x * asp, ndc.y);                 // square screen units
+  vec2 hs = vec2(uNdc.x * asp, uNdc.y);              // the hole, same units
+  vec2 toHole = normalize(hs - s);
 
-  // flat disc (its near half is drawn last, over the hole)
-  float dr = length(vec2(q.x, q.y / TILT));
-  float da = atan(q.y / TILT, q.x);
-  vec4 disc = (dr > R0 * 0.88 && dr < R1 * 1.15) ? gas(da, dr, dith) : vec4(0.0);
+  // ---- light: a stepped purple glow round the ring and along the disc
+  float ringOut = 1.42 + 0.14 * (q.y / max(len, 1e-3));
+  float glow = 0.75 * exp(-max(len - ringOut, 0.0) * 1.6) + 0.5 * exp(-abs(q.y) * 4.0) * exp(-max(abs(q.x) - 4.5, 0.0) * 0.6);
+  float g = glow * 4.0 + (dith - 0.5) * 1.3;
+  if (g > 3.0) col = vec4(ramp(INDIGO, min(g - 1.0, 4.0)), 1.0);
+  else if (g > 1.2) col = vec4(ramp(HAZE, g + 0.1), 1.0);
 
-  // jets: a white-hot core, curling gas round it (up-right long, down-left short)
-  vec2 jd = normalize(vec2(0.5, 1.0));
-  float along = dot(q, jd), perp = abs(q.x * jd.y - q.y * jd.x);
-  float alen = abs(along), sg = sign(along);
-  float jl = along > 0.0 ? 9.0 : 2.0;
-  bool core = false;
-  vec4 jet = vec4(0.0);
-  if (alen > 0.9 && alen < jl) {
-    float fade = 1.0 - smoothstep(jl * 0.5, jl, alen);
-    float wid = 0.12 + alen * 0.24;
-    vec2 jp = vec2(perp * 5.0 * sg, alen * 2.2 - uTime * 0.7 * sg);
-    float flow = n2(jp + n2(jp * 1.7 + 4.0) * 1.6);                 // domain-warped: curls
-    float dens = pow(max(0.0, 1.0 - perp / wid), 1.3) * fade * (along > 0.0 ? 1.0 : 0.6);
-    if (perp < 0.012 + alen * 0.003 && fade > dith * 0.7) core = true;
-    else if (perp < wid && flow * dens > 0.17 + dith * 0.2) {
-      float s = flow * dens;
-      jet = vec4(perp < wid * 0.35 ? ramp(FIRE, 3.0 + s * 9.0) : ramp(HAZE, 3.0 + s * 9.0), s);
-    }
+  // ---- the black hole (image 3): a full lensed ring, thicker on top, and a thin disc seen almost edge-on
+  float a = atan(q.y, q.x);
+  if (len > SHADOW && len < ringOut) {
+    vec4 gg = gas(a, R0 + (len - SHADOW) / (ringOut - SHADOW) * (R1 - R0), dith);
+    if (gg.a > 0.0) col = gg;
   }
-
-  // back half of the flat disc
-  if (disc.a > 0.0 && q.y > 0.0) col = disc;
-
-  // the lensed image of the far disc: an arc over the hole, thickest on top
-  vec2 qa = q / vec2(1.03, 0.93);
-  float ra = length(qa), pa = atan(qa.y, qa.x);
-  if (q.y > -0.06) {
-    float top = max(0.0, sin(pa));
-    float a1 = 1.1 + 1.0 * (0.15 + 0.85 * pow(top, 1.1));
-    if (ra > 1.05 && ra < a1 * 1.06) {
-      vec4 g = gas(pa, R0 + (ra - 1.05) / (a1 - 1.05) * (R1 - R0), dith);
-      if (g.a > 0.0) col = g;
-    }
-  } else if (ra > 0.98 && ra < 1.15) {                               // the thin secondary image under the hole
-    vec4 g = gas(pa + 3.14159, R0 + (ra - 0.98) / 0.17 * 0.9, dith);
-    if (g.a > 0.0) col = g;
-  }
-
-  if (jet.a > 0.0 && (col.a == 0.0 || jet.a > 0.34 + dith * 0.16)) col = vec4(jet.rgb, 1.0);
-
-  // horizon: a dark-red glow just inside, a thin white-gold photon ring, a cool rim outside it
-  if (len < SHADOW) col = (len > SHADOW - 0.07 && dith < (len - SHADOW + 0.07) / 0.07) ? vec4(ramp(FIRE, 1.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
-  else if (len < SHADOW + 0.035) {
-    float f = pn(vec2((atan(q.y, q.x) / TAU + uTime * 0.25) * 40.0, 1.0), 40.0);
+  if (len < SHADOW) col = (len > SHADOW - 0.06 && dith < (len - SHADOW + 0.06) / 0.06) ? vec4(ramp(FIRE, 1.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+  else if (len < SHADOW + 0.04) {
+    float f = pn(vec2((a / TAU + uTime * 0.25) * 40.0, 1.0), 40.0);
     col = vec4(ramp(FIRE, 6.5 + f * 2.5 + (dith - 0.5)), 1.0);
-  } else if (len < SHADOW + 0.055 && col.a == 0.0) col = vec4(ramp(INDIGO, 7.0), 1.0);
-  if (core) col = vec4(ramp(FIRE, 6.0 + n2(vec2(alen * 4.0 - uTime * 2.0, 1.0)) * 4.0 + (dith - 0.5)), 1.0); // knots run up the core
+  }
+  const float DT = 0.032, D0 = 1.15, D1 = 6.6;        // disc flattening, inner and outer radius
+  float dr = length(vec2(q.x, q.y / DT));
+  if (dr > D0 && dr < D1 * 1.08 && (q.y < 0.0 || len > SHADOW + 0.04)) {
+    vec4 gg = gas(atan(q.y / DT, q.x), R0 + (dr - D0) / (D1 - D0) * (R1 - R0), dith);
+    if (gg.a > 0.0) col = gg;
+  }
+  // debris: bright fragments orbiting off the right side of the disc, scattered above and below it
+  float ddr = length(vec2(q.x, q.y / 0.32));
+  if (q.x > 0.9 && ddr > 1.6 && ddr < 6.5) {
+    vec2 gcell = floor(vec2((atan(q.y / 0.32, q.x) / TAU - uTime * 0.018 * pow(1.6 / ddr, 1.5)) * 520.0, ddr * 26.0));
+    float hsh = hash(gcell);
+    float dens = (1.0 - smoothstep(1.6, 6.5, ddr)) * smoothstep(0.9, 2.5, q.x) * 0.06;
+    if (hsh < dens) col = vec4(hsh < dens * 0.25 ? ramp(FIRE, 7.0) : ramp(INDIGO, 5.0 + hsh / dens * 3.0), 1.0);
+  }
 
-  // near half of the flat disc, over everything
-  if (disc.a > 0.0 && q.y <= 0.0) col = disc;
-
-  // the light. A stepped, dithered glow round the disc and the hole (blue near the gas, purple further out),
-  // and dust clouds that catch it: dark bodies, pink and gold rims on the faces that look at the hole.
-  if (col.a == 0.0) {
-    float e = length(vec2(q.x, q.y / (TILT * 1.8))) - R1;
-    float glow = 0.9 * exp(-abs(e) * 2.2) + 0.5 * exp(-max(len - 1.0, 0.0) * 1.8);
-    vec2 p = q * 0.32 + vec2(uTime * 0.006, 0.0);
-    vec2 w = vec2(n2(p * 1.3 + 2.0), n2(p * 1.3 + 9.0));
-    float c = n2(p + w * 1.5);
-    float c2 = n2(p + w * 1.5 - normalize(q) * 0.03);               // a step toward the hole
-    float rim = (c - c2) * 60.0;                                      // > 0: this face looks at the hole
-    float lt = 0.35 + glow;
-    float cloud = smoothstep(0.47, 0.6, c);
-    float g = glow * 4.2 + (dith - 0.5) * 1.3;
-    if (cloud > 0.0 && rim * lt * cloud > 0.9) {
-      float k = rim * lt * cloud;
-      col = vec4(k > 2.0 && glow > 0.25 ? ramp(FIRE, 3.0 + k + (dith - 0.5)) : ramp(HAZE, 5.0 + k + (dith - 0.5)), 1.0);
-    } else if (cloud > 0.0 && cloud + (dith - 0.5) * 0.6 > 0.3) {
-      col = vec4(ramp(HAZE, 1.0 + (c - 0.47) * 14.0 * lt + glow * 3.0 + (dith - 0.5)), 1.0);
-    } else if (g > 2.9) col = vec4(ramp(INDIGO, min(g - 0.9, 4.0)), 1.0);   // dim, stepped bands: light, not paint
-    else if (g > 1.1) col = vec4(ramp(HAZE, g + 0.2), 1.0);
+  // ---- the scene (image 2): clouds framing the hole, a lit horizon, a sea of cloud, cliffs
+  float y0 = asp > 1.05 ? -0.36 : -0.4;              // horizon (NDC)
+  // high clouds at the sides and top corners, in front of the disc
+  float side = smoothstep(0.5, 1.45, length((s - hs) * vec2(0.85, 1.3))) + max(0.0, ndc.y - 0.6) * 0.8;
+  float c = cloudN(s * 1.3) + (n2(s * 9.0) - 0.5) * 0.22;         // big billows, puffy edges
+  float mass = c * 1.25 + side * 0.55 - 0.9;
+  if (mass > 0.0 && ndc.y > y0) {
+    // light the billows from the hole: a normal from the density gradient, lambert toward the hole
+    float e = 0.02;
+    vec2 gr = vec2(cloudN((s + vec2(e, 0.0)) * 1.3) - cloudN((s - vec2(e, 0.0)) * 1.3), cloudN((s + vec2(0.0, e)) * 1.3) - cloudN((s - vec2(0.0, e)) * 1.3));
+    float lam = dot(normalize(-gr + 1e-5), toHole);                  // 1: the face looks straight at the hole
+    float edge = 1.0 - smoothstep(0.0, 0.1, mass);                    // thin parts glow, thick parts stay in shade
+    float near = exp(-length(s - hs) * 0.9);
+    float lit = max(lam, 0.0) * (0.45 + edge * 0.8) * (0.5 + near * 1.2) + (dith - 0.5) * 0.25;
+    if (lit > 0.62) col = vec4(ramp(FIRE, 3.5 + lit * 4.0), 1.0);                // gold and peach
+    else if (lit > 0.32) col = vec4(ramp(HAZE, 5.5 + lit * 4.0), 1.0);          // pink
+    else col = vec4(ramp(HAZE, 1.5 + lit * 6.0 + mass * 3.0 + (dith - 0.5)), 1.0); // purple shade
+  }
+  // the bank of cloud along the horizon, brightest under the hole
+  float under = exp(-abs(s.x - hs.x) * 1.4);
+  float top = y0 + 0.06 + 0.16 * n2(vec2(s.x * 2.6, 1.0)) + 0.07 * n2(vec2(s.x * 9.0, 4.0)) + 0.03 * n2(vec2(s.x * 30.0, 2.0)) + 0.3 * smoothstep(0.45, 1.4, abs(s.x - hs.x));
+  if (ndc.y < top && ndc.y > y0 - 0.04) {
+    float b = n2(s * vec2(7.0, 11.0) + 2.0) + (n2(s * 26.0) - 0.5) * 0.3; // puffs
+    float depth = (top - ndc.y) / 0.11;
+    float lit = (1.0 - smoothstep(0.0, 0.7, depth + (b - 0.5) * 0.5)) * (0.35 + under * 1.3) + (dith - 0.5) * 0.18;
+    if (lit > 0.55) col = vec4(ramp(FIRE, 3.5 + lit * 4.5), 1.0);
+    else if (lit > 0.25) col = vec4(ramp(HAZE, 5.0 + lit * 5.0), 1.0);
+    else col = vec4(ramp(HAZE, 1.5 + b * 3.5 + lit * 4.0 + (dith - 0.5)), 1.0);
+  }
+  // the sea of cloud below: perspective streaks, with the hole's light reflected in a column
+  if (ndc.y <= y0 - 0.04) {
+    float v = (y0 - ndc.y);
+    vec2 sp = vec2(s.x / (v + 0.06), 1.0 / (v + 0.06));
+    float st = n2(sp * vec2(1.4, 0.6) + vec2(uTime * 0.02, 0.0));
+    float refl = exp(-abs(s.x - hs.x) * (2.5 + v * 3.0)) * (1.0 - v * 1.2);
+    float l = 1.0 + st * 3.5 * (1.0 - v) + (dith - 0.5);
+    float glint = refl * smoothstep(0.5, 0.75, st + (n2(sp * vec2(6.0, 2.0)) - 0.5) * 0.4);   // broken light on the ripples
+    col = vec4(glint > 0.22 + (dith - 0.5) * 0.12 ? ramp(FIRE, 3.0 + glint * 6.0) : ramp(st > 0.55 ? INDIGO : HAZE, l), 1.0);
+  }
+  // cliffs: dark silhouettes in the bottom corners, with a faint lit edge
+  float cl = -0.62 + 0.3 * smoothstep(-0.6, -1.0, ndc.x) + 0.07 * n2(vec2(ndc.x * 14.0, 1.0)) + 0.02 * n2(vec2(ndc.x * 60.0, 3.0)) - 0.5 * smoothstep(-0.55, -0.3, ndc.x);
+  float cr = -0.7 + 0.24 * smoothstep(0.62, 1.0, ndc.x) + 0.06 * n2(vec2(ndc.x * 16.0, 7.0)) + 0.02 * n2(vec2(ndc.x * 60.0, 9.0)) - 0.5 * smoothstep(0.6, 0.4, ndc.x);
+  float edgeL = cl - ndc.y, edgeR = cr - ndc.y;
+  if (edgeL > 0.0 || edgeR > 0.0) {
+    float e = max(edgeL, edgeR);
+    col = vec4(e < 0.012 ? ramp(HAZE, 4.0) : ramp(HAZE, 0.5 + n2(s * 12.0) * 1.2), 1.0);
   }
 
   gl_FragColor = col;
@@ -188,7 +203,7 @@ export function makeBlackHole() {
   const target = new THREE.WebGLRenderTarget(4, 4, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
   const gasMat = new THREE.ShaderMaterial({
     vertexShader: quadVert, fragmentShader: gasFrag,
-    uniforms: { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(4, 4) }, uRect: { value: new THREE.Vector4(-4, 4, -3, 3) } },
+    uniforms: { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(4, 4) }, uRect: { value: new THREE.Vector4(-4, 4, -3, 3) }, uNdc: { value: new THREE.Vector4(0, 0, 0.1, 0.1) } },
     depthTest: false, depthWrite: false,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gasMat);
@@ -211,8 +226,9 @@ export function makeBlackHole() {
      * Place the plane: centre c (world), horizon radius rh (world), rect = [left, right, bottom, top] in horizon
      * radii from the centre, rhPx = horizon radius in CSS px (sets the art-pixel count).
      */
-    set(c, rh, rect, rhPx, dpr) {
+    set(c, rh, rect, rhPx, dpr, ndc) {
       const [l, r, b, t] = rect;
+      gasMat.uniforms.uNdc.value.set(...ndc);
       plane.position.set(c.x + ((l + r) / 2) * rh, c.y + ((b + t) / 2) * rh, c.z);
       plane.scale.set((r - l) * rh, (t - b) * rh, 1);
       gasMat.uniforms.uRect.value.set(l, r, b, t);

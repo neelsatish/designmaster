@@ -232,14 +232,14 @@ export function createScene(canvas, defs) {
   };
 
   // Layout: each galaxy sits at a screen position (NDC) at a depth, so the sky composes on any aspect.
-  // The black hole sits on the left edge, cut off by it; its disc reaches into the sky and the galaxies
-  // stand in an arc on the right (Neel's sketch). Intro text sits bottom left, over a dark scrim.
+  // Neel's layout (image 2 of his references): the hole in the upper middle, framed by lit clouds, a horizon and
+  // a sea of cloud below. The galaxies sit in the open sky round it, clear of the intro text (bottom left).
   const layouts = {
-    wide: [[0.0, 0.58, 15], [0.62, 0.22, 21], [0.56, -0.34, 13], [0.02, -0.66, 17]],
-    tall: [[0.45, 0.36, 16], [-0.38, 0.18, 20], [0.45, 0.0, 15], [-0.38, -0.14, 18]],
+    wide: [[-0.64, 0.62, 15], [0.8, 0.66, 21], [-0.56, -0.08, 13], [0.74, -0.12, 17]],
+    tall: [[-0.56, 0.8, 16], [0.56, 0.8, 20], [-0.52, 0.04, 15], [0.52, 0.0, 18]],
   };
   // the hole: centre (NDC), depth, horizon radius as a share of the view's half-height (wide) / half-width (tall)
-  const holeAt = { wide: [-1.12, 0.0, 26, 0.68], tall: [-1.05, 0.62, 26, 0.5] };
+  const holeAt = { wide: [0.16, 0.3, 26, 0.36], tall: [0, 0.42, 26, 0.4] };
   const home = galaxies.map(() => new THREE.Vector3());
   function layout() {
     const w = innerWidth, h = innerHeight;
@@ -266,7 +266,7 @@ export function createScene(canvas, defs) {
       // cover the view at that depth, with a margin for the mouse parallax
       const m = 0.12;
       const rect = [(-hw * (1 + m) - c.x) / rh, (hw * (1 + m) - c.x) / rh, (-hh * (1 + m) - c.y) / rh, (hh * (1 + m) - c.y) / rh];
-      hole.set(c, rh, rect, (rh / hh) * (h / 2), dpr);
+      hole.set(c, rh, rect, (rh / hh) * (h / 2), dpr, [x, y, rh / hw, rh / hh]);
     }
     const px = (h * dpr) / (2 * t);
     galaxies.forEach((g) => { g.mat.uniforms.uPx.value = px; g.mat.uniforms.uMax.value = 7 * dpr; });
