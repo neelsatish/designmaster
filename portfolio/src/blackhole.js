@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import settingUrl from './setting-map.png';
 
 // A pixel-art black hole for the sky. The gas is drawn each frame into a small render target (one texel = one
 // art pixel, about 2 CSS px on screen), then shown on a plane in the 3D scene with nearest filtering, so it
@@ -19,6 +20,7 @@ uniform float uTime;
 uniform vec2 uRes;
 uniform vec4 uNdc;  // the hole's centre in NDC (xy) and NDC per horizon radius (zw)
 uniform vec4 uRect; // the plane in horizon radii from the hole's centre: left, right, bottom, top
+uniform sampler2D uMap; // Neel's setting reference (its own black hole painted out), mapped 1:1
 #define TAU 6.2831853
 const float R0 = 1.55, R1 = 3.55, SHADOW = 1.0; // gas radii (for colour and spin), horizon
 
@@ -85,12 +87,18 @@ vec4 goldGas(float a, float t, float r, float dith, float bright){
   float turns = a / TAU - uTime * 0.05 * pow(1.2 / r, 1.5);
   float n = fbm(vec2(turns * 16.0, r * 12.0 + t * 6.0), 16.0);
   float fil = 1.0 - abs(2.0 * fbm(vec2(turns * 36.0, r * 30.0 + t * 14.0 + 7.0), 36.0) - 1.0);
-  float tt = t + (n - 0.5) * 0.2;
+  float tt = t + (n - 0.5) * 0.26;
   float d = (dith - 0.5);
-  if (tt > 0.86) return vec4(ramp(INDIGO, 3.5 + (1.0 - tt) * 18.0 * bright + fil * 1.5 + d), 1.0);
-  if (tt > 0.7) return vec4(ramp(HAZE, 5.5 + (0.86 - tt) * 16.0 + fil * 1.2 + d), 1.0);
-  float l = (9.2 - tt * 5.6 + (n - 0.5) * 2.2 + fil * fil * 1.4 - (fil < 0.15 ? 1.4 : 0.0)) * bright + d;
-  return vec4(ramp(FIRE, max(l, 3.0)), 1.0);
+  // the outer fringe: streaks fray into the halo (alpha 0 lets it show), a few blue and orange wisps
+  if (tt > 0.9 + (fil - 0.5) * 0.3) return vec4(0.0);
+  if (tt > 0.78) {
+    if (fil > 0.86) return vec4(ramp(INDIGO, 5.0 + fil * 2.5 * bright + d), 1.0);
+    if (n > 0.56) return vec4(ramp(FIRE, 4.6 + (n - 0.56) * 6.0 + d), 1.0);
+    return vec4(ramp(HAZE, 4.5 + (0.9 - tt) * 14.0 + d), 1.0);
+  }
+  // white only right at the hot edge, then gold, amber and orange streaks
+  float l = (8.6 - tt * 3.0 + (n - 0.5) * 2.4 + fil * fil * 1.0 - (fil < 0.12 ? 1.2 : 0.0)) * bright + d;
+  return vec4(ramp(FIRE, max(l, 4.5)), 1.0);
 }
 
 // screen position (NDC, -1..1) of a point q, and a version with square units for noise
@@ -116,11 +124,6 @@ void main(){
   vec2 huv = vec2(uNdc.x * 0.5 + 0.5, 0.5 - uNdc.y * 0.5);
   bool tall = asp < 1.05;
 
-  // ---- the sky: dark at the top, warming to a gold and pink glow at the horizon (stepped, dithered)
-  float hz = tall ? 0.7 : 0.7;                                     // horizon (uv.y)
-  float skyL = smoothstep(hz - 0.32, hz, uv.y) * 4.2 * (0.55 + 0.6 * exp(-abs(uv.x - huv.x) * 2.2)) + (dith - 0.5) * 1.1;
-  if (uv.y < hz && skyL > 1.4) col = vec4(skyL > 3.5 ? ramp(FIRE, skyL + 0.6) : ramp(HAZE, skyL + 2.4), 1.0);
-
   // ---- the black hole, traced from Neel's reference (measured in horizon radii, overlaid to check):
   // - tilted a little, right side up;
   // - a thick disc crossing just below the centre (top edge -0.2), bowing down in front of the shadow: white on
@@ -142,14 +145,14 @@ void main(){
   float dy = r.y - yc;
   float yTop = yc + thick;
   // the upper envelope: a circle of 1.45 near the top, then a long gentle slope down to the disc
-  float env = max(sqrt(max(1.45 * 1.45 - ax * ax, 0.0)), yTop + (0.38 + 0.5 * exp(-max(ax - 1.3, 0.0) * 3.5) - 0.12) * taper);
+  float env = max(sqrt(max(1.45 * 1.45 - ax * ax, 0.0)), yTop + (0.38 + 0.5 * exp(-max(ax - 1.3, 0.0) * 3.5) - 0.12) * taper * (1.0 - smoothstep(1.9, 3.3, ax)));
   // the lower ring: outer radius 1.47 at the bottom, thinner and dimmer toward the sides
   float roL = 1.47 - 0.12 * ax * ax;
   // the halo: stepped purple and blue round the ring and along the disc
   float glow = 0.85 * exp(-max(r.y - env, 0.0) * 1.9) * step(yc, r.y) + 0.55 * exp(-max(abs(dy) - thick, 0.0) * 5.0) * taper
              + 0.6 * exp(-max(rl - roL, 0.0) * 2.4) * step(r.y, yc);
   float g = glow * 4.4 + (dith - 0.5) * 1.3;
-  if (g > 3.4) col = vec4(ramp(INDIGO, min(g + 0.6, 6.0)), 1.0);
+  if (g > 3.4) col = vec4(ramp(INDIGO, min(g + 0.2, 4.6)), 1.0);
   else if (g > 2.2) col = vec4(ramp(HAZE, g + 2.6), 1.0);
   else if (g > 1.1) col = vec4(ramp(HAZE, g + 1.4), 1.0);
   float neb = n2(vec2(dot(r, vec2(0.6, 0.8)) * 0.8, dot(r, vec2(-0.8, 0.6)) * 3.0) + 11.0) * exp(-abs(dot(r, vec2(-0.8, 0.6)) + 1.6) * 0.9);
@@ -159,11 +162,11 @@ void main(){
   if (r.y > yc && r.y < env && rl > SHADOW) {
     float dIn = min(rl - SHADOW, max(r.y - yTop, 0.0) + 0.02);
     float t = dIn / max(dIn + (env - r.y), 1e-3);
-    col = goldGas(a, pow(t, 0.72), rl, dith, 0.94);
+    vec4 gg = goldGas(a, pow(t, 0.72), rl, dith, 0.94); if (gg.a > 0.0) col = gg;
   }
   // the lower ring
   if (r.y <= yc && rl > SHADOW && rl < roL) {
-    col = goldGas(a, pow((rl - SHADOW) / max(roL - SHADOW, 0.05), 0.72), rl, dith, 0.9);
+    vec4 gg = goldGas(a, pow((rl - SHADOW) / max(roL - SHADOW, 0.05), 0.72), rl, dith, 0.9); if (gg.a > 0.0) col = gg;
   }
   if (rl < SHADOW) col = vec4(0.0, 0.0, 0.0, 1.0);
   else if (rl < SHADOW + 0.03) col = vec4(ramp(FIRE, 7.6 + (dith - 0.5)), 1.0); // the photon ring
@@ -171,10 +174,16 @@ void main(){
   // the disc, in front: white on top, gold, then a blue underside; it frays into debris on the right
   if (abs(dy) < thick && ax < DL) {
     float fray = r.x > 1.6 ? smoothstep(1.6, 4.2, r.x) : 0.0;
-    if (hash(cell * 0.5 + 3.0) > fray * 0.85) {
+    float tip = smoothstep(2.1, 3.4, ax);
+    if (hash(cell * 0.5 + 3.0) > fray * 0.85 && dith > tip) {
       float v = (yTop - r.y) / (2.0 * thick);                      // 0 on top, 1 underneath
-      float t = clamp(v * 1.2 - 0.05 + ax / DL * 0.25, 0.0, 1.0);
-      col = goldGas(r.x > 0.0 ? 0.0 : 3.14159, v < 0.06 ? 0.45 : t, 1.6 + ax, dith, 1.0 - ax / DL * 0.4);
+      if (v > 0.64) {                                              // the blue underside, streaked along the orbit
+        float sk = n2(vec2(r.x * 5.0 - uTime * 0.25 * sign(r.x), v * 4.0 + 3.0));
+        col = vec4(ramp(INDIGO, 7.2 - (v - 0.64) * 9.0 + (sk - 0.5) * 2.4 + (dith - 0.5)), 1.0);
+      } else {
+        vec4 dg = goldGas(r.x > 0.0 ? 0.0 : 3.14159, v < 0.05 ? 0.5 : clamp(v * 0.95 + ax / DL * 0.25, 0.0, 0.76), 1.6 + ax, dith, 1.0 - ax / DL * 0.3);
+        if (dg.a > 0.0) col = dg;
+      }
     }
   }
   // debris: scattered fragments round the right side of the disc, drifting along it
@@ -202,76 +211,31 @@ void main(){
       col = vec4(al < px * 2.0 ? ramp(FIRE, 8.0) : ramp(INDIGO, 7.0 - al * 6.0), 1.0);
   }
 
-  // ---- the setting (image 2, placed by hand): billowing clouds on both sides lit by the hole, a bright cloud
-  // bank on the horizon, a sea of cloud with broken light, a cliff bottom left and scrub bottom right
-  const int NP = 20;
-  const vec3 PUFF[20] = vec3[20](   // x, y (uv, top down), radius (share of the height)
-    vec3(0.03, 0.06, 0.16), vec3(0.16, 0.08, 0.12), vec3(0.28, 0.12, 0.09), vec3(0.06, 0.3, 0.15), vec3(0.17, 0.36, 0.12),
-    vec3(0.27, 0.44, 0.1), vec3(0.37, 0.52, 0.08), vec3(0.08, 0.5, 0.13), vec3(0.2, 0.56, 0.1), vec3(0.31, 0.62, 0.08),
-    vec3(0.43, 0.63, 0.06), vec3(0.97, 0.06, 0.15), vec3(0.85, 0.12, 0.1), vec3(0.93, 0.32, 0.14), vec3(0.83, 0.4, 0.09),
-    vec3(0.95, 0.56, 0.12), vec3(0.84, 0.6, 0.08), vec3(0.75, 0.64, 0.06), vec3(0.62, 0.02, 0.06), vec3(0.71, 0.04, 0.05)
-  );
-  vec2 su = vec2(uv.x * asp, uv.y);
-  // a smooth union of soft puffs, so they merge into masses; its gradient gives the outward normal
-  float f = 0.0; vec2 grad = vec2(0.0);
-  for (int i = 0; i < NP; i++) {
-    vec3 P = PUFF[i];
-    // phones: smaller puffs pushed out to the edges, so the hole stays clear
-    float pr = P.z * (tall ? 0.62 : 1.15);
-    vec2 pc = vec2((tall ? 0.5 + (P.x - 0.5) * 1.2 : P.x) * asp, P.y);
-    vec2 d = (su - pc) / pr;
-    float k = exp(-dot(d, d) * 1.6);
-    f += k; grad += -3.2 * d * k / pr;
+  // ---- the setting, mapped 1:1 from Neel's reference image (clouds, horizon, sea of cloud, cliffs, scrub):
+  // the image is placed so its black hole sits on ours at the same size, cropped to cover the screen, then every
+  // art pixel snaps to the nearest colour of our 27-colour palette with ordered dithering (the pixelcore look).
+  // Inside the dark swirl round the hole, our hole wins.
+  const vec2 MAP_HOLE = vec2(437.0 / 738.0, 141.0 / 414.0);        // the reference's hole centre (uv, top down)
+  const float MAP_ASP = 738.0 / 414.0;
+  const float MAP_RH = 57.0 / 414.0;                              // its horizon radius, in screen heights
+  float holeH = uNdc.w * 0.5;                                     // our horizon radius, in screen heights
+  float mk = MAP_RH / holeH;                                      // map heights per screen height
+  // never less than cover: on phones the map is shown larger than 1:1 rather than run out at the top or bottom
+  mk = min(mk, min((1.0 - MAP_HOLE.y) / max(1.0 - huv.y, 0.01), MAP_HOLE.y / max(huv.y, 0.01)));
+  vec2 mu = MAP_HOLE + (uv - huv) * vec2(asp / MAP_ASP, 1.0) * mk;
+  float seaB = smoothstep(0.69, 0.74, mu.y);                     // the sea of cloud shimmers a little
+  mu.x += sin(mu.y * 260.0 + uTime * 1.4) * 0.0012 * seaB;
+  mu = clamp(mu, vec2(0.001), vec2(0.999));
+  vec3 mc = texture2D(uMap, vec2(mu.x, 1.0 - mu.y)).rgb;
+  mc += (dith - 0.5) * 0.075;                                     // ordered dither before snapping
+  vec3 best = PAL[0]; float bd = 1e9;
+  for (int i = 0; i < 27; i++) {
+    vec3 dc = (PAL[i] - mc) * vec3(0.9, 1.2, 0.8);
+    float dd = dot(dc, dc);
+    if (dd < bd) { bd = dd; best = PAL[i]; }
   }
-  vec2 out1 = -grad;
-  float bill = n2(su * 7.0 + 1.0) * 0.55 + n2(su * 19.0 + 5.0) * 0.3 + n2(su * 45.0 + 9.0) * 0.15;
-  float mass = f + (bill - 0.5) * 0.95 - 0.42;                       // cauliflower edges, solid insides
-  if (mass > 0.0 && uv.y < hz) {
-    // light from the hole and the horizon glow: the outward normal of the puff, bent by the billows
-    vec2 toH = normalize(vec2((huv.x - uv.x) * asp, (huv.y + 0.15 - uv.y)));
-    float e = 0.012;
-    float bx = n2((su + vec2(e, 0.0)) * 7.0 + 1.0) - n2((su - vec2(e, 0.0)) * 7.0 + 1.0);
-    float by = n2((su + vec2(0.0, e)) * 7.0 + 1.0) - n2((su - vec2(0.0, e)) * 7.0 + 1.0);
-    vec2 nrm = normalize(normalize(out1 + 1e-4) + vec2(-bx, -by) * 12.0);
-    float lam = max(dot(nrm, toH), 0.0);
-    float rimT = 1.0 - smoothstep(0.0, 0.3, mass);                 // the thin edge catches the light
-    float low = smoothstep(0.2, hz, uv.y);                           // lower clouds are nearer the glow
-    float lit = lam * (0.4 + rimT * 0.8) * (0.6 + low * 1.0) + (dith - 0.5) * 0.22;
-    if (lit > 0.62) col = vec4(ramp(FIRE, 4.2 + lit * 4.2), 1.0);                       // gold, peach
-    else if (lit > 0.4) col = vec4(ramp(FIRE, 2.8 + lit * 3.2), 1.0);                  // orange, red
-    else if (lit > 0.25) col = vec4(ramp(HAZE, 5.0 + lit * 6.0), 1.0);                  // pink, mauve
-    else col = vec4(ramp(HAZE, 1.4 + lit * 5.0 + low * 1.6 + bill * 1.4 + (dith - 0.5)), 1.0); // purple shade
-  }
-  // the horizon bank
-  float top = hz - 0.035 - 0.035 * n2(vec2(su.x * 9.0, 1.0)) - 0.02 * n2(vec2(su.x * 30.0, 2.0)) - 0.06 * smoothstep(0.2, 0.0, uv.x) - 0.05 * smoothstep(0.75, 1.0, uv.x);
-  if (uv.y > top && uv.y < hz + 0.02) {
-    float b = n2(su * vec2(16.0, 30.0) + 2.0);
-    float depth = (uv.y - top) / 0.05;
-    float under = exp(-abs(uv.x - huv.x) * 2.0);
-    float lit = (1.0 - smoothstep(0.0, 0.8, depth + (b - 0.5) * 0.6)) * (0.5 + under * 0.9) + (dith - 0.5) * 0.18;
-    col = vec4(lit > 0.5 ? ramp(FIRE, 4.0 + lit * 4.0) : (lit > 0.22 ? ramp(HAZE, 6.0 + lit * 4.0) : ramp(HAZE, 3.0 + b * 2.5 + (dith - 0.5))), 1.0);
-  }
-  // the sea of cloud: perspective bands, lit tops, the hole's light broken across them
-  if (uv.y >= hz + 0.02) {
-    float v = uv.y - hz;
-    vec2 sp = vec2(su.x / (v + 0.05), 1.0 / (v + 0.05));
-    float st = n2(sp * vec2(1.6, 0.5) + vec2(uTime * 0.02, 0.0));
-    float crest = n2(sp * vec2(1.6, 0.5) + vec2(uTime * 0.02, 0.02)) - st;
-    float refl = exp(-abs(uv.x - huv.x) * (3.0 + v * 6.0)) * (1.0 - v * 2.0);
-    float l = 1.2 + st * 3.6 * (1.0 - v * 1.5) + (dith - 0.5);
-    if (refl > 0.15 && crest > 0.01 && st > 0.5) col = vec4(ramp(FIRE, 3.5 + refl * 4.5), 1.0);
-    else col = vec4(crest > 0.012 && st > 0.45 ? ramp(HAZE, l + 2.0) : ramp(st > 0.6 ? INDIGO : HAZE, l), 1.0);
-  }
-  // cliff, bottom left: a flat top, a drop, rock strata lit faintly on the right
-  float clTop = 0.6 + 0.02 * n2(vec2(uv.x * 40.0, 3.0)) + smoothstep(0.13, 0.26, uv.x) * 0.16 + step(0.27, uv.x) * 1.0;
-  if (uv.y > clTop - (tall ? 0.04 : 0.0)) {
-    float strata = n2(vec2(uv.x * 30.0, uv.y * 90.0));
-    float edge = uv.y - clTop;
-    col = vec4(edge < 0.006 ? ramp(HAZE, 5.0) : ramp(HAZE, 0.4 + strata * 1.6 + (dith - 0.5) * 0.6), 1.0);
-  }
-  // scrub, bottom right: bumpy dark bushes
-  float brTop = 0.86 - 0.05 * n2(vec2(uv.x * 22.0, 6.0)) - 0.03 * n2(vec2(uv.x * 70.0, 1.0)) + smoothstep(0.86, 0.76, uv.x) * 0.3;
-  if (uv.y > brTop) col = vec4(uv.y - brTop < 0.005 ? ramp(HAZE, 4.0) : ramp(HAZE, 0.6 + n2(su * 40.0) * 1.4), 1.0);
+  float zone = length(q * vec2(0.78, 1.0)) - (2.55 + (n2(q * 2.0 + 5.0) - 0.5) * 0.5 + (dith - 0.5) * 0.25);
+  if (zone > 0.0 || col.a == 0.0) col = vec4(best, 1.0);
 
   gl_FragColor = col;
 }`;
@@ -295,10 +259,14 @@ void main(){
 }`;
 
 export function makeBlackHole() {
+  const settingTex = new THREE.TextureLoader().load(settingUrl);
+  settingTex.colorSpace = THREE.NoColorSpace; // raw sRGB values, compared straight against the palette
+  settingTex.generateMipmaps = false;
+  settingTex.minFilter = THREE.LinearFilter;
   const target = new THREE.WebGLRenderTarget(4, 4, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false });
   const gasMat = new THREE.ShaderMaterial({
     vertexShader: quadVert, fragmentShader: gasFrag,
-    uniforms: { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(4, 4) }, uRect: { value: new THREE.Vector4(-4, 4, -3, 3) }, uNdc: { value: new THREE.Vector4(0, 0, 0.1, 0.1) } },
+    uniforms: { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(4, 4) }, uRect: { value: new THREE.Vector4(-4, 4, -3, 3) }, uNdc: { value: new THREE.Vector4(0, 0, 0.1, 0.1) }, uMap: { value: settingTex } },
     depthTest: false, depthWrite: false,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gasMat);
