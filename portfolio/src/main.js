@@ -12,7 +12,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const arrow = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>';
-const plural = (n) => `${n} project${n === 1 ? '' : 's'}`;
+const plural = (n) => `${n} piece${n === 1 ? "" : "s"}`;
 
 const S = createScene($('#sky'), G);
 const cam = S.camera;
@@ -185,13 +185,13 @@ function buildDeck(i) {
   $('#deck-title').textContent = g.name;
   $('.deck-line').textContent = g.line;
   deck.innerHTML = items.map((p, j) => `
-    <button class="card" type="button" role="listitem" data-j="${j}" aria-label="${esc(p.title)}: ${esc(p.kind)}. Open project">
+    <button class="card" type="button" role="listitem" data-j="${j}" aria-label="${esc(p.title)}. Open">
       <div class="card-art">${artFor(p.art)}</div>
       <div class="card-body">
         <span class="kind">${esc(p.kind)}</span>
         <h3>${esc(p.title)}</h3>
         <p>${esc(p.line)}</p>
-        <span class="card-open">Open project ${arrow}</span>
+        <span class="card-open">Open ${arrow}</span>
       </div>
     </button>`).join('');
   active = 0;

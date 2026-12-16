@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel, design with AI</title>
-<meta name="claude:search" content="A portfolio laid out as a night sky. Each galaxy is one area of work; choosing one flies the viewer into it at hyperspeed, where project cards float in an arc in front of them. A plain list of every project is always one click away.">
-<meta name="description" content="Neel's portfolio: tools, brands, video and games, laid out as galaxies.">
+<meta name="claude:search" content="A portfolio laid out as a night sky. Each galaxy is one area of work; choosing one flies the viewer into it at hyperspeed, where cards for designed pieces float in an arc in front of them. A plain list of all the work is always one click away.">
+<meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, laid out as galaxies.">
 <meta name="theme-color" content="#03040a">
 </head>
 <body>
-<a class="skip" href="#all" data-open-all>Skip to the project list</a>
+<a class="skip" href="#all" data-open-all>Skip to the list of all work</a>
 <canvas id="sky" aria-hidden="true"></canvas>
 <div class="flash" aria-hidden="true"></div>
 
@@ -22,14 +22,14 @@
     <a class="mark" href="#" data-home>Neel</a>
   </div>
   <button class="btn ghost all-btn" type="button" data-open-all aria-haspopup="dialog">
-    All projects <span class="num"></span>
+    All work <span class="num"></span>
   </button>
 </header>
 
 <main>
   <section class="sky-view" aria-labelledby="sky-title">
     <div class="intro">
-      <h1 id="sky-title">I design tools, brands and motion with AI.</h1>
+      <h1 id="sky-title">I design interfaces, brands and motion with AI.</h1>
       <p>Each galaxy is one area of my work. Pick one to fly in.</p>
     </div>
     <ul class="gx-list" aria-label="Areas of work"></ul>
@@ -43,22 +43,22 @@
     </div>
     <div class="deck" role="list"></div>
     <div class="deck-nav">
-      <button class="btn round prev" type="button" aria-label="Previous project">
+      <button class="btn round prev" type="button" aria-label="Previous piece">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
       </button>
       <p class="count" aria-live="polite"></p>
-      <button class="btn round next" type="button" aria-label="Next project">
+      <button class="btn round next" type="button" aria-label="Next piece">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
       </button>
     </div>
-    <p class="hint deck-hint"><span class="hint-pointer">Scroll or use the arrow keys.</span><span class="hint-touch">Swipe to move.</span> Open a card to see the project.</p>
+    <p class="hint deck-hint"><span class="hint-pointer">Scroll or use the arrow keys.</span><span class="hint-touch">Swipe to move.</span> Open a card to see it up close.</p>
   </section>
 </main>
 
 <div class="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
   <div class="detail-scrim"></div>
   <article class="panel">
-    <button class="btn round close" type="button" aria-label="Close project">
+    <button class="btn round close" type="button" aria-label="Close">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
     </button>
     <div class="panel-art"></div>
@@ -79,8 +79,8 @@
 <div class="all" role="dialog" aria-modal="true" aria-labelledby="all-title" hidden>
   <div class="all-inner">
     <div class="all-head">
-      <h2 id="all-title">All projects</h2>
-      <button class="btn round close-all" type="button" aria-label="Close the project list">
+      <h2 id="all-title">All work</h2>
+      <button class="btn round close-all" type="button" aria-label="Close the list">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
       </button>
     </div>
@@ -89,7 +89,7 @@
 </div>
 
 <p class="sr-only" aria-live="polite" id="announce"></p>
-<noscript><p class="noscript">This portfolio needs JavaScript for the sky. The project list still works with it on.</p></noscript>
+<noscript><p class="noscript">This portfolio needs JavaScript for the sky. Turn it on to see the work.</p></noscript>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

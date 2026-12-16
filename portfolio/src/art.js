@@ -1,101 +1,95 @@
-// Small hand-drawn SVG stand-ins for each project's real screenshot.
-// Each one uses that project's own palette so the card reads as the project, not as a grey box.
-// Replace with real screenshots later (keep 16:10).
+// Wireframe stand-ins for designed pieces. They are deliberately plain: each one only says
+// what kind of piece will sit there. Swap each for a real 16:10 image of the piece.
 
 const svg = (body, bg) =>
   `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="320" height="200" fill="${bg}"/>${body}</svg>`;
+const line = 'stroke-opacity=".55" fill="none"';
 
 const art = {
-  // Design master: the vault as a linked-note graph.
-  vault: () => {
-    const n = [
-      [160, 100, 9], [92, 62, 5], [230, 58, 6], [250, 140, 5], [96, 146, 6], [180, 40, 4],
-      [54, 104, 4], [282, 96, 4], [140, 164, 4], [208, 172, 3], [126, 30, 3], [40, 44, 3],
-    ];
-    const e = [[0,1],[0,2],[0,3],[0,4],[0,5],[1,6],[2,7],[4,8],[3,9],[1,10],[6,11],[2,5],[3,7]];
-    return svg(
-      e.map(([a, b]) => `<line x1="${n[a][0]}" y1="${n[a][1]}" x2="${n[b][0]}" y2="${n[b][1]}" stroke="#cfd8ff" stroke-opacity=".28"/>`).join('') +
-        n.map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${i ? '#cfd8ff' : '#fff6e8'}" fill-opacity="${i ? 0.75 : 1}"/>`).join('') +
-        `<text x="16" y="186" fill="#cfd8ff" fill-opacity=".6" font-family="JetBrains Mono Variable, monospace" font-size="10">vault.py pack "portfolio"</text>`,
+  // Interfaces: cool white on deep blue-black
+  ui: () =>
+    svg(
+      `<g stroke="#cfd8ff" ${line}>
+         <rect x="20" y="18" width="280" height="164" rx="8"/>
+         <line x1="88" y1="18" x2="88" y2="182"/>
+         ${[38, 54, 70, 86].map((y) => `<line x1="32" y1="${y}" x2="76" y2="${y}"/>`).join('')}
+         <rect x="104" y="34" width="120" height="22" rx="6"/>
+         <rect x="160" y="68" width="124" height="30" rx="6"/>
+         <rect x="104" y="110" width="104" height="20" rx="6"/>
+         <rect x="104" y="156" width="180" height="16" rx="5"/>
+       </g>`,
       '#0a0c14'
-    );
-  },
-  // Myriad: true-black window, monochrome chat.
-  myriad: () =>
-    svg(
-      `<rect x="14" y="14" width="292" height="172" rx="8" fill="#0b0b0d" stroke="#26262b"/>
-       <rect x="14" y="14" width="70" height="172" rx="8" fill="#151518"/>
-       ${[40, 58, 76, 94].map((y, i) => `<rect x="24" y="${y}" width="${i ? 44 : 50}" height="7" rx="3" fill="#fff" fill-opacity="${i ? 0.18 : 0.7}"/>`).join('')}
-       <rect x="100" y="40" width="130" height="26" rx="8" fill="#1c1c20"/>
-       <rect x="160" y="78" width="132" height="34" rx="8" fill="#fff" fill-opacity=".92"/>
-       <rect x="100" y="124" width="110" height="20" rx="8" fill="#1c1c20"/>
-       <rect x="100" y="158" width="192" height="18" rx="6" fill="none" stroke="#3f3f46"/>
-       <circle cx="282" cy="167" r="4" fill="#4ade80"/>`,
-      '#000'
     ),
-  // The Cinder Project: paper, ink rules, an ember mark.
-  cinder: () =>
+  dash: () =>
     svg(
-      `<rect x="24" y="24" width="272" height="152" fill="#fffaf2" stroke="#2e160a"/>
-       <rect x="40" y="42" width="24" height="24" fill="#b24e17"/>
-       <rect x="74" y="48" width="90" height="10" fill="#2e160a"/>
-       <line x1="40" y1="82" x2="280" y2="82" stroke="#2e160a"/>
-       ${[96, 110, 124, 138].map((y, i) => `<rect x="40" y="${y}" width="${[200, 180, 210, 120][i]}" height="5" fill="#5c4132" fill-opacity=".55"/>`).join('')}
-       <rect x="40" y="152" width="64" height="14" fill="#b24e17"/>`,
-      '#f7f1e7'
+      `<g stroke="#cfd8ff" ${line}>
+         <rect x="20" y="18" width="84" height="52" rx="6"/><rect x="118" y="18" width="84" height="52" rx="6"/><rect x="216" y="18" width="84" height="52" rx="6"/>
+         <rect x="20" y="84" width="182" height="98" rx="6"/><rect x="216" y="84" width="84" height="98" rx="6"/>
+       </g>
+       <polyline points="32,164 62,140 92,150 122,112 152,124 188,98" stroke="#cfd8ff" fill="none" stroke-width="2"/>
+       ${[0, 1, 2, 3].map((i) => `<rect x="228" y="${100 + i * 20}" width="${56 - i * 10}" height="8" rx="2" fill="#cfd8ff" fill-opacity=".45"/>`).join('')}`,
+      '#0a0c14'
     ),
-  cinderSite: () =>
+  // Brands: ember on near-black
+  mark: () =>
     svg(
-      `<rect x="20" y="18" width="280" height="164" fill="#fffaf2" stroke="#2e160a"/>
-       <line x1="20" y1="36" x2="300" y2="36" stroke="#2e160a"/>
-       ${[0, 1, 2].map((i) => `<circle cx="${32 + i * 10}" cy="27" r="3" fill="#806b5e"/>`).join('')}
-       <rect x="38" y="56" width="150" height="18" fill="#2e160a"/>
-       <rect x="38" y="80" width="110" height="18" fill="#2e160a"/>
-       <rect x="38" y="110" width="160" height="5" fill="#5c4132" fill-opacity=".5"/>
-       <rect x="38" y="120" width="130" height="5" fill="#5c4132" fill-opacity=".5"/>
-       <rect x="38" y="140" width="72" height="18" fill="#b24e17"/>
-       <rect x="214" y="56" width="68" height="102" fill="#eee4d6"/>
-       <rect x="232" y="92" width="32" height="32" fill="#d9631f"/>`,
-      '#f7f1e7'
+      `<circle cx="160" cy="88" r="36" fill="none" stroke="#ff7a3d" stroke-width="2"/>
+       <path d="M160 64 L180 104 L140 104 Z" fill="#ff7a3d" fill-opacity=".85"/>
+       <rect x="110" y="142" width="100" height="10" rx="2" fill="#ffe2c4" fill-opacity=".7"/>
+       ${[0, 1, 2, 3, 4].map((i) => `<rect x="${86 + i * 32}" y="168" width="20" height="14" rx="2" fill="${['#ff7a3d', '#ffe2c4', '#7a2e12', '#2a1209', '#d9a27a'][i]}"/>`).join('')}`,
+      '#120806'
     ),
-  forge: () =>
+  poster: () =>
     svg(
-      `${Array.from({ length: 18 }, (_, i) => {
-        const x = 26 + (i % 6) * 46, y = 30 + Math.floor(i / 6) * 50;
-        return `<rect x="${x}" y="${y}" width="38" height="40" fill="${i === 7 ? '#b24e17' : '#fffaf2'}" stroke="#2e160a"/>`;
-      }).join('')}`,
-      '#eee4d6'
+      `<rect x="108" y="12" width="104" height="176" fill="#1d0c06" stroke="#ff7a3d" stroke-opacity=".5"/>
+       <circle cx="160" cy="74" r="30" fill="#ff7a3d" fill-opacity=".85"/>
+       <rect x="120" y="128" width="80" height="12" fill="#ffe2c4" fill-opacity=".8"/>
+       <rect x="120" y="146" width="60" height="12" fill="#ffe2c4" fill-opacity=".8"/>
+       <rect x="120" y="170" width="44" height="5" fill="#ffe2c4" fill-opacity=".4"/>`,
+      '#120806'
     ),
-  // OpenCodeVideo: a vertical short with a horizon sky and a timeline.
-  video: () =>
+  // Motion: teal on deep green-black
+  timeline: () =>
     svg(
-      `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b4dd6"/><stop offset="1" stop-color="#ffb36b"/></linearGradient></defs>
-       <rect x="116" y="10" width="88" height="150" rx="6" fill="url(#sky)"/>
-       <path d="M116 122 L146 104 L170 116 L204 96 L204 160 L116 160 Z" fill="#14213d"/>
-       <circle cx="160" cy="112" r="5" fill="none" stroke="#fff" stroke-width="2"/>
-       <path d="M160 117 v14 M160 131 l-6 10 M160 131 l6 10 M160 122 l-8 4 M160 122 l8 -6" stroke="#fff" stroke-width="2" fill="none"/>
-       <rect x="20" y="172" width="280" height="14" rx="3" fill="#0f2a2a"/>
-       ${[0, 1, 2, 3, 4].map((i) => `<rect x="${22 + i * 56}" y="174" width="${50 - (i % 2) * 12}" height="10" rx="2" fill="#46e0cf" fill-opacity="${0.35 + (i % 3) * 0.2}"/>`).join('')}
-       <rect x="150" y="168" width="2" height="22" fill="#fff"/>`,
+      `<rect x="60" y="16" width="200" height="112" rx="6" fill="none" stroke="#46e0cf" stroke-opacity=".55"/>
+       <rect x="96" y="58" width="128" height="14" rx="2" fill="#e8fffb" fill-opacity=".8"/>
+       <rect x="120" y="80" width="80" height="6" rx="2" fill="#46e0cf" fill-opacity=".6"/>
+       <rect x="20" y="146" width="280" height="38" rx="4" fill="#0f2a2a"/>
+       ${[0, 1, 2, 3, 4].map((i) => `<rect x="${24 + i * 56}" y="${150 + (i % 2) * 16}" width="${48 - (i % 2) * 14}" height="12" rx="2" fill="#46e0cf" fill-opacity="${0.35 + (i % 3) * 0.2}"/>`).join('')}
+       <rect x="150" y="140" width="2" height="50" fill="#e8fffb"/>`,
       '#06191a'
     ),
+  orbit: () =>
+    svg(
+      `<g fill="none" stroke="#46e0cf" stroke-opacity=".5">
+         <ellipse cx="160" cy="100" rx="110" ry="40"/><ellipse cx="160" cy="100" rx="70" ry="25"/>
+       </g>
+       <circle cx="160" cy="100" r="14" fill="#e8fffb"/>
+       ${[0, 1, 2, 3, 4, 5].map((i) => {
+         const a = i * 1.05;
+         return `<circle cx="${160 + Math.cos(a) * 110}" cy="${100 + Math.sin(a) * 40}" r="${3 + (i % 3)}" fill="#46e0cf" fill-opacity="${0.4 + i * 0.1}"/>`;
+       }).join('')}`,
+      '#06191a'
+    ),
+  // Games: lime on dark olive
   arcade: () =>
     svg(
       `${Array.from({ length: 8 }, (_, i) => {
         const x = 22 + (i % 4) * 72, y = 26 + Math.floor(i / 4) * 78;
-        const c = ['#c8f24a', '#ff5c8a', '#46e0cf', '#ffd23f'][i % 4];
-        return `<rect x="${x}" y="${y}" width="64" height="66" rx="6" fill="#141a08" stroke="${c}" stroke-opacity=".6"/><rect x="${x + 20}" y="${y + 18}" width="24" height="24" fill="${c}" ${i % 2 ? 'rx="12"' : ''}/>`;
+        return `<rect x="${x}" y="${y}" width="64" height="66" rx="6" fill="#141a08" stroke="#c8f24a" stroke-opacity=".5"/><rect x="${x + 20}" y="${y + 18}" width="24" height="24" fill="#c8f24a" fill-opacity="${0.4 + (i % 4) * 0.15}" ${i % 2 ? 'rx="12"' : ''}/>`;
       }).join('')}`,
       '#0b0f04'
     ),
-  engine: () =>
+  sprites: () =>
     svg(
-      `<g stroke="#c8f24a" stroke-opacity=".5" fill="none">
-         ${Array.from({ length: 9 }, (_, i) => `<line x1="${40 + i * 30}" y1="190" x2="${160 + (i - 4) * 8}" y2="110"/>`).join('')}
-         ${[190, 160, 138, 122, 112].map((y) => `<line x1="20" y1="${y}" x2="300" y2="${y}"/>`).join('')}
-       </g>
-       <path d="M160 34 L196 54 L196 94 L160 114 L124 94 L124 54 Z" fill="#141a08" stroke="#c8f24a"/>
-       <path d="M124 54 L160 74 L196 54 M160 74 V114" stroke="#c8f24a" fill="none"/>`,
+      `${Array.from({ length: 6 }, (_, i) => {
+        const x = 28 + i * 46;
+        return `<g transform="translate(${x} 70)" fill="#c8f24a" fill-opacity=".8">
+          <rect x="12" y="0" width="12" height="12"/><rect x="6" y="14" width="24" height="18"/>
+          <rect x="${6 + (i % 2) * 4}" y="34" width="8" height="${14 - (i % 3) * 3}"/><rect x="${22 - (i % 2) * 4}" y="34" width="8" height="${8 + (i % 3) * 3}"/>
+        </g>`;
+      }).join('')}
+       <line x1="20" y1="132" x2="300" y2="132" stroke="#c8f24a" stroke-opacity=".3"/>`,
       '#0b0f04'
     ),
 };
