@@ -205,8 +205,11 @@ vec3 stars(vec2 q){
 // the accretion disc's light at disc radius d (in hole radii) and angle a: hot inside, streaked, turning
 vec3 discLight(float d, float a, float side){
   float t = uTime;
-  float band = smoothstep(1.45, 1.7, d) * smoothstep(4.2, 2.2, d);
-  float streak = 0.55 + 0.45 * fbm(vec2(a * 4.0 - t * 1.4 / d, d * 6.0));
+  // crisp inner and outer edges, and ringlets, so the disc reads as a defined shape
+  float band = smoothstep(1.5, 1.56, d) * smoothstep(3.7, 3.55, d);
+  float rings = 0.72 + 0.28 * sin(d * 22.0) * sin(d * 7.0 + 1.0);
+  float gap = 1.0 - 0.75 * exp(-pow((d - 2.6) / 0.05, 2.0));           // one dark gap, like a ring division
+  float streak = (0.7 + 0.3 * fbm(vec2(a * 4.0 - t * 1.4 / d, d * 6.0))) * rings * gap;
   float dop = 0.45 + 0.55 * smoothstep(-1.0, 1.0, side);          // the side turning toward us is brighter
   float heat = smoothstep(3.6, 1.6, d);
   vec3 c = mix(RED, ORNG, smoothstep(0.0, 0.5, heat));
@@ -218,11 +221,12 @@ void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime;
   // centre: right of the title on the page, far right inside a band
-  vec2 cen = vec2(mix(0.6, 0.8, uBand), 0.5);
+  float Rs = mix(0.15, 0.42, uBand);
+  // in a band the hole is big and runs off the right edge
+  vec2 cen = vec2(mix(0.6, 1.0 - Rs * 0.35 / asp, uBand), 0.5);
   vec2 p = (uv - cen) * vec2(asp, 1.0);
   vec2 c = (uMouse - 0.5) * vec2(0.06, 0.04) * (1.0 - uBand);
   vec2 v = p - c; float r = length(v);
-  float Rs = mix(0.15, 0.2, uBand);
   vec2 n = v / Rs;                                                  // in hole radii
   float rn = length(n);
 
@@ -232,7 +236,7 @@ void main(){
   vec3 col = sky * (1.0 - uBand);
 
   // the disc, tilted almost edge-on. Its direct image: a thin ellipse through the hole
-  float k = 0.2;                                                    // how open the disc looks (0 is edge-on)
+  float k = mix(0.2, 0.3, uBand);                                   // how open the disc looks (0 is edge-on)
   vec2 dn = vec2(n.x, n.y / k);
   float dd = length(dn), da = atan(dn.y, dn.x);
   float near = smoothstep(0.01, -0.01, n.y);
@@ -240,7 +244,7 @@ void main(){
   vec3 back = discLight(dd, da, -n.x) * (1.0 - near);               // the far half, hidden by the hole
   // the far half seen again over the top of the hole (and faintly under it), bent by gravity into an arc
   float arcR = 1.0 + 0.55 * exp(-pow(n.x / 1.6, 2.0));
-  float arcBand = exp(-pow((rn - arcR - 0.12) / 0.16, 2.0));
+  float arcBand = smoothstep(arcR - 0.02, arcR + 0.04, rn) * smoothstep(arcR + 0.42, arcR + 0.3, rn);
   float top = smoothstep(-0.25, 0.35, n.y / max(rn, 1e-3));
   vec3 arc = discLight(1.6 + (rn - 1.0) * 2.0, atan(n.y, n.x) * 2.0, -n.x) * arcBand * (top + 0.25 * (1.0 - top));
 
@@ -250,7 +254,7 @@ void main(){
   col = col * (1.0 - shadow) + light;
   col += front;                                                     // the near disc crosses in front of the shadow
   // a faint glow round it all
-  float glow = exp(-max(rn - 1.0, 0.0) * 1.6) * 0.18;
+  float glow = exp(-max(rn - 1.0, 0.0) * 2.4) * 0.12;
   col += mix(ORNG, GOLD, 0.5) * glow * (1.0 - shadow);
 
   // infalling dust: streaks that spiral in and vanish at the ring
