@@ -189,7 +189,9 @@ svg { display: block; }
 
 /* ---------- detail ---------- */
 .detail { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: var(--gutter); }
-.detail-scrim { position: absolute; inset: 0; background: rgba(3, 4, 10, 0.72); }
+.detail-scrim { position: absolute; inset: 0; background: #05060c; }
+/* animated contour lines behind an open project (src/contours.js) */
+.contours { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .panel {
   position: relative;
   width: min(1040px, 100%); max-height: min(720px, calc(100dvh - 2 * var(--gutter)));

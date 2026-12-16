@@ -6,6 +6,7 @@ import gsap from 'gsap';
 import { galaxies as G, projects, byGalaxy } from './data.js';
 import { artFor } from './art.js';
 import { createScene } from './scene.js';
+import { createContours } from './contours.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -22,6 +23,7 @@ const skyView = $('.sky-view'), deckView = $('.deck-view'), deck = $('.deck');
 const backBtn = $('.back'), flash = $('.flash');
 const detail = $('.detail'), panel = $('.panel');
 const allDlg = $('.all');
+const contours = createContours($('.contours'));
 const announce = (t) => { $('#announce').textContent = t; };
 
 const veil = document.createElement('div');
@@ -347,6 +349,7 @@ async function openDetail(p) {
   fillDetail(p);
   openProject = p.id;
   detail.hidden = false;
+  contours.start();
   $('.panel-body').scrollTop = 0;
   panel.scrollTop = 0;
   const to = panel.getBoundingClientRect();
@@ -374,6 +377,7 @@ async function closeDetail(instant = false) {
     .to('.detail-scrim', { opacity: 0, duration: instant ? 0 : 0.25 }, 0);
   await done(tl);
   detail.hidden = true;
+  contours.stop();
   gsap.set(panel, { clearProps: 'all' });
   if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   if (p) announce(`${p.title} closed.`);
