@@ -1,7 +1,7 @@
 // The four effect pieces, each a WebGL2 fragment shader drawn at 16:10:
 // - glyphs:  an ASCII icon set. Four lit, detailed 3D icons turning under a fixed light, rebuilt from a 16-step glyph ramp.
 // - moss:    an organic style study. Moss on driftwood on warm beige, lit by a point light that follows the cursor.
-// - sun:     a retro sunset loop. A striped sun behind a ridge, over a perspective grid that rolls toward you.
+// - prism:   a light study. A turning glass prism splits a white beam into a spectrum with diffraction fringes.
 // - horizon: a game title screen. The Cinder deck's ray-traced black hole, in black and white, off the right edge.
 // Each card is a small widget that runs its piece live while it is on screen; clicking it expands it into the
 // project page, which runs it full size. Reduced motion shows a still frame (it moves only under the cursor).
@@ -147,81 +147,87 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-/* ---------- nightdrive: retro sunset grid ---------- */
-// A striped sun sinking behind a ridge, over a perspective grid that rolls toward you. Stripe colours only:
-// the sun runs gold to red, the ground is navy, the grid is gold. The cursor steers the road a little.
-const SUN = HEAD + `
-float gridAA(float v, float w){ float d = abs(fract(v - 0.5) - 0.5) / max(fwidth(v), 1e-4); return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, d); }
-float ridge(float x){                          // mountain silhouette height above the horizon
-  float r = 0.0, a = 0.5, f = 1.3;
-  for (int i = 0; i < 4; i++){ r += a * abs(sin(x * f + float(i) * 1.7) + 0.6 * sin(x * f * 2.3 + float(i))); a *= 0.5; f *= 2.1; }
-  return r;
+/* ---------- prism: light study ---------- */
+// A glass prism that turns slowly. A white beam comes in from the left, bends inside the glass and leaves the far face
+// split into a spectrum that fans out, with fine diffraction fringes running across it. The glass edges carry a little
+// chromatic fringe of their own. The cursor moves the beam's source up and down.
+const PRISM = HEAD + `
+float sdTri(vec2 p, float r){                  // equilateral triangle, point up, circumradius about 2r/sqrt3
+  const float k = sqrt(3.0);
+  p.x = abs(p.x) - r; p.y = p.y + r / k;
+  if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+  p.x -= clamp(p.x, -2.0 * r, 0.0);
+  return -length(p) * sign(p.y);
 }
+vec3 spec(float w){                            // 0 red .. 1 violet
+  w = clamp(w, 0.0, 1.0) * 0.82;
+  vec3 c = clamp(vec3(abs(w * 6.0 - 3.0) - 1.0, 2.0 - abs(w * 6.0 - 2.0), 2.0 - abs(w * 6.0 - 4.0)), 0.0, 1.0);
+  return c * c * (3.0 - 2.0 * c);
+}
+float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+mat2 rot2(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
-  float asp = uRes.x / uRes.y, t = uTime;
-  float hz = mix(0.4, 0.42, uBand);                        // the horizon
+  float asp = uRes.x / uRes.y, t = uTime, px = 1.0 / uRes.y;
   vec2 p = vec2(uv.x * asp, uv.y);
-  float R = mix(0.3, 0.44, uBand);
-  vec2 sc = vec2(mix(asp * 0.64, asp - 1.05, uBand), hz + R * 0.42);
-  vec4 c = vec4(0.0);                                      // premultiplied colour, over the band or the sky
+  vec2 C = mix(vec2(asp * 0.46, 0.52), vec2(max(asp * 0.5, asp - 0.95), 0.5), uBand);   // phones: clear of the label
+  float S = mix(0.2, 0.3, uBand);                          // the prism's half side
+  float ang = 0.62 + 0.12 * sin(t * 0.35);                  // tipped well over, rocking slowly
+  mat2 R = rot2(ang), Ri = rot2(-ang);
+  vec2 lp = R * (p - C);                                   // prism space
+  float d = sdTri(lp, S);
+  float hgt = S * sqrt(3.0), my = -S / sqrt(3.0) + hgt * 0.5;
+  vec2 E = C + Ri * vec2(-S * 0.5, my);                    // the middle of the entry face
+  vec2 X = C + Ri * vec2(S * 0.5, my);                     // the middle of the exit face
+  vec2 nIn = Ri * vec2(-0.866, 0.5), nOut = Ri * vec2(0.866, 0.5);   // the faces' outward normals, on screen
+  // the incoming beam, steeply from the upper left; the cursor swings it on the page
+  vec2 din = normalize(vec2(1.0, -0.5 + (uMouse.y - 0.5) * 0.4 * (1.0 - uBand)));
+  vec2 src = E - din * 4.0;
+  float bd = seg(p, src, E);
+  vec3 col = vec3(1.0) * (exp(-bd / (px * 2.2)) * 0.95 + exp(-bd * 40.0) * 0.18);
+  // a faint reflection off the entry face
+  vec2 dr = reflect(din, nIn);
+  float rd = seg(p, E, E + dr * 3.0);
+  col += vec3(1.0) * exp(-rd / (px * 1.8)) * 0.3 * exp(-length(p - E) * 2.0);
+  // inside the glass: the beam crosses, faint
+  float id = seg(p, E, X);
+  col += vec3(1.0) * exp(-id / (px * 3.0)) * 0.35 * step(d, 0.0);
+  // the spectrum: a wide, soft fan out of the exit face, bent toward the prism's base, violet bent most
+  vec2 v = p - X;
+  float dist = length(v);
+  float base = atan(nOut.y, nOut.x) - 0.35;
+  float spread = mix(0.75, 0.6, uBand);
+  float aa = atan(v.y, v.x);
+  float w = (base + spread * 0.5 - aa) / spread;           // 0 red .. 1 violet
+  float inFan = smoothstep(-0.12, 0.1, w) * smoothstep(1.12, 0.9, w) * step(0.0, d) * step(0.0, dot(v, nOut) + 0.01);
+  float fringes = 0.8 + 0.2 * sin(w * 46.0 + sin(dist * 6.0 - t * 1.5) * 1.5);   // diffraction fringes across the fan
+  float fall = exp(-dist * mix(0.9, 0.55, uBand)) * smoothstep(0.0, 0.04, dist);
+  col += spec(w) * inFan * fringes * fall * 1.1;
+  col += spec(w) * inFan * exp(-dist * 10.0) * 0.6;         // hot where it leaves the glass
+  // a soft caustic wash where the fan lands, drifting
+  col += spec(w + 0.08 * sin(t * 0.4)) * inFan * 0.12 * smoothstep(0.1, 0.6, dist) * (0.6 + 0.4 * vn(p * 6.0 + t * 0.2));
+  // the glass: a faint body, bright edges with a chromatic fringe, a sheen that slides with the turn
+  float body = smoothstep(px * 1.5, -px * 1.5, d);
+  vec3 edge = vec3(sdTri(lp * 1.004, S), sdTri(lp, S), sdTri(lp * 0.996, S));
+  vec3 rim = exp(-abs(edge) / (px * 1.6));
+  col += rim * 0.9;
+  col += vec3(1.0) * body * (0.05 + 0.12 * smoothstep(-0.12, 0.25, lp.y + lp.x * 0.4 * sin(t * 0.35)));
+  col += spec(fract(lp.y * 2.0 - t * 0.05)) * body * exp(d * 26.0) * 0.18;   // dispersion along the inner edges
 
-  if (uv.y > hz) {
-    // the page has its own sky: navy at the top, warm at the horizon, with a few stars
-    if (uBand < 0.5) {
-      vec3 sky = mix(vec3(0.85, 0.32, 0.2) * 0.5, vec3(0.03, 0.04, 0.09), smoothstep(hz, 1.0, uv.y));
-      vec2 g = floor(fc / 3.0);
-      sky += INK * step(0.997, h21(g)) * smoothstep(hz + 0.15, 1.0, uv.y) * (0.6 + 0.4 * sin(t * 2.0 + h21(g + 1.0) * 30.0));
-      c = vec4(sky, 1.0);
-    }
-    // the sun's glow
-    float d = length(p - sc);
-    float halo = exp(-max(d - R, 0.0) * 6.0) * 0.35 * smoothstep(R * 1.6, R, d);
-    c.rgb += ORNG * halo; c.a = max(c.a, halo * 0.6);
-    // the sun: gold at the top to red at the bottom, cut by stripes that widen toward the horizon and drift down
-    if (d < R) {
-      float y = (p.y - (sc.y - R)) / (2.0 * R);            // 0 bottom .. 1 top
-      vec3 sun = mix(RED, GOLD, smoothstep(0.05, 0.85, y));
-      float band = (sc.y - p.y) / R;                       // >0 in the lower half
-      float gaps = 0.0;
-      if (band > -0.6) {                                   // from just above the middle down
-        float f = fract(band * 6.0 + t * 0.35);
-        gaps = step(f, clamp(0.06 + (band + 0.6) * 0.32, 0.0, 0.7));
-      }
-      float edge = smoothstep(R, R - 1.5 / uRes.y, d);
-      float a = edge * (1.0 - gaps);
-      c = mix(c, vec4(sun, 1.0), a);
-    }
-    // the ridge, in front of the sun
-    float rh = hz + ridge(p.x * 2.2 + 3.0) * mix(0.07, 0.09, uBand) * smoothstep(0.0, 0.6, abs(p.x - sc.x) * 0.9 + 0.25);
-    if (uv.y < rh) {
-      float rim = exp(-(rh - uv.y) * uRes.y / 2.0);
-      vec3 m = mix(NAVY * 0.35, GOLD, rim * 0.8);
-      c = vec4(m, 1.0);
-    }
-  } else {
-    // the ground: a navy floor and a gold grid in perspective that rolls toward the viewer
-    float dy = hz - uv.y;
-    float z = 0.35 / max(dy, 1e-3);
-    float steer = (uMouse.x - 0.5) * 0.6 * (1.0 - uBand);
-    float gx = (p.x - sc.x - steer) * z * 2.4;
-    float gz = z * 1.2 + t * 1.6;
-    float l = max(gridAA(gx, 1.2), gridAA(gz, 1.2));
-    float fade = smoothstep(0.0, 0.12, dy);                // lines melt into the horizon haze
-    vec3 floorc = mix(NAVY * 0.25, NAVY * 0.55, smoothstep(0.0, hz, dy));
-    vec3 col = floorc + GOLD * l * fade * 0.9 + ORNG * exp(-dy * 30.0) * 0.5;
-    // the sun's reflection on the floor
-    col += ORNG * 0.25 * exp(-abs(p.x - sc.x) * 3.0) * exp(-dy * 6.0);
-    c = vec4(col, 1.0);
+  if (uBand > 0.5) {
+    // over the orange: light adds, the glass darkens a touch
+    float l = max(max(col.r, col.g), col.b);
+    float a2 = clamp(max(l, body * 0.18), 0.0, 1.0);
+    o = vec4(min(col, vec3(a2)), a2);
+    return;
   }
-
-  if (uBand > 0.5) { o = c; return; }
-  vec3 col = c.rgb;
-  // the title and the subtitle, on the sky
+  vec3 bg = mix(vec3(0.02, 0.025, 0.05), vec3(0.05, 0.04, 0.07), uv.y);
+  bg += vec3(1.0) * step(0.996, h21(floor(fc / 2.0))) * 0.35;
+  col += bg * (1.0 - body * 0.4);
   vec4 tx = texture(uTex, uv) * uText;
   col = mix(col, INK, tx.r);
   col = mix(col, GOLD, tx.g);
-  col *= 1.0 - 0.25 * pow(length(uv - 0.5) * 1.1, 2.0);
+  col += grain(fc) * 0.02;
   o = vec4(col, 1.0);
 }`;
 
@@ -325,15 +331,15 @@ function glyphAtlas() {
   [...ramp].forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
   return c;
 }
-function sunText() {
+function prismText() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   x.textBaseline = 'alphabetic'; x.fillStyle = '#f00';
-  x.font = '800 112px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
-  x.fillText('NIGHTDRIVE', 110, 250);
+  x.font = '800 104px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
+  x.fillText('PRISM', 110, 820);
   x.font = '500 22px "JetBrains Mono Variable", monospace'; x.letterSpacing = '4px'; x.fillStyle = '#0f0';
-  x.fillText('A SUNSET LOOP  ·  12 S', 114, 310);
+  x.fillText('A STUDY IN DIFFRACTION', 114, 880);
   return c;
 }
 function horizonText() {
@@ -356,7 +362,7 @@ const loadMoss = () => load(mossUrl);
 const DEFS = {
   glyphs: { frag: GLYPHS, tex: async () => glyphAtlas(), t: 2.2 },
   moss: { frag: MOSS, tex: loadMoss, t: 0, imgAsp: 1344 / 756 },
-  sun: { frag: SUN, tex: async () => sunText(), t: 4.0 },
+  prism: { frag: PRISM, tex: async () => prismText(), t: 4.0 },
   horizon: { frag: HORIZON, tex: async () => horizonText(), t: 5.5, res: 0.75 },
 };
 export const pieceKeys = Object.keys(DEFS);

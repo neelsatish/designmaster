@@ -43,10 +43,10 @@ export const projects = [
   }),
   slot('brands', 2, 'Poster', 'poster'),
   piece('motion', 1, {
-    title: 'Nightdrive', kind: 'Sunset loop', piece: 'sun',
-    line: 'A retro sunset in the stripe colours: a striped sun sinks behind a ridge while a gold grid rolls toward you.',
-    did: ['The sun runs gold to red, cut by stripes that widen toward the horizon and drift down through it.', 'The grid is drawn in true perspective and anti-aliased, so it stays crisp all the way to the haze.', 'On the full page the cursor steers the road.'],
-    stack: ['WebGL shader', 'Claude'],
+    title: 'Prism', kind: 'Light study', piece: 'prism',
+    line: 'A glass prism turning slowly in a white beam, splitting it into a spectrum that fans out with diffraction fringes.',
+    did: ['Traced the beam into the glass and out of the far face, where each colour bends by a different amount.', 'Fine fringes run across and along the fan, and the glass edges carry a chromatic fringe of their own.', 'On the full page the cursor moves the beam, and the spectrum swings with it.'],
+    stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
   }),
   slot('motion', 2, 'Loop', 'orbit'),
   piece('games', 1, {
