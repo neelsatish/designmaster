@@ -170,7 +170,7 @@ void main(){
   vec2 fc = gl_FragCoord.xy, uv = fc / uRes;
   float asp = uRes.x / uRes.y, t = uTime, px = 1.0 / uRes.y;
   vec2 p = vec2(uv.x * asp, uv.y);
-  vec2 C = mix(vec2(asp * 0.46, 0.52), vec2(max(asp * 0.5, asp - 0.95), 0.5), uBand);   // phones: clear of the label
+  vec2 C = mix(vec2(asp * 0.46, 0.52), vec2(asp < 4.0 ? asp - 0.95 : asp * 0.5, 0.5), uBand);   // phones: clear of the label
   float S = mix(0.2, 0.3, uBand);                          // the prism's half side
   float ang = 0.62 + 0.12 * sin(t * 0.35);                  // tipped well over, rocking slowly
   mat2 R = rot2(ang), Ri = rot2(-ang);
