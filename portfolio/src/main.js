@@ -5,8 +5,7 @@ import './style.css';
 import gsap from 'gsap';
 import { galaxies as G, projects, byGalaxy } from './data.js';
 import { artFor } from './art.js';
-import { createSky } from './sky.js';
-import { createWarp } from './warp.js';
+import { createScene } from './scene.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -15,13 +14,12 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const arrow = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>';
 const plural = (n) => `${n} piece${n === 1 ? "" : "s"}`;
 
-const skyCanvas = $('#sky');
-const S = await createSky(skyCanvas, G.map((g) => g.id));
-const W = createWarp($('#warp'));
-W.resize();
+const S = createScene($('#sky'), G);
+const cam = S.camera;
+const noGL = document.documentElement.classList.contains('no-webgl'); // no 3D: jumps become fades
 const root = document.documentElement;
 const skyView = $('.sky-view'), deckView = $('.deck-view'), deck = $('.deck');
-const backBtn = $('.back');
+const backBtn = $('.back'), flash = $('.flash');
 const detail = $('.detail'), panel = $('.panel');
 const allDlg = $('.all');
 const announce = (t) => { $('#announce').textContent = t; };
@@ -52,41 +50,46 @@ $('.gx-list').innerHTML = G.map((g, i) => {
 const gxBtns = $$('.gx');
 gxBtns.forEach((b) => {
   const i = +b.dataset.i;
-  let on = false;
-  const set = (v) => { on = v; if (view === 'sky' && !busy) S.hover(v ? i : -1); };
-  b.addEventListener('pointerenter', () => set(true));
-  b.addEventListener('pointerleave', () => on && set(false));
-  b.addEventListener('focus', () => set(true));
-  b.addEventListener('blur', () => on && set(false));
+  b.addEventListener('pointerenter', () => { if (view === 'sky') S.state.hover = i; });
+  b.addEventListener('pointerleave', () => { if (view === 'sky' && S.state.hover === i) S.state.hover = -1; });
+  b.addEventListener('focus', () => { if (view === 'sky') S.state.hover = i; });
+  b.addEventListener('blur', () => { if (view === 'sky' && S.state.hover === i) S.state.hover = -1; });
   b.addEventListener('click', () => go(G[i].id));
 });
 
 function placeLabels() {
-  S.planets().forEach((p, i) => {
-    const r = Math.max(26, p.r * 1.15); // the hit area is a little larger than the planet
+  if (view !== 'sky' && !busy) return;
+  const info = S.screenInfo();
+  info.forEach((p, i) => {
+    const r = Math.max(36, p.r * 0.92);
     const b = gxBtns[i];
     b.style.width = b.style.height = `${r * 2}px`;
     b.style.transform = `translate(${p.x - r}px, ${p.y - r}px)`;
   });
 }
-placeLabels();
+gsap.ticker.add(placeLabels);
 
-/* ---------------- the jump ---------------- */
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  S.state.mouse.set((e.clientX / innerWidth) * 2 - 1, -((e.clientY / innerHeight) * 2 - 1));
+});
+
+/* ---------------- camera moves ---------------- */
+const SKY_POS = { x: 0, y: 0, z: 12 };
+const projUpdate = () => cam.updateProjectionMatrix();
 const done = (tl) => new Promise((res) => {
   tl.eventCallback('onComplete', res);
   if (tl.duration() === 0 || tl.progress() === 1) res();
 });
 // Fade the black veil; a zero duration sets it at once.
 const fadeVeil = (to, dur) => (dur ? done(gsap.to(veil, { opacity: to, duration: dur, overwrite: true })) : (gsap.set(veil, { opacity: to, overwrite: true }), Promise.resolve()));
-const redraw = () => W.draw();
 
-// inside an area: the pixel backdrop covers the sky, which stops drawing (saves the GPU)
 function setInside(i) {
-  W.bake(i);
-  Object.assign(W.st, { mode: 'in', speed: 0, dark: 1, wipe: 1, shift: 0 });
-  W.halt();
-  gsap.set(skyCanvas, { scale: 1, autoAlpha: 0 });
-  S.pause();
+  const { eye, look } = S.interior(i);
+  cam.position.copy(eye);
+  S.state.look.copy(look);
+  cam.fov = 58;
+  projUpdate();
 }
 
 async function enterGalaxy(i, instant = false) {
@@ -94,36 +97,41 @@ async function enterGalaxy(i, instant = false) {
   gi = i;
   const g = G[i];
   root.style.setProperty('--hue', g.hue);
-  S.hover(i);
+  S.warp.color.set(g.hue).lerp(S.warp.color.clone().set('#ffffff'), 0.45);
+  S.state.hover = i;
+  S.state.dir = 1;
   buildDeck(i);
   backBtn.hidden = false;
 
-  if (instant || reduce) {
+  if (instant || reduce || noGL) {
     await fadeVeil(1, instant ? 0 : 0.25);
     skyView.hidden = true;
+    S.state.focus = i;
     setInside(i);
     showDeck(true);
     await fadeVeil(0, 0.35);
   } else {
-    const p = S.planets()[i];
-    W.bake(i);
-    W.from(p.x, p.y);
-    Object.assign(W.st, { mode: 'in', speed: 0, dark: 0, wipe: 0, shift: 0, dir: 1 });
-    W.run();
+    const { eye, look } = S.interior(i);
+    const away = cam.position.clone().sub(S.galaxies[i].group.position).normalize().multiplyScalar(0.9).add(cam.position);
     const tl = gsap.timeline();
     tl.to(skyView, { autoAlpha: 0, duration: 0.3 }, 0)
-      // dive at the planet: the pixel sky scales up round it, whole art px turning into blocks
-      .set(skyCanvas, { transformOrigin: `${p.x}px ${p.y}px` }, 0)
-      .to(skyCanvas, { scale: 3.2, duration: 1.1, ease: 'power3.in' }, 0)
-      // hyperspeed: stripe-coloured streaks out of the planet, space going dark behind them
-      .to(W.st, { speed: 1, duration: 0.8, ease: 'power2.in' }, 0.1)
-      .to(W.st, { dark: 1, duration: 0.7, ease: 'power1.in' }, 0.3)
-      // the four stripes sweep across and leave the area's backdrop behind them
-      .to(W.st, { wipe: 1, duration: 0.75, ease: 'power2.inOut' }, 0.95)
-      .to(W.st, { speed: 0, duration: 0.4, ease: 'power1.out' }, 1.3)
+      // anticipation: a small pull back before the jump
+      .to(cam.position, { x: away.x, y: away.y, z: away.z, duration: 0.4, ease: 'power2.out' }, 0)
+      .to(cam, { fov: 44, duration: 0.4, ease: 'power2.out', onUpdate: projUpdate }, 0)
+      .to(S.state.look, { x: S.galaxies[i].group.position.x, y: S.galaxies[i].group.position.y, z: S.galaxies[i].group.position.z, duration: 0.5, ease: 'power2.inOut' }, 0)
+      .add(() => { S.state.focus = i; }, 0.35)
+      // the jump
+      .to(S.state, { warp: 1, duration: 0.55, ease: 'power2.in' }, 0.35)
+      .to(cam, { fov: 82, duration: 0.85, ease: 'power3.in', onUpdate: projUpdate }, 0.35)
+      .to(cam.position, { x: eye.x, y: eye.y, z: eye.z, duration: 1.15, ease: 'power3.inOut' }, 0.4)
+      .to(S.state.look, { x: look.x, y: look.y, z: look.z, duration: 0.9, ease: 'power2.inOut' }, 0.75)
+      // arrival
+      .to(flash, { opacity: 0.55, duration: 0.1, ease: 'none' }, 1.22)
+      .to(flash, { opacity: 0, duration: 0.6, ease: 'power2.out' }, 1.32)
+      .to(S.state, { warp: 0, duration: 0.8, ease: 'power2.out' }, 1.25)
+      .to(cam, { fov: 58, duration: 0.9, ease: 'power3.out', onUpdate: projUpdate }, 1.2)
       .add(() => { skyView.hidden = true; showDeck(); }, 1.3);
     await done(tl);
-    setInside(i);
   }
   busy = false;
   announce(`${g.name}. ${plural(items.length)}.`);
@@ -133,35 +141,33 @@ async function exitGalaxy(instant = false) {
   busy = true;
   hideDeck();
   backBtn.hidden = true;
+  S.state.dir = -1;
   const from = gi;
-  S.play();
-  if (instant || reduce) {
+  if (instant || reduce || noGL) {
     await fadeVeil(1, instant ? 0 : 0.25);
-    Object.assign(W.st, { mode: 'off' });
-    W.halt();
-    gsap.set(skyCanvas, { scale: 1, autoAlpha: 1 });
+    S.state.focus = -1;
+    S.state.yaw = 0;
+    cam.position.set(SKY_POS.x, SKY_POS.y, SKY_POS.z);
+    S.state.look.set(0, 0, 0);
+    cam.fov = 50; projUpdate();
     showSky();
     await fadeVeil(0, 0.35);
   } else {
-    const p = S.planets()[from];
-    W.from(p.x, p.y);
-    Object.assign(W.st, { mode: 'out', speed: 0.8, dark: 1, wipe: 0, dir: -1 });
-    W.run();
-    gsap.set(skyCanvas, { transformOrigin: `${p.x}px ${p.y}px`, scale: 3.2, autoAlpha: 1 });
     const tl = gsap.timeline();
-    // the stripes sweep back the other way; behind them the sky pulls out of the planet
-    tl.to(W.st, { wipe: 1, duration: 0.7, ease: 'power2.inOut' }, 0)
-      .to(W.st, { dark: 0, duration: 0.6, ease: 'power1.out' }, 0.45)
-      .to(W.st, { speed: 0, duration: 0.8, ease: 'power2.out' }, 0.3)
-      .to(skyCanvas, { scale: 1, duration: 1.1, ease: 'power3.out' }, 0.2)
-      .add(showSky, 0.8);
+    tl.to(S.state, { warp: 0.75, duration: 0.4, ease: 'power2.in' }, 0)
+      .to(S.state, { yaw: 0, duration: 0.6 }, 0)
+      .to(cam, { fov: 72, duration: 0.45, ease: 'power2.in', onUpdate: projUpdate }, 0)
+      .add(() => { S.state.focus = -1; }, 0.3)
+      .to(cam.position, { ...SKY_POS, duration: 1.1, ease: 'power3.inOut' }, 0.2)
+      .to(S.state.look, { x: 0, y: 0, z: 0, duration: 1.1, ease: 'power3.inOut' }, 0.2)
+      .to(S.state, { warp: 0, duration: 0.6, ease: 'power2.out' }, 0.75)
+      .to(cam, { fov: 50, duration: 0.8, ease: 'power3.out', onUpdate: projUpdate }, 0.6)
+      .add(showSky, 0.9);
     await done(tl);
-    Object.assign(W.st, { mode: 'off' });
-    W.halt();
   }
+  S.state.hover = -1;
   gi = -1;
   busy = false;
-  S.hover(-1);
   announce('Back in the sky.');
   gxBtns[from]?.focus({ preventScroll: true });
 }
@@ -169,7 +175,6 @@ async function exitGalaxy(instant = false) {
 function showSky() {
   skyView.hidden = false;
   view = 'sky';
-  placeLabels();
   gsap.fromTo(skyView, { autoAlpha: 0 }, { autoAlpha: 1, duration: reduce ? 0 : 0.5 });
 }
 
@@ -191,6 +196,7 @@ function buildDeck(i) {
     </button>`).join('');
   active = 0;
   pos.v = 0;
+  S.state.yaw = 0;
   layoutDeck();
   updateNav();
 }
@@ -230,8 +236,7 @@ function moveTo(j, focus = true) {
   active = j;
   updateNav();
   gsap.to(pos, { v: j, duration: reduce ? 0 : 0.7, ease: 'power3.out', onUpdate: layoutDeck, overwrite: true });
-  // the backdrop drifts a little the other way (parallax), in whole art px
-  gsap.to(W.st, { shift: items.length > 1 ? j / (items.length - 1) : 0, duration: reduce ? 0 : 1.2, ease: 'power2.out', overwrite: true, onUpdate: redraw });
+  gsap.to(S.state, { yaw: -(j - (items.length - 1) / 2) * 0.06, duration: reduce ? 0 : 1.2, ease: 'power2.out', overwrite: true });
   layoutDeck();
   if (focus && deck.contains(document.activeElement)) cards()[j].focus({ preventScroll: true });
 }
@@ -500,8 +505,8 @@ let rz;
 addEventListener('resize', () => {
   clearTimeout(rz);
   rz = setTimeout(() => {
-    W.resize();
-    placeLabels();
+    S.layout();
+    if (view === 'galaxy' && !busy) setInside(gi);
     layoutDeck();
   }, 120);
 });
@@ -509,7 +514,7 @@ addEventListener('resize', () => {
 /* ---------------- start ---------------- */
 if (!reduce) {
   gsap.from('.intro > *', { autoAlpha: 0, y: 16, duration: 1, stagger: 0.12, delay: 0.3, ease: 'power3.out' });
-  gsap.from(skyCanvas, { autoAlpha: 0, duration: 1.6, ease: 'power2.out' });
+  gsap.from(cam.position, { z: 20, duration: 2.4, ease: 'power3.out' });
   gsap.from('.gx-label', { autoAlpha: 0, duration: 0.8, delay: 1, stagger: 0.1 });
 }
 route({ first: true });

@@ -1,11 +1,11 @@
-// Every area of design is one planet round the black hole (src/sky/layout.js places them).
-// Every piece below is a placeholder to replace. `hue` is the area's stripe colour (labels, card accent, focus ring).
+// Every galaxy is one area of design. Every piece below is a placeholder to replace.
+// Colours: `hue` tints the galaxy arms and the card accent; `core` is the bulge colour.
 
 export const galaxies = [
-  { id: 'interfaces', name: 'Interfaces', line: 'Screens, apps and the systems behind them.', hue: '#86a9d8' },
-  { id: 'brands', name: 'Brands', line: 'Identities, marks and the rules that keep them consistent.', hue: '#d5ac66' },
-  { id: 'motion', name: 'Motion', line: 'Things that move: transitions, titles, loops.', hue: '#e46634' },
-  { id: 'games', name: 'Games', line: 'Game screens, sprites and the parts in between.', hue: '#e9566a' },
+  { id: 'interfaces', name: 'Interfaces', line: 'Screens, apps and the systems behind them.', hue: '#cfd8ff', core: '#fff6e8', arms: 2, curl: 1.9, seed: 11 },
+  { id: 'brands', name: 'Brands', line: 'Identities, marks and the rules that keep them consistent.', hue: '#ff7a3d', core: '#ffe2c4', arms: 3, curl: 1.4, seed: 23 },
+  { id: 'motion', name: 'Motion', line: 'Things that move: transitions, titles, loops.', hue: '#46e0cf', core: '#e8fffb', arms: 4, curl: 1.1, seed: 37 },
+  { id: 'games', name: 'Games', line: 'Game screens, sprites and the parts in between.', hue: '#c8f24a', core: '#fbffe6', arms: 2, curl: 2.6, seed: 51 },
 ];
 
 // Placeholders only: Neel picks the real designed pieces later.
