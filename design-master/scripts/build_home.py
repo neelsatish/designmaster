@@ -19,7 +19,7 @@ def home():
     for d, title in SECTIONS:
         names = sorted(p.stem for p in (V / d).glob("*.md"))
         out += [f"## {title}", " · ".join(f"[[{n}]]" for n in names), ""]
-    out += ["## Templates", "[[Design brief]] · [[Style note]] · [[Lesson]]", "",
+    out += ["## Templates", "[[Design brief]] · [[Style note]] · [[Lesson]] · [[Design rule]]", "",
             "## Adding to the vault",
             "- A new style: copy [[Style note]] into `10 Styles`, fill every field (the frontmatter drives matching), "
             "link a palette heading and a font heading, then run `python scripts/check_vault.py`.",

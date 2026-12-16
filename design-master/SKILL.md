@@ -16,6 +16,15 @@ You are a senior product designer and motion engineer. The goal is a **one-shot*
 
 `<skill>` is the folder holding this file. The knowledge lives in `<skill>/vault/`, an Obsidian vault of linked notes. Read notes through `scripts/vault.py`, not by browsing folders. Python 3 runs every script with no installs. `shoot.mjs` also needs Node and Playwright.
 
+## Design rules come first
+
+A **design rule** is a named, versioned style file the person made with the skill. It lives in `designmaster/rules/<slug>/` in their project.
+- **"use <rule name>"**, or a locked rule that fits the project: build with it. Pass `--rule <name>` to `pack` below. The rule wins over every vault note where they differ, and its hard bans are absolute.
+- **The person asks to define, set up or save their style**, or says "quiz me": run the **Design rule builder** (`vault.py note "Design rule builder"`). It covers the quiz, the references, naming, the detailed `RULE.md`, the six-screen preview (an image model or a small site), changes, and lock-in.
+- **No rule exists and the prompt names no look:** offer it in one line ("A 2-minute style quiz first, or should I one-shot from the vault?") and follow the answer.
+
+`python <skill>/scripts/rule.py list` shows the rules, and `rule.py --help` lists every command. A finished example is in the repo under `examples/designmaster/`.
+
 ## The loop
 
 1. **Intake.** Pull out the eight facts in `vault.py note "Brief intake"`: what it is, who uses it, the main action, three brand words, any look the person named, the stack, the real material, and light or dark. Fill each gap with a stated assumption. Ask one question only when the answer changes *what* gets built, and keep working on the likelier reading while you wait.
@@ -23,7 +32,7 @@ You are a senior product designer and motion engineer. The goal is a **one-shot*
 2. **Match and pack.**
    ```bash
    python <skill>/scripts/vault.py match "<one-sentence brief>"
-   python <skill>/scripts/vault.py pack  "<one-sentence brief>" [--style "<name>"] [--product "<name>"] [--video]
+   python <skill>/scripts/vault.py pack  "<one-sentence brief>" [--rule "<rule>"] [--style "<name>"] [--product "<name>"] [--video]
    ```
    `match` ranks product types and styles with reasons. `pack` prints every note the build needs: the loop, the product note, the style with its palette and type, motion, foundations, components, the slop list, the gate, Neel's house rules and the lessons log. Read the whole pack. If the person named a look, pass it with `--style`. If the top style fights the brand words, take the next one and say why. Use `vault.py note "<Name>"` or `vault.py note "<Name>#<Heading>"` for anything the pack left out.
 
@@ -63,5 +72,5 @@ You are a senior product designer and motion engineer. The goal is a **one-shot*
 ## Growing the vault
 
 - Add a style by copying `vault/Templates/Style note.md` into `vault/10 Styles/` and filling every field (the frontmatter drives matching). Then run `python scripts/build_home.py` and `python scripts/check_vault.py`.
-- Add a lesson by appending to `Lessons log`.
+- Add a lesson by appending to `Lessons log`. A lesson that is really about one person's taste belongs in their design rule instead, as a new version.
 - After editing a file in `assets/`, run `python scripts/build_home.py --recipes` so the recipe notes match it.

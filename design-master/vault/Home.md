@@ -10,7 +10,7 @@ The design-master vault. Open this folder in Obsidian as a vault. The skill read
 **Start here:** [[One-shot loop]] -> [[Brief intake]] -> [[Choosing a style]] -> [[Design gate]].
 
 ## Process: how a one-shot works
-[[AI slop tells]] · [[Brief intake]] · [[Choosing a style]] · [[Copy that sounds human]] · [[Design gate]] · [[Lessons log]] · [[One-shot loop]]
+[[AI slop tells]] · [[Brief intake]] · [[Choosing a style]] · [[Copy that sounds human]] · [[Design gate]] · [[Design rule builder]] · [[Lessons log]] · [[Mockup set]] · [[One-shot loop]] · [[Reference capture]] · [[Style quiz]]
 
 ## Styles
 [[Art Deco]] · [[Aurora Gradient]] · [[Bauhaus Geometric]] · [[Bento Grid]] · [[Brutalist Raw]] · [[Claymorphism]] · [[Corporate Trust]] · [[Cosmic Sci-Fi]] · [[Cyberpunk HUD]] · [[Data Dense Dashboard]] · [[Editorial Magazine]] · [[Gen Z Maximal]] · [[Glassmorphism]] · [[Hand-Drawn Sketch]] · [[Japanese Minimal]] · [[Kinetic Typography]] · [[Luxury Minimal]] · [[Memphis Pop]] · [[Monochrome Dark]] · [[Neo-Brutalism]] · [[Neumorphism Soft]] · [[Organic Natural]] · [[Paper and Ink]] · [[Pixel Arcade]] · [[Playful Toy]] · [[Retro Futurism]] · [[SaaS Clean]] · [[Skeuomorphic Tactile]] · [[Spatial Depth]] · [[Swiss Minimal]] · [[Teenage Engineering]] · [[Terminal CLI]] · [[Vaporwave Y2K]]
@@ -40,7 +40,7 @@ The design-master vault. Open this folder in Obsidian as a vault. The skill read
 [[Cinder - paper and ember]] · [[Myriad - dark monochrome]] · [[Neel house rules]] · [[OpenCodeVideo - motion lessons]]
 
 ## Templates
-[[Design brief]] · [[Style note]] · [[Lesson]]
+[[Design brief]] · [[Style note]] · [[Lesson]] · [[Design rule]]
 
 ## Adding to the vault
 - A new style: copy [[Style note]] into `10 Styles`, fill every field (the frontmatter drives matching), link a palette heading and a font heading, then run `python scripts/check_vault.py`.

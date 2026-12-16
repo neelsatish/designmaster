@@ -7,7 +7,8 @@
   python scripts/vault.py search "<terms>"           rank all notes by relevance
   python scripts/vault.py list [--type style]        list notes, optionally by type
 
-pack options: --style NAME, --product NAME, --video, --max-chars N (default 60000)
+pack options: --style NAME, --product NAME, --video, --max-chars N (default 60000),
+              --rule SLUG [--rules-root DIR]  put a saved design rule first; it wins over the style
 Standard library only.
 """
 import argparse, re, sys
@@ -136,8 +137,23 @@ def cmd_match(v, brief, top=5):
         print(f"  {s:5.1f}  {n['name']}  [{knobs(n)}]  ({', '.join(why[:4]) or 'weak match'})")
 
 
-def cmd_pack(v, brief, style=None, product=None, video=False, max_chars=60000):
+def cmd_pack(v, brief, style=None, product=None, video=False, max_chars=60000, rule=None, rules_root="designmaster"):
     b = brief.lower()
+    rule_text, rule_label = None, None
+    if rule:
+        import json
+        rd = Path(rules_root) / "rules"
+        meta = next((json.loads(m.read_text(encoding="utf-8")) for m in rd.glob("*/rule.json")
+                     if rule.lower() in (m.parent.name, json.loads(m.read_text(encoding="utf-8"))["name"].lower())), None)
+        if not meta:
+            sys.exit(f"No design rule '{rule}' in {rd}. Run: rule.py list")
+        # builds use the newest locked version; a draft is used only when nothing is locked yet
+        locked = [x for x in meta["versions"] if x["status"] == "locked"]
+        cur = max(locked, key=lambda x: x["v"]) if locked else next(x for x in meta["versions"] if x["v"] == meta["current"])
+        rule_text = (rd / meta["slug"] / f"v{cur['v']}" / "RULE.md").read_text(encoding="utf-8")
+        rule_label = f"{meta['name']} v{cur['v']} ({cur['status']}{', not locked yet' if not locked else ''})"
+        if not style and meta.get("base_style"):
+            style = meta["base_style"]
     prod = v.get(product) if product else None
     if product and not prod:
         sys.exit(f"No product note named '{product}'.")
@@ -194,7 +210,9 @@ def cmd_pack(v, brief, style=None, product=None, video=False, max_chars=60000):
             omitted.append(label); continue
         parts.append(chunk); total += len(chunk)
 
-    print(f"# Context pack\n\nBrief: {brief}\nProduct: {prod['name']}\nStyle: {st['name']} ({knobs(st)})"
+    if rule_text:
+        parts.insert(0, f"\n<!-- design rule: {rule_label}. It wins over every note below where they differ. -->\n{rule_text.strip()}\n")
+    print(f"# Context pack\n\nBrief: {brief}\nRule: {rule_label or 'none'}\nProduct: {prod['name']}\nStyle: {st['name']} ({knobs(st)})"
           f"\nVideo: {'yes' if video else 'no'}\nNotes: {len(parts)}, {total} chars")
     print("".join(parts))
     if omitted:
@@ -207,6 +225,7 @@ def main():
     m = sub.add_parser("match"); m.add_argument("brief"); m.add_argument("--top", type=int, default=5)
     p = sub.add_parser("pack"); p.add_argument("brief"); p.add_argument("--style"); p.add_argument("--product")
     p.add_argument("--video", action="store_true"); p.add_argument("--max-chars", type=int, default=60000)
+    p.add_argument("--rule"); p.add_argument("--rules-root", default="designmaster")
     n = sub.add_parser("note"); n.add_argument("name")
     s = sub.add_parser("search"); s.add_argument("terms"); s.add_argument("--top", type=int, default=10)
     l = sub.add_parser("list"); l.add_argument("--type")
@@ -215,7 +234,7 @@ def main():
     if a.cmd == "match":
         cmd_match(v, a.brief, a.top)
     elif a.cmd == "pack":
-        cmd_pack(v, a.brief, a.style, a.product, a.video, a.max_chars)
+        cmd_pack(v, a.brief, a.style, a.product, a.video, a.max_chars, a.rule, a.rules_root)
     elif a.cmd == "note":
         name, _, head = a.name.partition("#")
         note = v.get(name)
