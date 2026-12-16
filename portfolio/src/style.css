@@ -89,6 +89,12 @@ svg { display: block; }
   position: absolute; left: var(--gutter); bottom: clamp(72px, 12vh, 120px);
   max-width: 34rem;
 }
+/* a soft dark pool behind the intro, so it reads over the black hole's disc */
+.intro::before {
+  content: ''; position: absolute; z-index: -1; inset: -40% -30% -45% -60%;
+  background: radial-gradient(closest-side, rgba(3, 4, 10, 0.88), rgba(3, 4, 10, 0.6) 55%, transparent);
+  pointer-events: none;
+}
 .intro h1 { font: 400 clamp(38px, 5.2vw, 68px)/1.02 var(--serif); letter-spacing: -0.01em; }
 .intro p { margin-top: 14px; color: var(--muted); font-size: clamp(16px, 1.3vw, 18px); max-width: 30rem; }
 .hint { position: absolute; left: var(--gutter); bottom: max(24px, env(safe-area-inset-bottom)); color: var(--faint); font-size: 13px; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeBlackHole, EX, EY, PX } from './blackhole.js';
+import { makeBlackHole } from './blackhole.js';
 
 // ---------- helpers ----------
 const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -232,13 +232,14 @@ export function createScene(canvas, defs) {
   };
 
   // Layout: each galaxy sits at a screen position (NDC) at a depth, so the sky composes on any aspect.
-  // The galaxies sit round the black hole, clear of the intro text (bottom left on wide, bottom on tall).
+  // The black hole sits on the left edge, cut off by it; its disc reaches into the sky and the galaxies
+  // stand in an arc on the right (Neel's sketch). Intro text sits bottom left, over a dark scrim.
   const layouts = {
-    wide: [[-0.72, 0.58, 15], [0.8, 0.6, 21], [-0.8, -0.12, 13], [0.76, -0.56, 17]],
-    tall: [[-0.55, 0.72, 16], [0.56, 0.74, 20], [-0.52, -0.16, 15], [0.5, -0.2, 18]],
+    wide: [[0.0, 0.58, 15], [0.62, 0.22, 21], [0.56, -0.34, 13], [0.02, -0.66, 17]],
+    tall: [[0.45, 0.36, 16], [-0.38, 0.18, 20], [0.45, 0.0, 15], [-0.38, -0.14, 18]],
   };
-  // the hole: centre (NDC), depth, horizon radius as a share of the smaller half-extent of the view
-  const holeAt = { wide: [0.12, 0.02, 26, 0.36], tall: [0, 0.32, 26, 0.34] };
+  // the hole: centre (NDC), depth, horizon radius as a share of the view's half-height (wide) / half-width (tall)
+  const holeAt = { wide: [-1.12, 0.0, 26, 0.68], tall: [-1.05, 0.62, 26, 0.5] };
   const home = galaxies.map(() => new THREE.Vector3());
   function layout() {
     const w = innerWidth, h = innerHeight;
@@ -257,13 +258,15 @@ export function createScene(canvas, defs) {
       g.group.scale.setScalar(target / R);
     });
     {
-      const [x, y, d, k] = holeAt[w / h > 1.05 ? 'wide' : 'tall'];
+      const wide = w / h > 1.05;
+      const [x, y, d, k] = holeAt[wide ? 'wide' : 'tall'];
       const hh = d * t, hw = hh * camera.aspect;
-      const rh = k * Math.min(hh, hw); // horizon radius, world units
-      hole.plane.position.set(x * hw, y * hh, 12 - d);
-      hole.plane.scale.setScalar(rh);
-      const rhPx = (rh / hh) * (h / 2); // in CSS px
-      hole.resize((2 * EX * rhPx) / PX, (2 * EY * rhPx) / PX, dpr);
+      const rh = k * (wide ? hh : hw); // horizon radius, world units
+      const c = new THREE.Vector3(x * hw, y * hh, 12 - d);
+      // cover the view at that depth, with a margin for the mouse parallax
+      const m = 0.12;
+      const rect = [(-hw * (1 + m) - c.x) / rh, (hw * (1 + m) - c.x) / rh, (-hh * (1 + m) - c.y) / rh, (hh * (1 + m) - c.y) / rh];
+      hole.set(c, rh, rect, (rh / hh) * (h / 2), dpr);
     }
     const px = (h * dpr) / (2 * t);
     galaxies.forEach((g) => { g.mat.uniforms.uPx.value = px; g.mat.uniforms.uMax.value = 7 * dpr; });
