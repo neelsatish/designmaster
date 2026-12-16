@@ -102,26 +102,52 @@ h1 {
 .legend .ct { font: 500 12px/1 var(--mono); color: var(--faint); }
 .legend a:hover .nm { color: var(--c); }
 
-.chart { position: relative; width: 100%; max-width: 600px; justify-self: end; aspect-ratio: 1; }
+.hero-wrap { position: relative; overflow: hidden; }
+.starfield { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero { position: relative; }
+.chart { position: relative; width: 100%; max-width: 640px; justify-self: end; aspect-ratio: 1; }
 .chart svg { width: 100%; height: 100%; overflow: visible; }
-.chart .stars circle { fill: var(--ink); }
-.chart .con { fill: none; stroke: var(--line-strong); stroke-width: 1; }
-.chart .con-dots circle { fill: var(--ink); }
-.chart .grat circle, .chart .grat line { fill: none; stroke: var(--line); stroke-width: 1; }
-.chart .grat .big { stroke: var(--line-strong); }
-.chart .grat .dash { stroke-dasharray: 2 6; }
-.chart .hours text { fill: var(--faint); font: 500 13px var(--mono); text-anchor: middle; }
-.chart .orbits path { fill: none; stroke: var(--line-strong); stroke-width: 1.2; transition: stroke var(--t2), stroke-width var(--t2), opacity var(--t2); }
-.chart .orbits.back path { stroke-dasharray: 0.006 0.01; opacity: 0.6; } /* pathLength is 1 */
-.chart.focus .orbits path { opacity: 0.35; }
-.chart .orbits path.on { stroke: var(--gold); opacity: 1; stroke-width: 1.8; }
-.chart .rim { fill: none; stroke: var(--ink); stroke-opacity: 0.18; }
-.chart .body circle { fill: var(--c); stroke: var(--bg); stroke-width: 2; transition: transform var(--t2); }
-.chart .body text { fill: var(--ink); font: 600 12px var(--mono); opacity: 0.85; }
-.chart .body.on circle { transform: scale(1.6); }
-.chart .body.hid { opacity: 0; }
-.chart.focus .body:not(.on) { opacity: 0.4; }
-.chart.focus .body.hid { opacity: 0; }
+.chart .atmo { filter: blur(2px); }
+.chart .limb { fill: none; stroke: #f2b33d; stroke-opacity: 0.25; stroke-width: 1.5; }
+.chart .axis { stroke: var(--ink); stroke-opacity: 0.35; stroke-dasharray: 4 6; }
+.chart .vert, .chart .tilt-arc { fill: none; stroke: var(--gold); stroke-opacity: 0.7; stroke-width: 1; }
+.chart .pole { fill: var(--muted); font: 600 13px var(--mono); }
+.chart .ring { opacity: var(--op); transition: opacity var(--t2); }
+.chart .ring ellipse { fill: none; }
+.chart .ringlet { stroke: #f2e9d6; stroke-width: 0.6; }
+.chart .ringlet.dark { stroke: #0b0c17; stroke-width: 1.4; }
+.chart .rings.back .ring { opacity: calc(var(--op) * 0.75); }
+.chart.focus .ring, svg.focus .ring { opacity: 0.18; }
+svg.focus .ring.on { opacity: 1; }
+svg.focus .ring.on .band-s { stroke: var(--gold); }
+/* the scan HUD */
+.chart .br { fill: none; stroke: var(--gold); stroke-width: 1.6; }
+.chart .tag { fill: var(--gold); font: 600 12px var(--mono); letter-spacing: 0.08em; }
+.chart .tgt { fill: none; stroke: var(--gold); stroke-width: 1.2; }
+.chart .tgt-dot { fill: var(--gold); }
+.chart .lead { fill: none; stroke: var(--ink); stroke-opacity: 0.7; stroke-width: 1; stroke-dasharray: 1; }
+.chart .k { fill: var(--faint); font: 600 12px var(--mono); letter-spacing: 0.1em; }
+.chart .v { fill: var(--ink); font: 650 21px var(--display); font-stretch: 112%; }
+.chart .meter { fill: var(--line-strong); }
+.chart .meter-on { fill: var(--navy-hi); }
+.chart .sweep { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ready .chart .br { animation: bracket 700ms var(--ease-out) both 200ms; transform-origin: 300px 300px; transform-box: view-box; }
+  .ready .chart .tag { animation: blink 900ms steps(2) both 600ms; }
+  .ready .chart .sweep { animation: sweep 1300ms cubic-bezier(0.4, 0, 0.2, 1) both 500ms; }
+  .ready .chart .co .lead { animation: draw 600ms var(--ease-out) both; animation-delay: calc(1500ms + var(--i) * 220ms); }
+  .ready .chart .co .tgt { animation: ping 700ms var(--ease-out) both; animation-delay: calc(1400ms + var(--i) * 220ms); transform-box: fill-box; transform-origin: center; }
+  .ready .chart .co :is(.k, .v, .meter, .meter-on, .comp) { animation: pop 420ms var(--ease-out) both; animation-delay: calc(1900ms + var(--i) * 220ms); }
+  .ready .chart .meter-on { transform-box: fill-box; transform-origin: left; animation: grow 900ms var(--ease-out) both calc(2000ms + var(--i) * 220ms); }
+  .chart .tgt-dot { animation: pulse 2.4s ease-in-out infinite; }
+}
+@keyframes bracket { from { opacity: 0; transform: scale(1.25); } }
+@keyframes blink { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes sweep { 0% { opacity: 1; transform: translateY(0); } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(300px); } }
+@keyframes ping { from { opacity: 0; transform: scale(3); } }
+@keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes pulse { 50% { opacity: 0.3; } }
 
 /* the stripes: the site's one graphic */
 .stripes { display: grid; gap: 5px; padding: 0; }
@@ -134,15 +160,13 @@ h1 {
 .stripes.small i { height: 4px; }
 .stripes.small i:nth-child(n) { height: 4px; }
 
-/* entrance, once: bands wipe in left to right, orbits draw, then the copy */
+/* entrance, once: the stripes wipe in, the planet fades up, then the copy */
 @media (prefers-reduced-motion: no-preference) {
   .ready .stripes:not(.small) i { animation: wipe 900ms var(--ease-out) both; }
   .ready .stripes:not(.small) i:nth-child(2) { animation-delay: 80ms; }
   .ready .stripes:not(.small) i:nth-child(3) { animation-delay: 160ms; }
   .ready .stripes:not(.small) i:nth-child(4) { animation-delay: 240ms; }
-  .ready .chart .band { animation: wipe 900ms var(--ease-out) both; animation-delay: calc(200ms + var(--i) * 70ms); transform-box: fill-box; transform-origin: left; }
-  .ready .chart .orbits.front path { stroke-dasharray: 1; animation: draw 1400ms var(--ease-out) both 300ms; }
-  .ready .chart .orbits.back path { animation: fade 900ms ease both 700ms; }
+  .ready .chart > svg > :not(.scan) { animation: fade 1200ms ease both; }
   .ready .hero-copy > * { animation: rise 700ms var(--ease-out) both; }
   .ready .hero-copy > :nth-child(2) { animation-delay: 80ms; }
   .ready .hero-copy > :nth-child(3) { animation-delay: 160ms; }
@@ -238,6 +262,10 @@ h1 {
   .bar-meta { display: none; }
 }
 @media (max-width: 560px) {
+  .chart .co:nth-child(3), .chart .co:nth-child(5) { display: none; }
+  .chart .k { font-size: 17px; }
+  .chart .v { font-size: 28px; }
+  .chart .tag { font-size: 16px; }
   .cards { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; gap: 2px; }
   .navlink { display: none; }

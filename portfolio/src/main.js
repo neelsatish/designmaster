@@ -4,6 +4,7 @@ import './style.css';
 import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
 import { buildChart } from './chart.js';
+import { createStars } from './stars.js';
 import { createContours } from './contours.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -16,6 +17,7 @@ const announce = (t) => { $('#announce').textContent = t; };
 const areaOf = (p) => areas.find((a) => a.id === p.area);
 
 /* ---------------- hero: legend and chart ---------------- */
+createStars($('.starfield'));
 const chart = buildChart($('.chart'), areas);
 $('.legend').innerHTML = areas.map((a, i) => `
   <li style="--c:${a.accent}"><a href="#${a.id}" data-i="${i}">
