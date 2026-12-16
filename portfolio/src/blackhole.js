@@ -79,6 +79,20 @@ vec4 gas(float a, float r, float dith){
   return vec4(ramp(FIRE, l), 1.0);
 }
 
+// The reference's palette: white and gold inside, orange in the middle, purple and blue outside.
+// t: 0 at the hot inner edge, 1 at the cool outer edge. Streaks run along the orbit and spin.
+vec4 goldGas(float a, float t, float r, float dith, float bright){
+  float turns = a / TAU - uTime * 0.05 * pow(1.2 / r, 1.5);
+  float n = fbm(vec2(turns * 16.0, r * 12.0 + t * 6.0), 16.0);
+  float fil = 1.0 - abs(2.0 * fbm(vec2(turns * 36.0, r * 30.0 + t * 14.0 + 7.0), 36.0) - 1.0);
+  float tt = t + (n - 0.5) * 0.2;
+  float d = (dith - 0.5);
+  if (tt > 0.86) return vec4(ramp(INDIGO, 3.5 + (1.0 - tt) * 18.0 * bright + fil * 1.5 + d), 1.0);
+  if (tt > 0.7) return vec4(ramp(HAZE, 5.5 + (0.86 - tt) * 16.0 + fil * 1.2 + d), 1.0);
+  float l = (9.2 - tt * 5.6 + (n - 0.5) * 2.2 + fil * fil * 1.4 - (fil < 0.15 ? 1.4 : 0.0)) * bright + d;
+  return vec4(ramp(FIRE, max(l, 3.0)), 1.0);
+}
+
 // screen position (NDC, -1..1) of a point q, and a version with square units for noise
 vec2 ndcOf(vec2 q){ return uNdc.xy + q * uNdc.zw; }
 
@@ -107,42 +121,68 @@ void main(){
   float skyL = smoothstep(hz - 0.32, hz, uv.y) * 4.2 * (0.55 + 0.6 * exp(-abs(uv.x - huv.x) * 2.2)) + (dith - 0.5) * 1.1;
   if (uv.y < hz && skyL > 1.4) col = vec4(skyL > 3.5 ? ramp(FIRE, skyL + 0.6) : ramp(HAZE, skyL + 2.4), 1.0);
 
-  // ---- the black hole (image 3), tilted: a stepped purple glow, a full lensed ring thicker on top,
-  // a thin disc seen from just above its plane, debris and falling comets
-  const float TIL = 0.17;                                          // tilt, radians
-  vec2 r = mat2(cos(TIL), sin(TIL), -sin(TIL), cos(TIL)) * q;     // the hole's own frame
+  // ---- the black hole, after Neel's reference: nearly level; a thin tapered disc crossing low, so most of the
+  // shadow sits above it; a thick gold upper arc that flares down into the disc like wings; a thin lower arc;
+  // a soft purple and blue halo in dithered steps; the right side of the disc breaking up into debris
+  const float TIL = 0.05;
+  vec2 r = mat2(cos(TIL), sin(TIL), -sin(TIL), cos(TIL)) * q;
   float rl = length(r);
-  float ringOut = 1.42 + 0.16 * (r.y / max(rl, 1e-3));
-  float glow = 0.8 * exp(-max(rl - ringOut, 0.0) * 1.5) + 0.5 * exp(-abs(r.y) * 3.0) * exp(-max(abs(r.x) - 4.0, 0.0) * 0.7);
-  float g = glow * 4.2 + (dith - 0.5) * 1.3;
-  if (g > 3.0) col = vec4(ramp(HAZE, min(g + 2.0, 8.0)), 1.0);
-  else if (g > 1.3) col = vec4(ramp(HAZE, g + 1.6), 1.0);
-  // a faint purple nebula band behind, crossing the sky
-  float neb = n2(vec2(dot(r, vec2(0.6, 0.8)) * 0.8, dot(r, vec2(-0.8, 0.6)) * 3.0) + 11.0) * exp(-abs(dot(r, vec2(-0.8, 0.6)) - 0.3) * 0.9);
+  float a = atan(r.y, r.x);
+  const float YD = -0.5, DL = 4.4;                                 // the disc's line (below centre) and half-length
+  float ax = abs(r.x);
+  float taper = max(0.0, 1.0 - pow(ax / DL, 1.3));
+  float thick = 0.012 + 0.1 * pow(taper, 1.6);
+  float dy = r.y - YD;
+  // upper arc: thick on top, flaring outward toward the disc line
+  float sn = r.y / max(rl, 1e-3);
+  float ro = 1.42 + 0.95 * pow(clamp((0.05 - sn) / 0.6, 0.0, 1.0), 1.3);
+  // the halo: stepped purple and blue round the arc and along the disc
+  float glow = 0.85 * exp(-max(rl - ro, 0.0) * 1.7) * step(YD, r.y) + 0.55 * exp(-max(abs(dy) - thick, 0.0) * 5.0) * taper
+             + 0.5 * exp(-max(rl - 1.3, 0.0) * 2.5) * step(r.y, YD);
+  float g = glow * 4.4 + (dith - 0.5) * 1.3;
+  if (g > 3.4) col = vec4(ramp(INDIGO, min(g + 0.6, 6.0)), 1.0);
+  else if (g > 2.2) col = vec4(ramp(HAZE, g + 2.6), 1.0);
+  else if (g > 1.1) col = vec4(ramp(HAZE, g + 1.4), 1.0);
+  float neb = n2(vec2(dot(r, vec2(0.6, 0.8)) * 0.8, dot(r, vec2(-0.8, 0.6)) * 3.0) + 11.0) * exp(-abs(dot(r, vec2(-0.8, 0.6)) + 1.6) * 0.9);
   if (col.a == 0.0 && neb + (dith - 0.5) * 0.15 > 0.42) col = vec4(ramp(HAZE, 1.0 + (neb - 0.42) * 12.0), 1.0);
 
-  float a = atan(r.y, r.x);
-  if (rl > SHADOW && rl < ringOut) {
-    vec4 gg = gas(a, R0 + (rl - SHADOW) / (ringOut - SHADOW) * (R1 - R0), dith);
-    if (gg.a > 0.0) col = gg;
+  if (r.y > YD - 0.02 && rl > SHADOW && rl < ro) {
+    col = goldGas(a, (rl - SHADOW) / (ro - SHADOW), rl, dith, 1.0);
   }
-  if (rl < SHADOW) col = (rl > SHADOW - 0.06 && dith < (rl - SHADOW + 0.06) / 0.06) ? vec4(ramp(FIRE, 1.0), 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
-  else if (rl < SHADOW + 0.04) {
-    float f = pn(vec2((a / TAU + uTime * 0.25) * 40.0, 1.0), 40.0);
-    col = vec4(ramp(FIRE, 6.5 + f * 2.5 + (dith - 0.5)), 1.0);
+  // the wings: the arc flaring down and out along the top of the disc, thinning toward the tips
+  float wingT = 0.62 * exp(-pow(max(ax - 0.85, 0.0) / 2.3, 1.4)) * smoothstep(0.55, 1.0, ax);
+  if (r.y > YD && dy < wingT && rl > SHADOW) {
+    float wt = dy / max(wingT, 1e-3);
+    if (wt < 0.85 + (dith - 0.5) * 0.3) col = goldGas(a, clamp(wt * 0.75 + ax / DL * 0.55, 0.0, 1.0), rl, dith, 1.0);
   }
-  const float DT = 0.085, D0 = 1.15, D1 = 5.2;
-  float dr = length(vec2(r.x, r.y / DT));
-  if (dr > D0 && dr < D1 * 1.08 && (r.y < 0.0 || rl > SHADOW + 0.04)) {
-    vec4 gg = gas(atan(r.y / DT, r.x), R0 + (dr - D0) / (D1 - D0) * (R1 - R0), dith);
-    if (gg.a > 0.0) col = gg;
+  if (r.y <= YD && rl > SHADOW && rl < 1.24) {                     // the thin, dimmer lower arc
+    col = goldGas(a, (rl - SHADOW) / 0.24, rl, dith, 0.7);
   }
-  float ddr = length(vec2(r.x, r.y / 0.3));
-  if (r.x > 0.7 && ddr > 1.5 && ddr < 5.6) {
-    vec2 gcell = floor(vec2((atan(r.y / 0.3, r.x) / TAU - uTime * 0.018 * pow(1.6 / ddr, 1.5)) * 520.0, ddr * 26.0));
-    float hsh = hash(gcell);
-    float dens = (1.0 - smoothstep(1.5, 5.6, ddr)) * smoothstep(0.7, 2.2, r.x) * 0.07;
-    if (hsh < dens) col = vec4(hsh < dens * 0.25 ? ramp(FIRE, 7.0) : ramp(INDIGO, 5.0 + hsh / dens * 3.0), 1.0);
+  if (rl < SHADOW) col = vec4(0.0, 0.0, 0.0, 1.0);
+  else if (rl < SHADOW + 0.035 && r.y > YD) col = vec4(ramp(FIRE, 7.5 + (dith - 0.5)), 1.0); // photon ring
+
+  // the disc, in front: thin, tapered, hottest next to the hole; it frays into debris on the right
+  if (abs(dy) < thick && ax < DL) {
+    float fray = r.x > 1.4 ? smoothstep(1.4, 4.0, r.x) : 0.0;
+    if (hash(cell * 0.5 + 3.0) > fray * 0.85) {
+      float t = clamp(ax / DL, 0.0, 1.0);
+      vec4 dg = goldGas(r.x > 0.0 ? 0.0 : 3.14159, t, 1.6 + ax, dith, 1.0 - abs(dy) / thick * 0.35);
+      col = dg;
+      if (abs(dy) < thick * 0.25 && t < 0.5) col = vec4(ramp(FIRE, 8.0 - t * 6.0 + (dith - 0.5)), 1.0); // the bright midline
+    }
+  }
+  // debris: scattered fragments round the right side of the disc, drifting along it
+  if (r.x > 0.9) {
+    vec2 gc = floor(vec2((r.x + uTime * 0.12 * (1.6 / max(r.x, 1.0))) * 22.0, dy * 22.0));
+    float h = hash(gc + 17.0);
+    float spread = 0.15 + (r.x - 0.9) * 0.28;
+    float dens = 0.22 * exp(-abs(dy) / spread) * smoothstep(0.9, 2.0, r.x) * (1.0 - smoothstep(4.5, 6.0, r.x));
+    if (h < dens) {
+      float sz = hash(gc + 31.0);
+      vec2 fr = fract(vec2((r.x + uTime * 0.12 * (1.6 / max(r.x, 1.0))) * 22.0, dy * 22.0));
+      if (fr.x < 0.35 + sz * 0.5 && fr.y < 0.35 + sz * 0.5)
+        col = vec4(sz > 0.85 ? ramp(FIRE, 7.0) : ramp(INDIGO, 4.0 + sz * 4.5), 1.0);
+    }
   }
   for (int i = 0; i < 3; i++) {                                    // comets falling in from the upper right
     float fi = float(i);

@@ -239,7 +239,7 @@ export function createScene(canvas, defs) {
     tall: [[-0.55, 0.8, 16], [0.55, 0.8, 20], [-0.5, 0.0, 15], [0.5, -0.02, 18]],
   };
   // the hole: centre (NDC), depth, horizon radius as a share of the view's half-height (wide) / half-width (tall)
-  const holeAt = { wide: [0.18, 0.3, 26, 0.24], tall: [0, 0.42, 26, 0.3] };
+  const holeAt = { wide: [0.18, 0.34, 26, 0.24], tall: [0, 0.44, 26, 0.3] };
   const home = galaxies.map(() => new THREE.Vector3());
   function layout() {
     const w = innerWidth, h = innerHeight;
