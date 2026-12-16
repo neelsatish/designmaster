@@ -1,15 +1,16 @@
-/* Tokens. Contrast on --bg (#03040a): --ink 17.7:1, --muted 9.0:1, --faint 5.4:1 (hints and labels only). */
+/* Tokens. --bg is the sky's space colour. Contrast on --bg (#0b0c10): --ink 16.9:1, --muted 8.5:1, --faint 5.4:1 (hints only); area hues 5.6 to 9.2:1. */
 :root {
   color-scheme: dark;
-  --bg: #03040a;
-  --surface: #0b0d16;
-  --raised: #131624;
+  --bg: #0b0c10;
+  --surface: #111317;
+  --raised: #191c22;
   --ink: #eceef6;
   --muted: #a3abc4;
   --faint: #7d86a3;
   --line: rgba(236, 238, 246, 0.12);
   --line-strong: rgba(236, 238, 246, 0.28);
-  --hue: #cfd8ff;
+  --hue: #86a9d8;
+  --stripes: linear-gradient(90deg, #2c4f7c 0 25%, #d5ac66 0 50%, #e46634 0 75%, #cb2336 0);
   --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
   --sans: 'Inter Variable', Inter, 'Segoe UI', system-ui, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
@@ -41,7 +42,8 @@ svg { display: block; }
 [hidden] { display: none !important; }
 
 #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, #fff 0%, var(--hue) 40%, transparent 75%); z-index: 5; }
+/* the pixel overlay: hyperspeed, the stripe wipe and the backdrop inside an area (src/warp.js) */
+#warp { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; pointer-events: none; z-index: 1; }
 .veil { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; z-index: 6; }
 
 .skip {
@@ -57,7 +59,7 @@ svg { display: block; }
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 44px; padding: 0 16px;
   border: 1px solid var(--line); border-radius: 999px;
-  background: rgba(11, 13, 22, 0.6);
+  background: rgba(11, 12, 16, 0.7);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
@@ -65,7 +67,7 @@ svg { display: block; }
   transition: border-color var(--t1) var(--ease), background-color var(--t1) var(--ease), transform var(--t1) var(--ease);
 }
 .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.btn:hover { border-color: var(--line-strong); background: rgba(19, 22, 36, 0.8); }
+.btn:hover { border-color: var(--line-strong); background: rgba(25, 28, 34, 0.85); }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.35; cursor: default; transform: none; }
 .btn.round { width: 44px; padding: 0; justify-content: center; }
@@ -109,7 +111,7 @@ svg { display: block; }
   opacity: 0; transform: scale(0.9);
   transition: opacity var(--t2) var(--ease), transform var(--t3) var(--ease-out);
 }
-.gx:hover .gx-ring, .gx:focus-visible .gx-ring { opacity: 0.35; transform: scale(1); }
+.gx:focus-visible .gx-ring { opacity: 0.6; transform: scale(1); } /* hover: the pixel scene draws its own orbit ring */
 .gx:focus-visible { outline: none; }
 .gx-label {
   position: absolute; left: 50%; top: 100%;
@@ -118,8 +120,8 @@ svg { display: block; }
   white-space: nowrap; text-align: center;
   pointer-events: none;
 }
-.gx-name { font: 400 clamp(22px, 2vw, 28px)/1.1 var(--serif); text-shadow: 0 0 18px rgba(3, 4, 10, 0.9); }
-.gx-meta { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.gx-name { font: 400 clamp(22px, 2vw, 28px)/1.1 var(--serif); text-shadow: 0 0 18px rgba(11, 12, 16, 0.95), 0 0 4px rgba(11, 12, 16, 0.9); }
+.gx-meta { font: 500 12px/1.3 var(--mono); color: var(--muted); text-shadow: 0 0 6px rgba(11, 12, 16, 0.95); }
 .gx-meta i { font-style: normal; color: var(--g); }
 .gx-cta {
   font-size: 13px; color: var(--g); opacity: 0; transform: translateY(-4px);
@@ -127,10 +129,21 @@ svg { display: block; }
 }
 .gx:hover .gx-cta, .gx:focus-visible .gx-cta { opacity: 1; transform: none; }
 
-/* No WebGL: draw each galaxy as a soft CSS glow so the sky still reads */
-.no-webgl body { background: radial-gradient(ellipse at 50% 40%, #0a0d1c, var(--bg) 70%); }
-.no-webgl .gx-ring { opacity: 1; transform: none; border: 0; background: radial-gradient(circle, #fff 0 4%, var(--g) 12%, color-mix(in srgb, var(--g) 25%, transparent) 38%, transparent 66%); }
-.no-webgl .gx:hover .gx-ring, .no-webgl .gx:focus-visible .gx-ring { opacity: 1; transform: scale(1.08); }
+/* No WebGL2: the CSS sky. The hole sits at the same shares as in the pixel scene (src/sky/layout.js):
+   a black horizon, a thin photon ring, the stripes as the disc's outer edge */
+.no-webgl #sky { display: none; }
+.no-webgl body {
+  background:
+    radial-gradient(circle at 64% 45%, #000 0 calc(15vmin * 0.98), #fff2d4 calc(15vmin * 1.02), #d5ac66 calc(15vmin * 1.12), #cb2336 calc(15vmin * 1.35), #e46634 calc(15vmin * 1.6), #2c4f7c calc(15vmin * 2), transparent calc(15vmin * 2.4)),
+    var(--bg);
+}
+@media (max-aspect-ratio: 105/100) {
+  .no-webgl body { background:
+    radial-gradient(circle at 50% 31%, #000 0 calc(13vmin * 0.98), #fff2d4 calc(13vmin * 1.02), #d5ac66 calc(13vmin * 1.12), #cb2336 calc(13vmin * 1.35), #e46634 calc(13vmin * 1.6), #2c4f7c calc(13vmin * 2), transparent calc(13vmin * 2.4)),
+    var(--bg); }
+}
+.no-webgl .gx-ring { opacity: 1; transform: scale(0.8); border: 0; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--g) 60%, #fff), var(--g) 45%, color-mix(in srgb, var(--g) 35%, #000) 100%); }
+.no-webgl .gx:hover .gx-ring, .no-webgl .gx:focus-visible .gx-ring { transform: scale(0.88); }
 
 /* ---------- deck ---------- */
 .deck-view { position: fixed; inset: 0; z-index: 10; }
@@ -150,7 +163,7 @@ svg { display: block; }
   position: absolute; left: 50%; top: 54%;
   width: var(--card-w);
   display: grid; text-align: left;
-  padding: 0; border: 1px solid var(--line); border-radius: 14px;
+  padding: 0; border: 1px solid var(--line); border-radius: 6px;
   background: var(--surface);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 30px 60px -20px rgba(0, 0, 0, 0.8);
   overflow: hidden; cursor: pointer;
@@ -163,7 +176,9 @@ svg { display: block; }
 .card:hover { border-color: var(--line-strong); }
 .card.is-active { border-color: color-mix(in srgb, var(--hue) 45%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px color-mix(in srgb, var(--hue) 20%, transparent), 0 40px 80px -24px rgba(0, 0, 0, 0.9); }
 .card:focus-visible { outline-offset: 4px; }
-.card-art { aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); }
+.card-art { aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); position: relative; }
+/* the four stripes as a thin rule under the art */
+.card-art::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--stripes); }
 .card-art svg, .panel-art svg { width: 100%; height: 100%; }
 .card-body { padding: 16px 18px 18px; display: grid; gap: 6px; }
 .kind { font: 500 12px/1.3 var(--mono); color: var(--muted); }
@@ -179,7 +194,7 @@ svg { display: block; }
   display: flex; align-items: center; gap: 16px;
 }
 .count { font: 500 13px/1 var(--mono); color: var(--muted); min-width: 5ch; text-align: center; }
-.deck-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.deck-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--bg); padding: 3px 10px; border-radius: 4px; }
 
 /* ---------- detail ---------- */
 .detail { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: var(--gutter); }
@@ -189,7 +204,7 @@ svg { display: block; }
   width: min(1040px, 100%); max-height: min(720px, calc(100dvh - 2 * var(--gutter)));
   display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   background: var(--surface);
-  border: 1px solid var(--line); border-radius: 18px;
+  border: 1px solid var(--line); border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 60px 120px -30px rgba(0, 0, 0, 0.9);
   overflow: hidden;
   transform-origin: 0 0;

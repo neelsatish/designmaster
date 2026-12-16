@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel, design with AI</title>
-<meta name="claude:search" content="A portfolio laid out as a night sky. Each galaxy is one area of work; choosing one flies the viewer into it at hyperspeed, where cards for designed pieces float in an arc in front of them. A plain list of all the work is always one click away.">
-<meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, laid out as galaxies.">
-<meta name="theme-color" content="#03040a">
+<meta name="claude:search" content="A portfolio laid out as a pixel-art sky round a black hole. Each planet is one area of work; choosing one flies the viewer into it at hyperspeed, where cards for designed pieces float in an arc in front of them. A plain list of all the work is always one click away.">
+<meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, laid out as planets round a pixel black hole.">
+<meta name="theme-color" content="#0b0c10">
 </head>
 <body>
 <a class="skip" href="#all" data-open-all>Skip to the list of all work</a>
 <canvas id="sky" aria-hidden="true"></canvas>
-<div class="flash" aria-hidden="true"></div>
+<canvas id="warp" aria-hidden="true" hidden></canvas>
 
 <header class="bar">
   <div class="bar-left">
@@ -30,10 +30,10 @@
   <section class="sky-view" aria-labelledby="sky-title">
     <div class="intro">
       <h1 id="sky-title">I design interfaces, brands and motion with AI.</h1>
-      <p>Each galaxy is one area of my work. Pick one to fly in.</p>
+      <p>Each planet is one area of my work. Pick one to fly in.</p>
     </div>
     <ul class="gx-list" aria-label="Areas of work"></ul>
-    <p class="hint"><span class="hint-pointer">Click a galaxy</span><span class="hint-touch">Tap a galaxy</span>, or press Tab then Enter.</p>
+    <p class="hint"><span class="hint-pointer">Click a planet</span><span class="hint-touch">Tap a planet</span>, or press Tab then Enter.</p>
   </section>
 
   <section class="deck-view" hidden aria-labelledby="deck-title">
