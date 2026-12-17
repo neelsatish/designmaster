@@ -34,10 +34,14 @@ function heroVideo() {
 
 /* ---------- red band with yellow words, scrolling ---------- */
 function marquee() {
-  const t = document.querySelector('.marquee-track');
-  const words = ['Seerey', '<span lang="kn">ಸೀರೆ</span>', 'Seven looks', 'Woven by hand', 'Draped in the garden', 'Made to be worn'];
-  const run = words.map((w) => `<span>${w}</span><i>✿</i>`).join('');
-  t.innerHTML = run + run + run + run;
+  const sets = [
+    ['Seerey', '<span lang="kn">ಸೀರೆ</span>', '<em>Seven looks</em>', 'Silk and zari', '<em>Draped in the garden</em>', 'Made to be worn'],
+    ['<span lang="kn">ಸೀರೆ</span>', '<em>Indigo</em>', 'Peacock pallu', '<em>Marigold</em>', 'Temple borders', '<em>Seerey</em>'],
+  ];
+  document.querySelectorAll('.marquee-track').forEach((t, k) => {
+    const run = sets[k % 2].map((w) => `<span>${w}</span><i>✿</i>`).join('');
+    t.innerHTML = run + run + run + run;
+  });
 }
 
 /* ---------- look videos: a snap carousel, the centred one plays ---------- */
