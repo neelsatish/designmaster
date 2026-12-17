@@ -1,12 +1,12 @@
 import './style.css';
 import { initDriftwood } from './driftwood.js';
-import { initTree } from './tree.js';
+import { initDecor } from './decor.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 initDriftwood(document.querySelector('.drift'), { reduced });
 
-initTree(document.querySelector('.tree'), { reduced });
+initDecor(document.querySelector('.decor'));
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (!e.isIntersecting) return;

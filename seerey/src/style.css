@@ -88,13 +88,11 @@ h1 { margin: 6px 0 22px -6px; line-height: 0; }
   .hero-copy { padding: 0 0 64px; }
 }
 
-/* ---------- the growing tree ---------- */
-/* sits above section backgrounds and below section content (content wrappers are z-index 2) */
-.tree, .tree-wood { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 1; overflow: visible; }
-.tree .bloom { transform-box: fill-box; transform-origin: 0 50%; transform: scale(0); transition: transform .8s cubic-bezier(.2, .9, .3, 1.25); }
-.tree .twig.on .bloom { transform: scale(1); }
-.tree .twig path:first-child { transition: stroke-dashoffset .6s ease-out; }
-@media (prefers-reduced-motion: reduce) { .tree .bloom, .tree .twig path:first-child { transition: none; } }
+/* ---------- wood and moss pieces down the page ---------- */
+/* above section backgrounds, below section content (content wrappers are z-index 2) */
+.decor { position: absolute; inset: 0 0 auto; height: 0; z-index: 1; pointer-events: none; }
+.decor img { position: absolute; height: auto; display: block; }
+html, body { overflow-x: clip; }
 
 /* ---------- woven saree border ---------- */
 /* A temple-border strip: twin thread lines, a row of zari triangles and a moss ground. */
@@ -172,4 +170,4 @@ section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
 /* reveal on scroll */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s ease, transform .9s cubic-bezier(.2, .8, .2, 1); }
 .reveal.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .tree .bloom { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; }  }

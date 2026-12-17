@@ -76,7 +76,7 @@ export function initDriftwood(canvas, { reduced }) {
       return [W - w * 0.9, H - h * 0.98, w, h];
     }
     const w = Math.min(W * 0.8, H * 1.55 * a * 0.62), h = w / a;
-    return [W - w * 0.98, H * 0.47 - h * 0.48, w, h];
+    return [W - w * 0.86, H * 0.47 - h * 0.48, w, h];
   }
   function size() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
