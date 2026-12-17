@@ -6,7 +6,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 initDriftwood(document.querySelector('.drift'), { reduced });
 
-initDecor(document.querySelector('.decor'));
+initDecor();
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (!e.isIntersecting) return;

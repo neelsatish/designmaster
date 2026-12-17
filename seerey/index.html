@@ -21,8 +21,6 @@
   </nav>
 </header>
 
-<div class="decor" aria-hidden="true"></div>
-
 <main id="top">
   <section class="hero" aria-labelledby="hero-title">
     <canvas class="drift" aria-hidden="true"></canvas>
@@ -41,6 +39,8 @@
 
   <section class="story" id="story" aria-labelledby="story-title">
     <div class="story-grid">
+      <figure class="wood" data-wood="whole-1" aria-hidden="true"><figcaption>Wood piece 1: upright branch</figcaption></figure>
+      <div class="story-text">
       <div class="story-head">
         <p class="kicker">Our story</p>
         <h2 id="story-title" data-ph>[Headline about who makes Seerey and why]</h2>
@@ -54,13 +54,17 @@
           <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
         </dl>
       </div>
+      </div>
     </div>
   </section>
 
   <section class="collection" id="collection" aria-labelledby="collection-title">
-    <div class="section-head">
-      <p class="kicker">The collection</p>
-      <h2 id="collection-title" data-ph>[Collection headline]</h2>
+    <div class="section-head with-wood">
+      <div>
+        <p class="kicker">The collection</p>
+        <h2 id="collection-title" data-ph>[Collection headline]</h2>
+      </div>
+      <figure class="wood" data-wood="whole-2" aria-hidden="true"><figcaption>Wood piece 2: small twig</figcaption></figure>
     </div>
     <ul class="cards">
       <li class="card"><div class="swatch sw-1" aria-hidden="true"></div><h3 data-ph>[Saree type]</h3><p data-ph>[Fabric, weave, a line about it]</p><p class="price" data-ph>[Price or "ask us"]</p></li>
@@ -80,6 +84,7 @@
         <li><span class="step-n">02</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
         <li><span class="step-n">03</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
       </ol>
+      <figure class="wood" data-wood="whole-3" aria-hidden="true"><figcaption>Wood piece 3: long log</figcaption></figure>
     </div>
   </section>
 
@@ -95,6 +100,7 @@
         <li><span>Instagram</span><strong data-ph>[handle]</strong></li>
         <li><span>Email</span><strong data-ph>[address]</strong></li>
       </ul>
+      <figure class="wood" data-wood="whole-4" aria-hidden="true"><figcaption>Wood piece 4: root stump</figcaption></figure>
     </div>
   </section>
 </main>

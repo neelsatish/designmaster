@@ -88,11 +88,12 @@ h1 { margin: 6px 0 22px -6px; line-height: 0; }
   .hero-copy { padding: 0 0 64px; }
 }
 
-/* ---------- wood and moss pieces down the page ---------- */
-/* above section backgrounds, below section content (content wrappers are z-index 2) */
-.decor { position: absolute; inset: 0 0 auto; height: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-.decor img { position: absolute; height: auto; display: block; }
-html, body { overflow-x: clip; }
+/* ---------- wood and moss: one whole piece per section, in its own spot ---------- */
+.wood { margin: 0; display: grid; place-items: center; }
+.wood img { display: block; width: 100%; height: auto; }
+/* empty spot, until the generated piece arrives */
+.wood:not(.has-wood) { border: 1.5px dashed var(--sand); border-radius: 8px; min-height: 180px; color: var(--ink-2); font-size: 13px; text-align: center; padding: 16px; }
+.craft .wood:not(.has-wood) { border-color: rgba(239, 230, 212, .3); color: #c9b99c; }
 
 /* ---------- woven saree border ---------- */
 /* A temple-border strip: twin thread lines, a row of zari triangles and a moss ground. */
@@ -108,14 +109,19 @@ html, body { overflow-x: clip; }
 /* ---------- sections ---------- */
 section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
 .story-grid, .visit-grid, .section-head, .cards, .craft-inner { width: var(--wrap); margin: 0 auto; position: relative; z-index: 2; }
-.story-grid { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(32px, 6vw, 96px); }
+.story-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: clamp(32px, 6vw, 96px); align-items: center; }
+.story-grid > .wood:not(.has-wood) { min-height: 460px; }
+.story-text { display: grid; gap: 28px; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 40px 0 0; border-top: 1px solid var(--sand); padding-top: 24px; }
 .facts dt { font: 400 34px/1 var(--serif); }
 .facts dd { margin: 8px 0 0; font-size: 14px; }
-@media (max-width: 860px) { .story-grid { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .story-grid { grid-template-columns: 1fr; } .story-grid > .wood { width: min(70%, 320px); justify-self: center; } .story-grid > .wood:not(.has-wood) { min-height: 260px; } }
 
 .collection { background: var(--paper-2); }
 .section-head { margin-bottom: 48px; }
+.with-wood { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.with-wood .wood { width: min(380px, 40%); flex: none; }
+.with-wood .wood:not(.has-wood) { min-height: 140px; }
 .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
 .card { background: var(--paper); border-radius: 6px; padding: 12px 12px 22px; box-shadow: 0 1px 0 var(--sand), 0 18px 40px -28px rgba(59, 43, 30, .55); transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s; }
 .card:hover { transform: translateY(-4px); box-shadow: 0 1px 0 var(--sand), 0 28px 50px -28px rgba(59, 43, 30, .7); }
@@ -148,16 +154,20 @@ section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
 .craft h2, .craft h3 { color: #f3e9d6; }
 .craft [data-ph] { color: #c9b99c; }
 .steps { list-style: none; padding: 0; margin: 56px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.craft .wood { width: min(900px, 100%); margin: 56px auto 0; }
+.craft .wood:not(.has-wood) { min-height: 200px; }
 .steps li { border-top: 1px solid rgba(239, 230, 212, .25); padding-top: 22px; }
 .step-n { font: 400 15px/1 var(--serif); color: var(--marigold); display: block; margin-bottom: 14px; }
 .steps h3 { margin-bottom: 8px; }
 @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
 
-.visit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: end; }
+.visit-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 3fr); gap: clamp(32px, 5vw, 72px); align-items: end; }
+.visit-grid .wood:not(.has-wood) { min-height: 260px; }
 .contact { list-style: none; padding: 0; margin: 0; }
 .contact li { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--sand); }
 .contact span { color: var(--ink-2); font-size: 14px; }
 .contact strong { font-weight: 500; }
+@media (max-width: 960px) { .visit-grid { grid-template-columns: 1fr 1fr; } .visit-grid .wood { grid-column: 1 / -1; width: min(60%, 300px); justify-self: center; } }
 @media (max-width: 760px) { .visit-grid { grid-template-columns: 1fr; } }
 
 .foot { background: var(--walnut); color: #efe6d4; }
