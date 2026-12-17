@@ -16,10 +16,10 @@ const LOOKS = [
   { n: '01', colour: 'Indigo checks, a red pallu', sw: ['#2f2347', '#8f2a2a'], pics: [P1('08606'), P1('08627'), P1('08594'), P1('08643'), P1('08588')] },
   { n: '02', colour: 'Orange silk, a peacock pallu', sw: ['#e2552b', '#3b2a6b'], pics: [P2('08709'), P2('08741'), P2('08758'), P2('08781'), P2('08725')] },
   { n: '03', colour: 'Turquoise silk, a black and gold border', sw: ['#2a9bb5', '#1d1a16'], pics: ['look-3-4', 'look-3-1', 'look-3-2', 'look-3-6'] },
-  { n: '04', colour: 'Maroon and gold', sw: ['#6b1424', '#b08b46'], pics: ['look-4-1', 'look-4-6', 'look-4-4'] },
-  { n: '05', colour: 'Pink, a blue border', sw: ['#c4245a', '#2b2f7a'], pics: ['look-5-6', 'look-5-7'] },
-  { n: '06', colour: 'Mustard, a black pallu', sw: ['#d9a521', '#211d18'], pics: ['look-6-7', 'look-6-3'] },
-  { n: '07', colour: 'Rose pink silk', sw: ['#e0607e', '#a8324e'], pics: ['look-7-2', 'look-7-5'] },
+  { n: '04', colour: 'Maroon and gold', sw: ['#6b1424', '#b08b46'], pics: ['look-4-1', 'look-4-6', 'look-4-4', 'look-4-3', 'look-4-5'] },
+  { n: '05', colour: 'Pink, a blue border', sw: ['#c4245a', '#2b2f7a'], pics: ['look-5-6', 'look-5-7', 'look-5-4', 'look-5-3'] },
+  { n: '06', colour: 'Mustard, a black pallu', sw: ['#d9a521', '#211d18'], pics: ['look-6-7', 'look-6-3', 'look-6-6', 'look-6-1', 'look-6-5'] },
+  { n: '07', colour: 'Rose pink silk', sw: ['#e0607e', '#a8324e'], pics: ['look-7-2', 'look-7-5', 'look-7-1', 'look-7-4', 'look-7-6'] },
 ];
 const LOUPES = [
   { id: 'look1-DSC08650', cap: 'Look 01 · the pallu border' },
@@ -31,7 +31,7 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function initMedia() {
-  heroVideo(); marquee(); reels(); lookbook(); loupes(); lightbox(); cursor();
+  heroVideo(); intro(); snaps(); marquee(); reels(); lookbook(); loupes(); lightbox(); cursor();
   for (const img of document.querySelectorAll('img[data-photo]')) { img.src = photo(img.dataset.photo); img.loading = 'lazy'; }
 }
 
@@ -40,6 +40,27 @@ function heroVideo() {
   const v = document.querySelector('.arch-video');
   v.poster = poster('teaser'); v.src = vid('teaser');
   if (reduced) { v.removeAttribute('autoplay'); v.pause(); }
+}
+
+/* ---------- opening: a maroon pallu sweeps off the page (once per visit) ---------- */
+function intro() {
+  const el2 = document.querySelector('.intro');
+  if (!el2) return;
+  if (reduced || sessionStorage.getItem('seerey-intro')) { el2.remove(); return; }
+  sessionStorage.setItem('seerey-intro', '1');
+  const go = () => { el2.classList.add('go'); setTimeout(() => el2.remove(), 1600); };
+  if (document.readyState === 'complete') setTimeout(go, 700); else addEventListener('load', () => setTimeout(go, 500), { once: true });
+  setTimeout(go, 2600); // never hold the page longer than this
+}
+
+/* ---------- the taped snapshots drift a little with the cursor ---------- */
+function snaps() {
+  if (reduced || !matchMedia('(hover: hover)').matches) return;
+  const hero = document.querySelector('.hero'), s = [...document.querySelectorAll('.snap')];
+  hero.addEventListener('pointermove', (e) => {
+    const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    s.forEach((n, i) => { const k = i ? -14 : 18; n.style.setProperty('--px', `${x * k}px`); n.style.setProperty('--py', `${y * k}px`); });
+  });
 }
 
 /* ---------- red band with yellow words, scrolling ---------- */
