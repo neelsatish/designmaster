@@ -1,13 +1,11 @@
 import './style.css';
 import { initDriftwood } from './driftwood.js';
-import { initDecor } from './decor.js';
 import { initMedia } from './media.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 initDriftwood(document.querySelector('.drift'), { reduced });
 
-initDecor();
 initMedia();
 
 const io = new IntersectionObserver((es) => es.forEach((e) => {

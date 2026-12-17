@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seerey · ಸೀರೆ</title>
-<meta name="claude:search" content="Work-in-progress website for Seerey, a saree brand. Beige, green and red with yellow accents. A teaser video in an arch over a mossy driftwood hero, a red marquee, a carousel of the seven look videos, a pinned sideways photo lookbook, close-up loupes of the weave, then story, craft and visit sections with placeholder text.">
+<meta name="claude:search" content="Work-in-progress website for Seerey, a saree brand. Beige, green and red with yellow accents. A teaser video in an arch over a mossy driftwood hero, a red marquee, a carousel of the seven look videos, a lookbook with a tab for each of the seven looks, close-up loupes of the weave, then story, craft and visit sections with placeholder text.">
 <meta name="description" content="Seerey: sarees. Placeholder description until the real copy arrives.">
 <meta name="theme-color" content="#ecdfc6">
 </head>
@@ -37,8 +37,8 @@
         </div>
       </div>
       <div class="arch-wrap">
-        <figure class="snap snap-a"><img data-photo="look2-DSC08703" alt=""><figcaption>Look 02</figcaption></figure>
-        <figure class="snap snap-b"><img data-photo="look1-DSC08667" alt=""><figcaption>Look 01</figcaption></figure>
+        <figure class="snap snap-a"><img data-photo="look-7-3" alt=""><figcaption>Look 07</figcaption></figure>
+        <figure class="snap snap-b"><img data-photo="look-5-1" alt=""><figcaption>Look 05</figcaption></figure>
         <figure class="arch">
           <video class="arch-video" data-src="teaser" autoplay muted loop playsinline preload="metadata"></video>
         </figure>
@@ -74,15 +74,14 @@
   <div class="zari zari-red" aria-hidden="true"></div>
 
   <section class="lookbook" id="lookbook" aria-labelledby="lookbook-title">
-    <div class="lb-sticky">
-      <div class="lb-head">
-        <p class="kicker">Look 01 and Look 02</p>
+    <div class="section-head">
+      <div>
+        <p class="kicker">All seven looks</p>
         <h2 id="lookbook-title">The <em>lookbook</em></h2>
-        <figure class="wood wood-twig" data-wood="whole-2" aria-hidden="true"></figure>
       </div>
-      <div class="lb-track"></div>
-      <div class="lb-bar" aria-hidden="true"><i></i></div>
+      <div class="lb-tabs" role="tablist" aria-label="Choose a look"></div>
     </div>
+    <div class="lb-panel" role="tabpanel"></div>
   </section>
 
   <div class="zari zari-green" aria-hidden="true"></div>
@@ -119,7 +118,6 @@
         <figure class="story-photo"><img data-photo="look1-DSC08572" alt="Look 01, framed by a tree in the garden"></figure>
         <figure class="story-inset"><img data-photo="look1-DSC08672" alt="Look 01, a portrait in the garden"></figure>
         <div class="seal" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="ring2" d="M60 60 m-48 0 a48 48 0 1 1 96 0 a48 48 0 1 1 -96 0"/></defs><text><textPath href="#ring2">SEEREY · HANDPICKED SAREES · SEEREY · </textPath></text></svg><span class="seal-in" lang="kn">ಸೀರೆ</span></div>
-        <figure class="wood wood-branch" data-wood="whole-1" aria-hidden="true"></figure>
       </div>
     </div>
   </section>
@@ -129,11 +127,10 @@
       <p class="kicker">The craft</p>
       <h2 id="craft-title" data-ph>[How the sarees are made or chosen]</h2>
       <ol class="steps">
-        <li><figure class="step-ph"><img data-photo="look1-DSC08652" alt="Close-up of the pallu, by hand"></figure><span class="step-n">01</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
-        <li><figure class="step-ph"><img data-photo="look2-DSC08718" alt="Close-up of the zari"></figure><span class="step-n">02</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
-        <li><figure class="step-ph"><img data-photo="look2-DSC08753" alt="Close-up of the drape"></figure><span class="step-n">03</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
+        <li><figure class="step-ph"><img data-photo="look-6-2" alt="Close-up of a zari border"></figure><span class="step-n">01</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
+        <li><figure class="step-ph"><img data-photo="look-4-2" alt="Close-up of hands and bangles on silk"></figure><span class="step-n">02</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
+        <li><figure class="step-ph"><img data-photo="look-5-2" alt="Close-up of an embroidered blouse"></figure><span class="step-n">03</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
       </ol>
-      <figure class="wood wood-log" data-wood="whole-3" aria-hidden="true"></figure>
     </div>
   </section>
 
@@ -151,7 +148,6 @@
       </ul>
       <div class="visit-side">
         <figure class="postcard"><img data-photo="look2-DSC08810" alt="Look 02 on a palm-lined road"><figcaption>Wish you were here</figcaption><span class="postmark" aria-hidden="true">SEEREY<br>✿</span></figure>
-        <figure class="wood wood-stump" data-wood="whole-4" aria-hidden="true"></figure>
       </div>
     </div>
   </section>

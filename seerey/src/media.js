@@ -1,16 +1,26 @@
 // Photos and videos from the shoot (web copies live in public/media).
 const BASE = import.meta.env.BASE_URL;
-const photo = (id) => `${BASE}media/photos/${id}.webp`;
+const photo = (id) => id.startsWith('look-') ? `${BASE}media/stills/${id}.webp` : `${BASE}media/photos/${id}.webp`;
 const vid = (id) => `${BASE}media/videos/${id}.mp4`;
-const poster = (id) => `${BASE}media/videos/${id}.jpg`;
+// each look video gets its own cover frame, picked from the video
+const COVERS = { 'look-1': 'look-1-2', 'look-2': 'look-2-4', 'look-3': 'look-3-3', 'look-4': 'look-4-7', 'look-5': 'look-5-5', 'look-6': 'look-6-4', 'look-7': 'look-7-7' };
+const poster = (id) => COVERS[id] ? photo(COVERS[id]) : `${BASE}media/videos/${id}.jpg`;
 
 const REELS = [
-  { id: 'look-1', n: '01' }, { id: 'look-2', n: '02' }, { id: 'look-3', n: '03' },
-  { id: 'look-3-kannada', n: '03', note: 'ಕನ್ನಡ' }, { id: 'look-4', n: '04' }, { id: 'look-5', n: '05' },
-  { id: 'look-6', n: '06' }, { id: 'look-7', n: '07' },
+  { id: 'look-1', n: '01' }, { id: 'look-2', n: '02' }, { id: 'look-3', n: '03', alt: 'look-3-kannada' },
+  { id: 'look-4', n: '04' }, { id: 'look-5', n: '05' }, { id: 'look-6', n: '06' }, { id: 'look-7', n: '07' },
 ];
-const LOOK1 = ['08606', '08627', '08594', '08652', '08643', '08588', '08667', '08637', '08682', '08672'].map((x) => `look1-DSC${x}`);
-const LOOK2 = ['08703', '08722', '08753', '08741', '08718', '08758', '08709', '08781', '08725', '08810'].map((x) => `look2-DSC${x}`);
+// one entry per look: a lead picture, then the rest (photos from the shoot, or stills from that look's video)
+const P1 = (x) => `look1-DSC${x}`, P2 = (x) => `look2-DSC${x}`;
+const LOOKS = [
+  { n: '01', colour: 'Indigo checks, a red pallu', sw: ['#2f2347', '#8f2a2a'], pics: [P1('08606'), P1('08627'), P1('08594'), P1('08643'), P1('08588')] },
+  { n: '02', colour: 'Orange silk, a peacock pallu', sw: ['#e2552b', '#3b2a6b'], pics: [P2('08709'), P2('08741'), P2('08758'), P2('08781'), P2('08725')] },
+  { n: '03', colour: 'Turquoise silk, a black and gold border', sw: ['#2a9bb5', '#1d1a16'], pics: ['look-3-4', 'look-3-1', 'look-3-2', 'look-3-6'] },
+  { n: '04', colour: 'Maroon and gold', sw: ['#6b1424', '#b08b46'], pics: ['look-4-1', 'look-4-6', 'look-4-4'] },
+  { n: '05', colour: 'Pink, a blue border', sw: ['#c4245a', '#2b2f7a'], pics: ['look-5-6', 'look-5-7'] },
+  { n: '06', colour: 'Mustard, a black pallu', sw: ['#d9a521', '#211d18'], pics: ['look-6-7', 'look-6-3'] },
+  { n: '07', colour: 'Rose pink silk', sw: ['#e0607e', '#a8324e'], pics: ['look-7-2', 'look-7-5'] },
+];
 const LOUPES = [
   { id: 'look1-DSC08650', cap: 'Look 01 · the pallu border' },
   { id: 'look2-DSC08722', cap: 'Look 02 · the peacock pallu' },
@@ -50,11 +60,11 @@ function reels() {
   const count = document.querySelector('.reel-count b');
   REELS.forEach((r, i) => {
     const li = el('li', 'reel');
-    li.innerHTML = `<button type="button" class="reel-btn" data-open-video="${r.id}" aria-label="Play look ${r.n}${r.note ? ' in Kannada' : ''} with sound">
+    li.innerHTML = `<button type="button" class="reel-btn" data-open-video="${r.id}" aria-label="Play look ${r.n} with sound">
       <video muted loop playsinline preload="none" poster="${poster(r.id)}" data-src="${vid(r.id)}"></video>
-      <span class="reel-tag"><b>Look ${r.n}</b>${r.note ? ` <span lang="kn">${r.note}</span>` : ''}</span>
+      <span class="reel-tag"><b>Look ${r.n}</b></span>
       <span class="reel-name" data-ph>[Saree name]</span>
-      <span class="reel-prog"><i></i></span></button>`;
+      <span class="reel-prog"><i></i></span></button>${r.alt ? `<button type="button" class="reel-kn" data-open-video="${r.alt}" lang="kn" aria-label="Play look 03 in Kannada">ಕನ್ನಡ</button>` : ''}`;
     li.dataset.i = i;
     list.append(li);
   });
@@ -97,39 +107,32 @@ function reels() {
   addEventListener('pointerup', () => { if (!down) return; const m = down.moved; down = null; list.classList.remove('dragging'); if (m) { list.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); pick(); go(0); } });
 }
 
-/* ---------- lookbook: pinned, scrolling down moves the photos sideways ---------- */
+/* ---------- lookbook: a tab per look, a lead picture and a grid ---------- */
 function lookbook() {
-  const sec = document.querySelector('.lookbook');
-  const track = document.querySelector('.lb-track');
-  const bar = document.querySelector('.lb-bar i');
-  const add = (ids, n, colour) => {
-    track.append(el('div', 'lb-title', `<span class="lb-n">${n}</span><h3 data-ph>[Saree name]</h3><p>${colour}</p>`));
-    ids.forEach((id, i) => {
-      const f = el('figure', `lb-ph lb-ph-${i % 3}`);
-      f.innerHTML = `<button type="button" data-open-photo="${id}" aria-label="Open photo"><img src="${photo(id)}" alt="Look ${n}, photo ${i + 1}" loading="lazy" decoding="async" width="1067" height="1600"></button>`;
-      track.append(f);
-    });
+  const tabs = document.querySelector('.lb-tabs'), panel = document.querySelector('.lb-panel');
+  LOOKS.forEach((l, i) => {
+    const b = el('button', 'lb-tab', `<i style="--a:${l.sw[0]};--b:${l.sw[1]}"></i>${l.n}`);
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-label', `Look ${l.n}`);
+    b.addEventListener('click', () => show(i));
+    tabs.append(b);
+  });
+  const show = (i) => {
+    const l = LOOKS[i];
+    [...tabs.children].forEach((t, j) => t.setAttribute('aria-selected', String(j === i)));
+    const [lead, ...rest] = l.pics;
+    panel.innerHTML = `
+      <figure class="lb-lead"><button type="button" data-open-photo="${lead}" aria-label="Open photo"><img src="${photo(lead)}" alt="Look ${l.n}"></button></figure>
+      <div class="lb-info">
+        <span class="lb-n">${l.n}</span>
+        <h3 data-ph>[Saree name]</h3>
+        <p>${l.colour}</p>
+        <div class="lb-sw"><i style="background:${l.sw[0]}"></i><i style="background:${l.sw[1]}"></i></div>
+        <button type="button" class="btn btn-solid lb-watch" data-open-video="look-${i + 1}">Watch look ${l.n}</button>
+      </div>
+      <div class="lb-grid n${rest.length}">${rest.map((id) => `<figure><button type="button" data-open-photo="${id}" aria-label="Open photo"><img src="${photo(id)}" alt="Look ${l.n}" loading="lazy"></button></figure>`).join('')}</div>`;
+    panel.classList.remove('in'); void panel.offsetWidth; panel.classList.add('in');
   };
-  add(LOOK1, '01', 'Indigo checks, a red pallu');
-  add(LOOK2, '02', 'Orange silk, a peacock pallu');
-  const wide = matchMedia('(min-width: 900px)');
-  let span = 0;
-  const measure = () => {
-    if (!wide.matches || reduced) { sec.style.height = ''; track.style.transform = ''; span = 0; return; }
-    span = track.scrollWidth - innerWidth + 64;
-    sec.style.height = `${span * 0.7 + innerHeight}px`; // the photos move a bit faster than the page
-    update();
-  };
-  const update = () => {
-    if (!span) return;
-    const p = Math.min(1, Math.max(0, -sec.getBoundingClientRect().top / (span * 0.7)));
-    track.style.transform = `translate3d(${-p * span}px,0,0)`;
-    bar.style.transform = `scaleX(${p})`;
-  };
-  addEventListener('scroll', update, { passive: true });
-  addEventListener('resize', measure); wide.addEventListener('change', measure);
-  track.querySelectorAll('img').forEach((im) => im.addEventListener('load', measure, { once: true }));
-  measure();
+  show(0);
 }
 
 /* ---------- loupe: a round magnifier follows the pointer ---------- */
@@ -162,12 +165,12 @@ function lightbox() {
     stage.replaceChildren();
     if (kind === 'photo') {
       const im = el('img'); im.src = photo(list[i]); im.alt = ''; stage.append(im);
-      cap.textContent = `${list[i].startsWith('look1') ? 'Look 01' : 'Look 02'} · ${i + 1} of ${list.length}`;
+      cap.textContent = `Look ${LOOKS.find((l) => l.pics.includes(list[i]))?.n ?? ''} · ${i + 1} of ${list.length}`;
     } else {
       const v = el('video'); v.src = list[i] === 'teaser' ? vid('teaser') : vid(list[i]); v.poster = poster(list[i]);
       v.controls = true; v.autoplay = true; v.playsInline = true; stage.append(v);
       const r = REELS.find((x) => x.id === list[i]);
-      cap.textContent = r ? `Look ${r.n}${r.note ? ' · Kannada' : ''}` : 'Teaser';
+      cap.textContent = r ? `Look ${r.n}` : list[i] === 'look-3-kannada' ? 'Look 03 · Kannada' : 'Teaser';
     }
     dlg.classList.toggle('single', list.length < 2);
   };
@@ -190,14 +193,14 @@ function lightbox() {
   stage.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
   stage.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); sx = null; });
 
-  const all = [...LOOK1, ...LOOK2];
+  const all = LOOKS.flatMap((l) => l.pics);
   document.addEventListener('click', (e) => {
     const p = e.target.closest('[data-open-photo]');
-    if (p) { open('photo', all, all.indexOf(p.dataset.openPhoto)); return; }
+    if (p) { const k = all.indexOf(p.dataset.openPhoto); if (k < 0) open('photo', [p.dataset.openPhoto], 0); else open('photo', all, k); return; }
     const v = e.target.closest('[data-open-video]');
     if (v) {
       const id = v.dataset.openVideo;
-      if (id === 'teaser') open('video', ['teaser'], 0);
+      if (id === 'teaser' || id === 'look-3-kannada') open('video', [id], 0);
       else { const ids = REELS.map((r) => r.id); open('video', ids, ids.indexOf(id)); }
     }
   });
