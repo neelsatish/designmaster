@@ -9,8 +9,11 @@
   --sand: #cbbb9d;       /* hairlines, quiet fills */
   --bark: #6b4f37;       /* wood mid */
   --walnut: #3b2b1e;     /* wood dark, plank section */
-  --ink: #2a2019;        /* text */
-  --ink-2: #5d4d3e;      /* secondary text */
+  --ink: #2e1a17;        /* text: maroon-brown */
+  --ink-2: #5f4a42;      /* secondary text */
+  --maroon: #5a0d21;     /* Seerey logo maroon: headings, buttons */
+  --maroon-2: #41131c;   /* deep maroon from the sticker */
+  --marigold: #f2ac3b;   /* the logo's flower */
   --moss: #4f6b29;       /* primary accent */
   --fern: #84a04a;       /* light green */
   --zari: #b08b46;       /* gold thread, used thinly */
@@ -34,7 +37,7 @@ body::before {
 }
 [lang="kn"] { font-family: var(--kn); }
 a { color: inherit; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; letter-spacing: -0.01em; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; letter-spacing: -0.01em; color: var(--maroon); }
 h2 { font-size: clamp(30px, 4.2vw, 54px); line-height: 1.05; font-variation-settings: 'SOFT' 100, 'opsz' 96; text-wrap: balance; }
 h3 { font-size: 22px; line-height: 1.2; font-variation-settings: 'SOFT' 100, 'opsz' 24; }
 p { margin: 0 0 1em; max-width: 62ch; }
@@ -53,14 +56,15 @@ h1[data-ph], h2[data-ph], h3[data-ph] { font-style: italic; }
   padding: 18px clamp(20px, 5vw, 64px); transition: background .4s, box-shadow .4s;
 }
 .bar.scrolled { background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 1px 0 var(--sand); }
-.mark { text-decoration: none; display: flex; align-items: baseline; gap: 10px; }
-.mark-en { font: 500 24px/1 var(--serif); font-variation-settings: 'SOFT' 100, 'WONK' 1; }
-.mark-kn { font-size: 15px; color: var(--moss); }
+.mark { text-decoration: none; display: flex; align-items: center; gap: 8px; }
+.mark img { display: block; height: auto; }
+.mark-s { width: 26px; }
+.mark-word { width: 92px; margin-top: 4px; }
 .nav { display: flex; gap: clamp(14px, 2.6vw, 34px); align-items: center; font-size: 15px; }
 .nav a { text-decoration: none; color: var(--ink-2); transition: color .2s; }
 .nav a:hover { color: var(--ink); }
-.nav .nav-cta { color: var(--paper); background: var(--moss); padding: 8px 16px; border-radius: 999px; }
-.nav .nav-cta:hover { color: var(--paper); background: #415a20; }
+.nav .nav-cta { color: var(--paper); background: var(--maroon); padding: 8px 16px; border-radius: 999px; }
+.nav .nav-cta:hover { color: var(--paper); background: var(--maroon-2); }
 @media (max-width: 640px) { .nav a:not(.nav-cta) { display: none; } }
 
 /* ---------- hero ---------- */
@@ -69,32 +73,28 @@ h1[data-ph], h2[data-ph], h3[data-ph] { font-style: italic; }
 .hero-copy { position: relative; z-index: 2; width: var(--wrap); margin: 0 auto; padding-top: 70px; }
 .eyebrow { font-size: 14px; color: var(--ink-2); letter-spacing: .02em; }
 .eyebrow [lang="kn"] { color: var(--moss); font-size: 17px; }
-h1 {
-  font-size: clamp(84px, 15vw, 220px); line-height: .86; margin: 8px 0 26px -0.04em;
-  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-weight: 340; letter-spacing: -0.035em;
-}
+h1 { margin: 6px 0 22px -6px; line-height: 0; }
+.hero-logo { display: block; width: auto; height: clamp(220px, 38vh, 380px); }
 .lede { font-size: clamp(18px, 1.6vw, 21px); max-width: 30ch; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 999px; text-decoration: none; font-weight: 500; font-size: 15px; transition: background .2s, color .2s, transform .2s; }
 .btn:active { transform: translateY(1px); }
-.btn-solid { background: var(--ink); color: var(--paper); }
-.btn-solid:hover { background: var(--walnut); }
-.btn-line { box-shadow: inset 0 0 0 1px var(--bark); }
+.btn-solid { background: var(--maroon); color: var(--paper); }
+.btn-solid:hover { background: var(--maroon-2); }
+.btn-line { box-shadow: inset 0 0 0 1px var(--maroon); color: var(--maroon); }
 .btn-line:hover { background: var(--paper-2); }
 @media (max-width: 760px) {
   .hero { align-items: end; }
   .hero-copy { padding: 0 0 64px; }
 }
 
-/* ---------- vines ---------- */
-.vines { position: absolute; pointer-events: none; overflow: visible; z-index: 1; }
-.vines-hero { inset: 0; width: 100%; height: 100%; }
-.vines-side { top: 0; left: 0; width: 160px; height: 100%; }
-.vines-right { left: auto; right: 0; }
-.vines .stem { fill: none; stroke: #5a6b2e; stroke-linecap: round; }
-.vines .leaf { transform-box: fill-box; transform: scale(0); transition: transform .9s cubic-bezier(.2, .9, .3, 1.2); }
-.vines.grown .leaf { transform: scale(1); }
-@media (max-width: 760px) { .vines-side { width: 70px; opacity: .8; } }
+/* ---------- the growing tree ---------- */
+/* sits above section backgrounds and below section content (content wrappers are z-index 2) */
+.tree { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.tree .bloom { transform-box: fill-box; transform-origin: 0 50%; transform: scale(0); transition: transform .8s cubic-bezier(.2, .9, .3, 1.25); }
+.tree .twig.on .bloom { transform: scale(1); }
+.tree .twig path:first-child { transition: stroke-dashoffset .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tree .bloom, .tree .twig path:first-child { transition: none; } }
 
 /* ---------- woven saree border ---------- */
 /* A temple-border strip: twin thread lines, a row of zari triangles and a moss ground. */
@@ -124,7 +124,7 @@ section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
 .card h3, .card p { padding: 0 6px; }
 .card h3 { margin: 18px 0 8px; }
 .card p { font-size: 15px; margin-bottom: 8px; }
-.price { color: var(--moss); }
+.price { color: var(--maroon); }
 /* stand-ins for saree photos: a body colour with a woven border running down one side */
 .swatch { aspect-ratio: 4 / 5; border-radius: 3px; position: relative; overflow: hidden; }
 .swatch::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 22%; background: repeating-linear-gradient(0deg, transparent 0 6px, rgba(176, 139, 70, .55) 6px 7px), linear-gradient(90deg, var(--zari) 0 2px, transparent 2px calc(100% - 2px), var(--zari) calc(100% - 2px)); }
@@ -147,10 +147,11 @@ section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
   background-size: 1400px 700px;
 }
 .craft .kicker { color: var(--fern); }
+.craft h2, .craft h3 { color: #f3e9d6; }
 .craft [data-ph] { color: #c9b99c; }
 .steps { list-style: none; padding: 0; margin: 56px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .steps li { border-top: 1px solid rgba(239, 230, 212, .25); padding-top: 22px; }
-.step-n { font: 400 15px/1 var(--serif); color: var(--zari); display: block; margin-bottom: 14px; }
+.step-n { font: 400 15px/1 var(--serif); color: var(--marigold); display: block; margin-bottom: 14px; }
 .steps h3 { margin-bottom: 8px; }
 @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
 
@@ -163,11 +164,12 @@ section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
 
 .foot { background: var(--walnut); color: #efe6d4; }
 .foot-inner { width: var(--wrap); margin: 0 auto; padding: 44px 0 52px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; }
-.foot-mark { font: 400 34px/1 var(--serif); font-variation-settings: 'SOFT' 100, 'WONK' 1; margin: 0; }
-.foot-mark [lang="kn"] { font-size: 20px; color: var(--fern); margin-left: 8px; }
+.foot-mark { margin: 0; display: flex; align-items: center; gap: 12px; }
+.foot-mark img { width: 140px; height: auto; filter: brightness(0) invert(.93) sepia(.25); }
+.foot-mark [lang="kn"] { font-size: 20px; color: var(--marigold); }
 .foot [data-ph] { color: #c9b99c; margin: 0; }
 
 /* reveal on scroll */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s ease, transform .9s cubic-bezier(.2, .8, .2, 1); }
 .reveal.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .vines .leaf { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .tree .bloom { transition: none; } }
