@@ -24,10 +24,10 @@ void main(){
   vec2 lp = uLight;
   // paper: the page colour #ebe3d3 near the light, falling to a warm sand away from it
   float d = length((uv - lp) * vec2(asp, 1.0));
-  vec3 bg = mix(vec3(0.935, 0.898, 0.835), vec3(0.80, 0.745, 0.66), smoothstep(0.05, 1.5, d));
+  vec3 bg = mix(vec3(0.935, 0.885, 0.79), vec3(0.80, 0.70, 0.57), smoothstep(0.05, 1.5, d));
   bg *= 0.975 + 0.025 * fbm(uv * vec2(asp, 1.0) * 3.0);
   // fade the paper back to the exact page colour at the bottom edge so the hero meets the next band cleanly
-  bg = mix(bg, vec3(0.922, 0.890, 0.827), smoothstep(0.12, 0.0, uv.y) * 0.6);
+  bg = mix(bg, vec3(0.925, 0.875, 0.776), smoothstep(0.12, 0.0, uv.y) * 0.6);
   vec2 tuv = (fc - uRect.xy) / uRect.zw;
   vec4 c = tex(tuv) * smoothstep(0.0, 0.08, tuv.y);   // the source picture is cut flat at the bottom: fade that edge out
   vec2 e = vec2(1.5 / ${IMG_W}.0, 1.5 / ${IMG_H}.0);
