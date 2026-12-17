@@ -90,7 +90,7 @@ h1 { margin: 6px 0 22px -6px; line-height: 0; }
 
 /* ---------- the growing tree ---------- */
 /* sits above section backgrounds and below section content (content wrappers are z-index 2) */
-.tree { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.tree, .tree-wood { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 1; overflow: visible; }
 .tree .bloom { transform-box: fill-box; transform-origin: 0 50%; transform: scale(0); transition: transform .8s cubic-bezier(.2, .9, .3, 1.25); }
 .tree .twig.on .bloom { transform: scale(1); }
 .tree .twig path:first-child { transition: stroke-dashoffset .6s ease-out; }

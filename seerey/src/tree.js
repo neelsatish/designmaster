@@ -1,8 +1,11 @@
-// One branch that grows down the whole page as you scroll.
+// One driftwood branch that runs down the whole page, drawn fully grown.
 // It leaves the hero from under the driftwood, then winds down the page, crossing between the left and right
 // margins where one section meets the next. Twigs carry peepal leaves (heart shaped, long drip tip),
 // marigolds (the flower in the Seerey mark) and Mysore jasmine (mallige) with buds.
-// Growth follows scroll: the tip sits a little below the bottom of the screen. Reduced motion shows it grown.
+// The wood is the hero's own bark (assets/bark-strip.webp) mapped along the curve on a canvas, with moss cut from the same picture.
+import barkUrl from './assets/bark-strip.webp';
+import mossA from './assets/moss-a.webp';
+
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 const f1 = (n) => n.toFixed(1);
@@ -83,13 +86,64 @@ function bud(s) {
 const LEAF = ['#4f6b29', '#5d7a30', '#6e8a3a', '#466024', '#7c9644'];
 
 export function initTree(svg, { reduced }) {
-  let items = [], trunk = [], samples = [], tipTarget = 0, tip = 0, raf = 0, docH = 0;
+  let items = [], samples = [], docH = 0;
+  const cv = document.createElement('canvas');
+  cv.className = 'tree-wood'; cv.setAttribute('aria-hidden', 'true');
+  svg.before(cv);
+  const ctx = cv.getContext('2d');
+  const img = (u) => { const i = new Image(); i.src = u; return i; };
+  const bark = img(barkUrl), moss = [img(mossA)];
+
+  function paintTrunk(S, total, small, rand) {
+    const W = document.documentElement.clientWidth;
+    // keep the canvas within what phones allow
+    const dpr = Math.min(devicePixelRatio || 1, 2, 12000 / docH, Math.sqrt(16e6 / (W * docH)));
+    cv.width = Math.round(W * dpr); cv.height = Math.round(docH * dpr);
+    cv.style.width = W + 'px'; cv.style.height = docH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, docH);
+    if (!bark.naturalWidth) return;
+    const bw = bark.naturalWidth, bh = bark.naturalHeight;
+    const wMax = small ? 22 : 46, wMin = small ? 9 : 18;
+    const widthAt = (L) => { const t = L / total; return (wMax + (wMin - wMax) * Math.pow(t, 0.6)) * (1 + 0.12 * Math.sin(L * 0.013) + 0.06 * Math.sin(L * 0.041)); };
+    // walk the curve in 1.5 px steps; each step draws a thin slice of the bark strip, turned to the curve
+    let u = 0, prev = S[0], k = 1;
+    const STEP = 1.5;
+    for (let L = 0; L <= total; L += STEP) {
+      while (k < S.length - 1 && S[k][2] < L) k++;
+      const a0 = S[k - 1], a1 = S[k], f = (L - a0[2]) / Math.max(1e-6, a1[2] - a0[2]);
+      const x = a0[0] + (a1[0] - a0[0]) * f, y = a0[1] + (a1[1] - a0[1]) * f;
+      const ang = Math.atan2(a1[1] - a0[1], a1[0] - a0[0]);
+      const w = widthAt(L);
+      // keep the strip's lit edge facing the upper left, like the hero
+      const flip = (-0.6 * Math.sin(ang) + 0.8 * Math.cos(ang)) < 0;
+      ctx.save(); ctx.globalAlpha = Math.min(1, L / 90); ctx.translate(x, y); ctx.rotate(ang); if (flip) ctx.scale(1, -1);
+      const su = u % bw, sw = Math.min(3, bw - su);
+      ctx.drawImage(bark, su, 0, sw, bh, -0.2, -w / 2, STEP + 1.2, w);
+      ctx.restore();
+      u += STEP * (bh / w) / 5;   // grain stretched along the branch, like weathered wood
+    }
+    // moss clumps riding on the upper side of the branch
+    for (let L = 60 + rand() * 80; L < total - 30; L += (small ? 220 : 300) + rand() * 260) {
+      while (k > 1 && S[k - 1][2] > L) k--;
+      let j = S.findIndex((p) => p[2] >= L); if (j < 1) j = 1;
+      const [x, y] = S[j], [px, py] = S[j - 1];
+      const ang = Math.atan2(y - py, x - px), w = widthAt(L);
+      const up = (-0.6 * Math.sin(ang) + 0.8 * Math.cos(ang)) < 0 ? -1 : 1; // which side faces the light
+      const m = moss[0];
+      const mw = w * (2.2 + rand() * 1.6), mh = mw * m.naturalHeight / m.naturalWidth;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1, up);
+      ctx.drawImage(m, -mw / 2, -w * 0.5 - mh * 0.55, mw, mh);
+      ctx.restore();
+    }
+  }
+
 
   function layout() {
     svg.replaceChildren();
-    items = []; trunk = [];
+    items = [];
     const W = document.documentElement.clientWidth;
-    svg.style.height = '0px';
+    svg.style.height = '0px'; cv.style.height = '0px';
     docH = document.documentElement.scrollHeight;
     svg.setAttribute('viewBox', `0 0 ${W} ${docH}`);
     svg.style.height = `${docH}px`;
@@ -104,7 +158,7 @@ export function initTree(svg, { reduced }) {
 
     // waypoints: out of the hero, then down each section on alternating sides, crossing at the seams
     const seams = ['#story', '#collection', '#craft', '#visit', '.foot'].map(top);
-    const P = [[W * (small ? 0.8 : 0.6), hero * (small ? 0.3 : 0.8)], [W * (small ? 0.92 : 0.78), hero * 0.92], [xR, hero + 20]];
+    const P = [[W * (small ? 0.8 : 0.555), hero * (small ? 0.26 : 0.76)], [W * (small ? 0.92 : 0.78), hero * 0.92], [xR, hero + 20]];
     let side = 1; // 1 = right
     for (let i = 0; i < seams.length - 1; i++) {
       const a = seams[i], b = seams[i + 1], h = b - a, x = side > 0 ? xR : xL;
@@ -121,27 +175,8 @@ export function initTree(svg, { reduced }) {
     samples = sampleSpline(P, 5);
     const total = samples[samples.length - 1][2];
 
-    // trunk drawn in chunks so it can taper from thick (old wood) to thin (new growth)
-    const wMax = small ? 7 : 14, wMin = small ? 2.2 : 3.5;
-    const gBark = el('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-    svg.append(gBark);
-    const CH = 30; // samples per chunk
-    for (let i = 0; i < samples.length - 1; i += CH) {
-      const seg = samples.slice(i, Math.min(i + CH + 1, samples.length));
-      const t = seg[0][2] / total;
-      const w = wMax + (wMin - wMax) * Math.pow(t, 1.3);
-      const d = pathOf(seg);
-      const dark = el('path', { d, stroke: '#5a4330', 'stroke-width': f1(w) });
-      const lite = el('path', { d, stroke: '#9a7a58', 'stroke-width': f1(w * 0.3), transform: `translate(${f1(-w * 0.12)} ${f1(-w * 0.12)})`, opacity: '.75' });
-      // bark: broken darker fibres along the wood
-      const fib = el('path', { d, stroke: '#3e2c1f', 'stroke-width': f1(Math.max(0.6, w * 0.12)), transform: `translate(${f1(w * 0.18)} ${f1(w * 0.1)})`, opacity: '.6' });
-      gBark.append(dark, lite, fib);
-      const len = seg[seg.length - 1][2] - seg[0][2];
-      for (const p of [dark, lite]) p.style.strokeDasharray = `${f1(len + 1)} ${f1(total)}`;
-      // the fibre line is itself dashed, so it gets its own pattern and is revealed with a clip-like opacity instead
-      fib.style.strokeDasharray = `${f1(6 + (i % 7) * 3)} ${f1(9 + (i % 5) * 4)}`;
-      trunk.push({ els: [dark, lite], fib, start: seg[0][2], len });
-    }
+    // trunk: painted on a canvas with the driftwood's own bark, mapped along the curve, then moss on top
+    paintTrunk(samples, total, small, rand);
 
     // twigs with leaves and flowers, every so often along the trunk
     const gTw = el('g');
@@ -159,7 +194,7 @@ export function initTree(svg, { reduced }) {
       const ex = x + Math.cos(out) * tl, ey = y + Math.sin(out) * tl;
       const cx = x + Math.cos(out - bend) * tl * 0.55, cy = y + Math.sin(out - bend) * tl * 0.55;
       const g = el('g', { class: 'twig' });
-      const stem = el('path', { d: `M${f1(x)} ${f1(y)} Q${f1(cx)} ${f1(cy)} ${f1(ex)} ${f1(ey)}`, stroke: '#6b5038', 'stroke-width': small ? '1.6' : '2.2', fill: 'none', 'stroke-linecap': 'round' });
+      const stem = el('path', { d: `M${f1(x)} ${f1(y)} Q${f1(cx)} ${f1(cy)} ${f1(ex)} ${f1(ey)}`, stroke: '#7a6650', 'stroke-width': small ? '2' : '3.2', fill: 'none', 'stroke-linecap': 'round' });
       stem.style.strokeDasharray = `${f1(tl * 1.3)}`; stem.style.strokeDashoffset = `${f1(tl * 1.3)}`;
       g.append(stem);
       const parts = [];
@@ -215,51 +250,13 @@ export function initTree(svg, { reduced }) {
       o.append(inner); g.append(o); gTw.append(g);
       items.push({ at: L, g });
     }
-    tip = reduced ? total : Math.min(tip, total);
-    measureTarget(); if (reduced) tip = total;
-    apply(true);
+    for (const it of items) { it.g.classList.add('on'); if (it.stem) it.stem.style.strokeDashoffset = '0'; }
   }
 
-  // where the tip should be: the trunk length at a point 85% down the screen
-  function measureTarget() {
-    const yLine = scrollY + innerHeight * 0.85;
-    const total = samples.length ? samples[samples.length - 1][2] : 0;
-    if (scrollY + innerHeight >= docH - 4) { tipTarget = total; return; }
-    let best = 0;
-    for (const p of samples) if (p[1] <= yLine) best = Math.max(best, p[2]); else if (p[1] > yLine + 200) break;
-    tipTarget = best;
-  }
-
-  function apply() {
-    for (const c of trunk) {
-      const shown = Math.max(0, Math.min(c.len + 1, tip - c.start));
-      const off = c.len + 1 - shown;
-      for (const e of c.els) e.style.strokeDashoffset = f1(off);
-      c.fib.style.visibility = shown >= c.len ? 'visible' : 'hidden';
-    }
-    for (const it of items) {
-      const on = tip >= it.at;
-      if (on !== it.g.classList.contains('on')) {
-        it.g.classList.toggle('on', on);
-        if (it.stem) it.stem.style.strokeDashoffset = on ? '0' : f1(it.tl * 1.3);
-      }
-    }
-  }
-
-  function frame() {
-    raf = 0;
-    const d = tipTarget - tip;
-    tip += Math.abs(d) < 1 ? d : d * 0.09;
-    apply();
-    if (Math.abs(tipTarget - tip) > 0.5) raf = requestAnimationFrame(frame);
-  }
-  const kick = () => { measureTarget(); if (reduced) { tip = tipTarget = samples.at(-1)?.[2] ?? 0; apply(); return; } if (!raf) raf = requestAnimationFrame(frame); };
-
-  addEventListener('scroll', kick, { passive: true });
   let rt;
-  const relayout = () => { clearTimeout(rt); rt = setTimeout(() => { layout(); kick(); }, 150); };
+  const relayout = () => { clearTimeout(rt); rt = setTimeout(layout, 150); };
   addEventListener('resize', relayout);
   new ResizeObserver(relayout).observe(document.querySelector('main'));
   document.fonts?.ready.then(relayout);
-  layout(); kick();
+  Promise.all([bark.decode(), ...moss.map((m) => m.decode())]).then(layout, layout);
 }

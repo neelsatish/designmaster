@@ -1,6 +1,6 @@
 // Hero: mossy driftwood on warm paper, lit by a soft point light that follows the cursor.
 // Same technique as the moss band in Neel's portfolio: the cut-out picture gets relief from its own brightness,
-// a soft cast shadow away from the light, and a paper backdrop that brightens near the light.
+// and a paper backdrop (no cast shadow, at Neel's request) that brightens near the light.
 // Draws only while the light is moving; a still frame otherwise (and always, under reduced motion).
 import woodUrl from './assets/driftwood.webp';
 
@@ -29,11 +29,6 @@ void main(){
   // fade the paper back to the exact page colour at the bottom edge so the hero meets the next band cleanly
   bg = mix(bg, vec3(0.922, 0.890, 0.827), smoothstep(0.12, 0.0, uv.y) * 0.6);
   vec2 tuv = (fc - uRect.xy) / uRect.zw;
-  // soft cast shadow, pushed away from the light
-  vec2 away = normalize((uv - lp) * vec2(asp, 1.0) + 1e-4) * 0.045 * vec2(uRes.y / uRect.z, uRes.y / uRect.w);
-  float sh = 0.0;
-  for (int i = 0; i < 14; i++) { vec2 j = (h22(vec2(float(i), 3.0)) - 0.5) * 0.035; sh += tex(tuv - away + j).a; }
-  bg *= 1.0 - 0.34 * sh / 14.0;
   vec4 c = tex(tuv);
   vec2 e = vec2(1.5 / ${IMG_W}.0, 1.5 / ${IMG_H}.0);
   float dx = L(tuv + vec2(e.x, 0.0)) - L(tuv - vec2(e.x, 0.0)), dy = L(tuv + vec2(0.0, e.y)) - L(tuv - vec2(0.0, e.y));
