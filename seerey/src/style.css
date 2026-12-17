@@ -1,0 +1,173 @@
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource/noto-serif-kannada/kannada-500.css';
+
+/* Seerey: warm paper, driftwood and moss, with a woven saree border as the one ornament. */
+:root {
+  --paper: #ebe3d3;      /* page */
+  --paper-2: #e2d7c3;    /* raised panels */
+  --sand: #cbbb9d;       /* hairlines, quiet fills */
+  --bark: #6b4f37;       /* wood mid */
+  --walnut: #3b2b1e;     /* wood dark, plank section */
+  --ink: #2a2019;        /* text */
+  --ink-2: #5d4d3e;      /* secondary text */
+  --moss: #4f6b29;       /* primary accent */
+  --fern: #84a04a;       /* light green */
+  --zari: #b08b46;       /* gold thread, used thinly */
+  --serif: 'Fraunces Variable', Georgia, serif;
+  --sans: 'Inter Variable', system-ui, sans-serif;
+  --kn: 'Noto Serif Kannada', var(--serif);
+  --wrap: min(1180px, 100% - 2 * clamp(20px, 5vw, 64px));
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 400 17px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+}
+/* paper tooth over everything, very faint */
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: .22; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .24 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[lang="kn"] { font-family: var(--kn); }
+a { color: inherit; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: clamp(30px, 4.2vw, 54px); line-height: 1.05; font-variation-settings: 'SOFT' 100, 'opsz' 96; text-wrap: balance; }
+h3 { font-size: 22px; line-height: 1.2; font-variation-settings: 'SOFT' 100, 'opsz' 24; }
+p { margin: 0 0 1em; max-width: 62ch; }
+.kicker { font: 600 12px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--moss); margin-bottom: 18px; }
+/* waiting-for-copy marker: visible in the scaffold so nothing ships by accident */
+[data-ph] { color: var(--ink-2); font-style: italic; }
+h1[data-ph], h2[data-ph], h3[data-ph] { font-style: italic; }
+
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; z-index: 100; }
+.skip:focus { left: 8px; }
+:focus-visible { outline: 2px solid var(--moss); outline-offset: 3px; }
+
+/* ---------- bar ---------- */
+.bar {
+  position: fixed; inset: 0 0 auto; z-index: 40; display: flex; align-items: center; justify-content: space-between;
+  padding: 18px clamp(20px, 5vw, 64px); transition: background .4s, box-shadow .4s;
+}
+.bar.scrolled { background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 1px 0 var(--sand); }
+.mark { text-decoration: none; display: flex; align-items: baseline; gap: 10px; }
+.mark-en { font: 500 24px/1 var(--serif); font-variation-settings: 'SOFT' 100, 'WONK' 1; }
+.mark-kn { font-size: 15px; color: var(--moss); }
+.nav { display: flex; gap: clamp(14px, 2.6vw, 34px); align-items: center; font-size: 15px; }
+.nav a { text-decoration: none; color: var(--ink-2); transition: color .2s; }
+.nav a:hover { color: var(--ink); }
+.nav .nav-cta { color: var(--paper); background: var(--moss); padding: 8px 16px; border-radius: 999px; }
+.nav .nav-cta:hover { color: var(--paper); background: #415a20; }
+@media (max-width: 640px) { .nav a:not(.nav-cta) { display: none; } }
+
+/* ---------- hero ---------- */
+.hero { position: relative; min-height: max(640px, 100svh); display: grid; align-items: center; overflow: hidden; }
+.drift { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero-copy { position: relative; z-index: 2; width: var(--wrap); margin: 0 auto; padding-top: 70px; }
+.eyebrow { font-size: 14px; color: var(--ink-2); letter-spacing: .02em; }
+.eyebrow [lang="kn"] { color: var(--moss); font-size: 17px; }
+h1 {
+  font-size: clamp(84px, 15vw, 220px); line-height: .86; margin: 8px 0 26px -0.04em;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1, 'opsz' 144; font-weight: 340; letter-spacing: -0.035em;
+}
+.lede { font-size: clamp(18px, 1.6vw, 21px); max-width: 30ch; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.btn { display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 999px; text-decoration: none; font-weight: 500; font-size: 15px; transition: background .2s, color .2s, transform .2s; }
+.btn:active { transform: translateY(1px); }
+.btn-solid { background: var(--ink); color: var(--paper); }
+.btn-solid:hover { background: var(--walnut); }
+.btn-line { box-shadow: inset 0 0 0 1px var(--bark); }
+.btn-line:hover { background: var(--paper-2); }
+@media (max-width: 760px) {
+  .hero { align-items: end; }
+  .hero-copy { padding: 0 0 64px; }
+}
+
+/* ---------- vines ---------- */
+.vines { position: absolute; pointer-events: none; overflow: visible; z-index: 1; }
+.vines-hero { inset: 0; width: 100%; height: 100%; }
+.vines-side { top: 0; left: 0; width: 160px; height: 100%; }
+.vines-right { left: auto; right: 0; }
+.vines .stem { fill: none; stroke: #5a6b2e; stroke-linecap: round; }
+.vines .leaf { transform-box: fill-box; transform: scale(0); transition: transform .9s cubic-bezier(.2, .9, .3, 1.2); }
+.vines.grown .leaf { transform: scale(1); }
+@media (max-width: 760px) { .vines-side { width: 70px; opacity: .8; } }
+
+/* ---------- woven saree border ---------- */
+/* A temple-border strip: twin thread lines, a row of zari triangles and a moss ground. */
+.border-band {
+  height: 30px;
+  background:
+    linear-gradient(var(--zari), var(--zari)) 0 3px / 100% 1px no-repeat,
+    linear-gradient(var(--zari), var(--zari)) 0 calc(100% - 3px) / 100% 1px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='30'%3E%3Cpath d='M0 23 L12 9 L24 23Z' fill='%23b08b46'/%3E%3Cpath d='M6 23 L12 16 L18 23Z' fill='%233b4f1f'/%3E%3Ccircle cx='12' cy='6' r='1.3' fill='%23b08b46'/%3E%3C/svg%3E") repeat-x 0 0 / 24px 30px,
+    #3b4f1f;
+}
+
+/* ---------- sections ---------- */
+section:not(.hero) { position: relative; padding: clamp(80px, 11vw, 150px) 0; }
+.story-grid, .visit-grid, .section-head, .cards, .craft-inner { width: var(--wrap); margin: 0 auto; position: relative; z-index: 2; }
+.story-grid { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(32px, 6vw, 96px); }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 40px 0 0; border-top: 1px solid var(--sand); padding-top: 24px; }
+.facts dt { font: 400 34px/1 var(--serif); }
+.facts dd { margin: 8px 0 0; font-size: 14px; }
+@media (max-width: 860px) { .story-grid { grid-template-columns: 1fr; } }
+
+.collection { background: var(--paper-2); }
+.section-head { margin-bottom: 48px; }
+.cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+.card { background: var(--paper); border-radius: 6px; padding: 12px 12px 22px; box-shadow: 0 1px 0 var(--sand), 0 18px 40px -28px rgba(59, 43, 30, .55); transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s; }
+.card:hover { transform: translateY(-4px); box-shadow: 0 1px 0 var(--sand), 0 28px 50px -28px rgba(59, 43, 30, .7); }
+.card h3, .card p { padding: 0 6px; }
+.card h3 { margin: 18px 0 8px; }
+.card p { font-size: 15px; margin-bottom: 8px; }
+.price { color: var(--moss); }
+/* stand-ins for saree photos: a body colour with a woven border running down one side */
+.swatch { aspect-ratio: 4 / 5; border-radius: 3px; position: relative; overflow: hidden; }
+.swatch::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 22%; background: repeating-linear-gradient(0deg, transparent 0 6px, rgba(176, 139, 70, .55) 6px 7px), linear-gradient(90deg, var(--zari) 0 2px, transparent 2px calc(100% - 2px), var(--zari) calc(100% - 2px)); }
+.sw-1 { background: repeating-linear-gradient(90deg, #6e7d3a 0 2px, #65743a 2px 4px); }
+.sw-1::after { background-color: #7a2f24; }
+.sw-2 { background: repeating-linear-gradient(90deg, #c8b58e 0 2px, #bfa983 2px 4px); }
+.sw-2::after { background-color: #4f6b29; }
+.sw-3 { background: repeating-linear-gradient(90deg, #8a3b2a 0 2px, #7f3627 2px 4px); }
+.sw-3::after { background-color: #3b4f1f; }
+.sw-4 { background: repeating-linear-gradient(90deg, #5a4331 0 2px, #523d2c 2px 4px); }
+.sw-4::after { background-color: #b08b46; }
+@media (max-width: 960px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .cards { grid-template-columns: 1fr; } }
+
+/* walnut plank section: wood grain from stretched turbulence */
+.craft { background: var(--walnut); color: #efe6d4; overflow: hidden; }
+.plank {
+  position: absolute; inset: 0; opacity: .55; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='700'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0016 .055' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 1.3 -.2 0 0 0 1.1 -.2 0 0 0 .9 -.2 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1400' height='700' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 1400px 700px;
+}
+.craft .kicker { color: var(--fern); }
+.craft [data-ph] { color: #c9b99c; }
+.steps { list-style: none; padding: 0; margin: 56px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.steps li { border-top: 1px solid rgba(239, 230, 212, .25); padding-top: 22px; }
+.step-n { font: 400 15px/1 var(--serif); color: var(--zari); display: block; margin-bottom: 14px; }
+.steps h3 { margin-bottom: 8px; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+
+.visit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: end; }
+.contact { list-style: none; padding: 0; margin: 0; }
+.contact li { display: flex; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--sand); }
+.contact span { color: var(--ink-2); font-size: 14px; }
+.contact strong { font-weight: 500; }
+@media (max-width: 760px) { .visit-grid { grid-template-columns: 1fr; } }
+
+.foot { background: var(--walnut); color: #efe6d4; }
+.foot-inner { width: var(--wrap); margin: 0 auto; padding: 44px 0 52px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+.foot-mark { font: 400 34px/1 var(--serif); font-variation-settings: 'SOFT' 100, 'WONK' 1; margin: 0; }
+.foot-mark [lang="kn"] { font-size: 20px; color: var(--fern); margin-left: 8px; }
+.foot [data-ph] { color: #c9b99c; margin: 0; }
+
+/* reveal on scroll */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .9s ease, transform .9s cubic-bezier(.2, .8, .2, 1); }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .vines .leaf { transition: none; } }
