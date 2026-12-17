@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seerey · ಸೀರೆ</title>
-<meta name="claude:search" content="Work-in-progress website for Seerey, a saree brand. Warm beige paper with a mossy driftwood hero, and a branch with peepal leaves, marigolds and jasmine that grows down the page as you scroll. Sections for the story, the collection, the craft and how to visit, with placeholder text.">
+<meta name="claude:search" content="Work-in-progress website for Seerey, a saree brand. Beige, green and red with yellow accents. A teaser video in an arch over a mossy driftwood hero, a red marquee, a carousel of the seven look videos, a pinned sideways photo lookbook, close-up loupes of the weave, then story, craft and visit sections with placeholder text.">
 <meta name="description" content="Seerey: sarees. Placeholder description until the real copy arrives.">
 <meta name="theme-color" content="#e9e1d1">
 </head>
 <body>
-<a class="skip" href="#collection">Skip to the collection</a>
+<a class="skip" href="#looks">Skip to the looks</a>
 
 <header class="bar">
   <a class="mark" href="#top"><img class="mark-s" src="/src/assets/logo-mark.webp" alt="" width="30" height="40"><img class="mark-word" src="/src/assets/logo-word.webp" alt="Seerey" width="92" height="26"></a>
   <nav class="nav" aria-label="Site">
+    <a href="#looks">Looks</a>
+    <a href="#lookbook">Lookbook</a>
+    <a href="#weave">Up close</a>
     <a href="#story">Story</a>
-    <a href="#collection">Collection</a>
-    <a href="#craft">Craft</a>
     <a href="#visit" class="nav-cta">Visit</a>
   </nav>
 </header>
@@ -24,58 +25,95 @@
 <main id="top">
   <section class="hero" aria-labelledby="hero-title">
     <canvas class="drift" aria-hidden="true"></canvas>
-    <div class="hero-copy">
-      <p class="eyebrow"><span lang="kn">ಸೀರೆ</span> · the Kannada word for sari</p>
-      <h1 id="hero-title"><img class="hero-logo" src="/src/assets/logo-lockup.webp" alt="Seerey" width="682" height="900"></h1>
-      <p class="lede" data-ph>[Tagline. One line about the sarees, waiting for the real copy.]</p>
-      <div class="hero-actions">
-        <a class="btn btn-solid" href="#collection">See the collection</a>
-        <a class="btn btn-line" href="#visit">Visit or order</a>
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span lang="kn">ಸೀರೆ</span> · the Kannada word for sari</p>
+        <h1 id="hero-title"><img class="hero-logo" src="/src/assets/logo-lockup.webp" alt="Seerey" width="682" height="900"></h1>
+        <p class="lede" data-ph>[Tagline. One line about the sarees, waiting for the real copy.]</p>
+        <div class="hero-actions">
+          <a class="btn btn-solid" href="#looks">Watch the looks</a>
+          <a class="btn btn-line" href="#visit">Visit or order</a>
+        </div>
+      </div>
+      <div class="arch-wrap">
+        <figure class="arch">
+          <video class="arch-video" data-src="teaser" autoplay muted loop playsinline preload="metadata"></video>
+        </figure>
+        <button class="badge" type="button" data-open-video="teaser" aria-label="Play the teaser with sound">
+          <svg viewBox="0 0 120 120" aria-hidden="true"><defs><path id="ring" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs><text><textPath href="#ring">WATCH THE TEASER · ಸೀರೆ · WITH SOUND · </textPath></text></svg>
+          <span class="badge-play" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true"><div class="marquee-track"></div></div>
+
+  <section class="looks" id="looks" aria-labelledby="looks-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">Seven looks</p>
+        <h2 id="looks-title">Every drape, in motion</h2>
+      </div>
+      <div class="reel-ctrl">
+        <span class="reel-count"><b>01</b> / 08</span>
+        <button type="button" class="round" data-reel="-1" aria-label="Previous look">&larr;</button>
+        <button type="button" class="round" data-reel="1" aria-label="Next look">&rarr;</button>
+      </div>
+    </div>
+    <ul class="reels" aria-label="Look videos"></ul>
+  </section>
+
+  <section class="lookbook" id="lookbook" aria-labelledby="lookbook-title">
+    <div class="lb-sticky">
+      <div class="lb-head">
+        <p class="kicker">The lookbook</p>
+        <h2 id="lookbook-title">Look 01 and Look 02</h2>
+        <figure class="wood wood-twig" data-wood="whole-2" aria-hidden="true"></figure>
+      </div>
+      <div class="lb-track"></div>
+      <div class="lb-bar" aria-hidden="true"><i></i></div>
+    </div>
+  </section>
+
+  <section class="weave" id="weave" aria-labelledby="weave-title">
+    <div class="section-head">
+      <div>
+        <p class="kicker">Up close</p>
+        <h2 id="weave-title">Look at the weave</h2>
+      </div>
+      <p class="hint">Move over a photo to look closer.</p>
+    </div>
+    <div class="loupes"></div>
   </section>
 
   <div class="border-band" aria-hidden="true"></div>
 
   <section class="story" id="story" aria-labelledby="story-title">
     <div class="story-grid">
-      <figure class="wood" data-wood="whole-1" aria-hidden="true"><figcaption>Wood piece 1: upright branch</figcaption></figure>
       <div class="story-text">
-      <div class="story-head">
-        <p class="kicker">Our story</p>
-        <h2 id="story-title" data-ph>[Headline about who makes Seerey and why]</h2>
+        <div class="story-head">
+          <p class="kicker">Our story</p>
+          <h2 id="story-title" data-ph>[Headline about who makes Seerey and why]</h2>
+        </div>
+        <div class="story-body">
+          <p data-ph>[Two or three sentences about the founder, where the sarees come from, and what makes them different. Waiting for the details.]</p>
+          <p data-ph>[A second short paragraph: weavers, regions, years in business, anything worth telling.]</p>
+          <dl class="facts">
+            <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
+            <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
+            <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
+          </dl>
+        </div>
       </div>
-      <div class="story-body">
-        <p data-ph>[Two or three sentences about the founder, where the sarees come from, and what makes them different. Waiting for the details.]</p>
-        <p data-ph>[A second short paragraph: weavers, regions, years in business, anything worth telling.]</p>
-        <dl class="facts">
-          <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
-          <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
-          <div><dt data-ph>[Fact]</dt><dd data-ph>[Label]</dd></div>
-        </dl>
-      </div>
+      <div class="story-art">
+        <figure class="story-photo"><img data-photo="look1-DSC08572" alt="Look 01, framed by a tree in the garden"></figure>
+        <figure class="wood wood-branch" data-wood="whole-1" aria-hidden="true"></figure>
       </div>
     </div>
-  </section>
-
-  <section class="collection" id="collection" aria-labelledby="collection-title">
-    <div class="section-head with-wood">
-      <div>
-        <p class="kicker">The collection</p>
-        <h2 id="collection-title" data-ph>[Collection headline]</h2>
-      </div>
-      <figure class="wood" data-wood="whole-2" aria-hidden="true"><figcaption>Wood piece 2: small twig</figcaption></figure>
-    </div>
-    <ul class="cards">
-      <li class="card"><div class="swatch sw-1" aria-hidden="true"></div><h3 data-ph>[Saree type]</h3><p data-ph>[Fabric, weave, a line about it]</p><p class="price" data-ph>[Price or "ask us"]</p></li>
-      <li class="card"><div class="swatch sw-2" aria-hidden="true"></div><h3 data-ph>[Saree type]</h3><p data-ph>[Fabric, weave, a line about it]</p><p class="price" data-ph>[Price or "ask us"]</p></li>
-      <li class="card"><div class="swatch sw-3" aria-hidden="true"></div><h3 data-ph>[Saree type]</h3><p data-ph>[Fabric, weave, a line about it]</p><p class="price" data-ph>[Price or "ask us"]</p></li>
-      <li class="card"><div class="swatch sw-4" aria-hidden="true"></div><h3 data-ph>[Saree type]</h3><p data-ph>[Fabric, weave, a line about it]</p><p class="price" data-ph>[Price or "ask us"]</p></li>
-    </ul>
   </section>
 
   <section class="craft" id="craft" aria-labelledby="craft-title">
-    <div class="plank" aria-hidden="true"></div>
     <div class="craft-inner">
       <p class="kicker">The craft</p>
       <h2 id="craft-title" data-ph>[How the sarees are made or chosen]</h2>
@@ -84,7 +122,7 @@
         <li><span class="step-n">02</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
         <li><span class="step-n">03</span><h3 data-ph>[Step]</h3><p data-ph>[One line]</p></li>
       </ol>
-      <figure class="wood" data-wood="whole-3" aria-hidden="true"><figcaption>Wood piece 3: long log</figcaption></figure>
+      <figure class="wood wood-log" data-wood="whole-3" aria-hidden="true"></figure>
     </div>
   </section>
 
@@ -100,7 +138,7 @@
         <li><span>Instagram</span><strong data-ph>[handle]</strong></li>
         <li><span>Email</span><strong data-ph>[address]</strong></li>
       </ul>
-      <figure class="wood" data-wood="whole-4" aria-hidden="true"><figcaption>Wood piece 4: root stump</figcaption></figure>
+      <figure class="wood wood-stump" data-wood="whole-4" aria-hidden="true"></figure>
     </div>
   </section>
 </main>
@@ -112,6 +150,15 @@
     <p class="foot-note" data-ph>[Small print]</p>
   </div>
 </footer>
+
+<dialog class="lightbox" aria-label="Viewer">
+  <button type="button" class="lb-x round" aria-label="Close">&times;</button>
+  <button type="button" class="lb-prev round" aria-label="Previous">&larr;</button>
+  <div class="lb-stage"></div>
+  <button type="button" class="lb-next round" aria-label="Next">&rarr;</button>
+  <p class="lb-cap"></p>
+</dialog>
+<div class="cursor" aria-hidden="true"><span></span></div>
 
 <script type="module" src="/src/main.js"></script>
 </body>

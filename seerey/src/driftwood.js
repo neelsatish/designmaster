@@ -43,7 +43,7 @@ void main(){
 }`;
 
 export function initDriftwood(canvas, { reduced }) {
-  const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
+  const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
   if (!gl) { canvas.style.background = '#e4dac8'; return; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
   const pr = gl.createProgram();
@@ -75,8 +75,9 @@ export function initDriftwood(canvas, { reduced }) {
       const w = W * 1.35, h = w / a;
       return [W - w * 0.9, H - h * 0.98, w, h];
     }
-    const w = Math.min(W * 0.8, H * 1.55 * a * 0.62), h = w / a;
-    return [W - w * 0.86, H * 0.47 - h * 0.48, w, h];
+    // desktop: a low log along the bottom right, the teaser arch stands on it
+    const w = Math.min(W * 0.62, H * 1.2 * a), h = w / a;
+    return [W - w * 0.97, -h * 0.06, w, h];
   }
   function size() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
