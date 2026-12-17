@@ -29,7 +29,7 @@ void main(){
   // fade the paper back to the exact page colour at the bottom edge so the hero meets the next band cleanly
   bg = mix(bg, vec3(0.922, 0.890, 0.827), smoothstep(0.12, 0.0, uv.y) * 0.6);
   vec2 tuv = (fc - uRect.xy) / uRect.zw;
-  vec4 c = tex(tuv);
+  vec4 c = tex(tuv) * smoothstep(0.0, 0.08, tuv.y);   // the source picture is cut flat at the bottom: fade that edge out
   vec2 e = vec2(1.5 / ${IMG_W}.0, 1.5 / ${IMG_H}.0);
   float dx = L(tuv + vec2(e.x, 0.0)) - L(tuv - vec2(e.x, 0.0)), dy = L(tuv + vec2(0.0, e.y)) - L(tuv - vec2(0.0, e.y));
   vec3 n = normalize(vec3(-dx * 6.0, -dy * 6.0, 1.0));

@@ -90,7 +90,7 @@ h1 { margin: 6px 0 22px -6px; line-height: 0; }
 
 /* ---------- wood and moss pieces down the page ---------- */
 /* above section backgrounds, below section content (content wrappers are z-index 2) */
-.decor { position: absolute; inset: 0 0 auto; height: 0; z-index: 1; pointer-events: none; }
+.decor { position: absolute; inset: 0 0 auto; height: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .decor img { position: absolute; height: auto; display: block; }
 html, body { overflow-x: clip; }
 
