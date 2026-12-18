@@ -1,6 +1,9 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/playfair-display/wght-italic.css';
 import './style.css';
+import './showcase.css';
+import { helix, orb, tiles } from './showcase.js';
 import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
 import { live, still } from './pieces.js';
@@ -19,23 +22,24 @@ const announce = (t) => { $('#announce').textContent = t; };
 const areaOf = (p) => areas.find((a) => a.id === p.area);
 
 /* ---------------- hero: legend and chart ---------------- */
-createStars($('.starfield'));
+const stars = createStars($('.starfield'));
 const chart = buildChart($('.chart'), areas);
-// the scene over the planet: the horizon sits where the title ends, the glitter path under the planet
+// the scene: the horizon sits a little above the title, the planet glows in the sky above it, and on wide screens a figure
+// wades out in the planet's path of light, clear of the text
 const wrap = $('.hero-wrap'), scene = createScene($('.scene'));
 const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
 function placeScene() {
   const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
-  const hy = h.bottom + 3 - w.top;                         // the horizon, in px from the top of the hero
-  // a big planet sinking behind the horizon: its centre sits a little above the water, so the sea cuts off its lower part
-  const size = wide.matches ? Math.min(w.width * 0.66, hy * 2.6, 1000) : Math.min(w.width * 1.9, 760);
-  const r = size / ACROSS, cx = wide.matches ? w.width * 0.73 : w.width * 0.62, cy = hy - r * (wide.matches ? 0.35 : 0.2);
+  const hy = Math.max(160, h.top - w.top - (wide.matches ? 48 : 30)); // the horizon, in px from the top of the hero
+  const r = wide.matches ? Math.min(hy * 0.27, w.width * 0.075) : Math.min(hy * 0.25, w.width * 0.15);
+  const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy * 0.47;
   fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2}px`; fig.style.top = `${cy - size / 2}px`;
-  // the ribbon falls just past the planet's left limb (on phones, near the right edge)
-  const range = document.createRange(); range.selectNodeContents($('#hero-title'));
-  const textRight = range.getBoundingClientRect().right - w.left;
-  const rx = wide.matches ? Math.max(cx - r * 1.55, textRight + 60) / w.width : 0.9;
-  scene?.place(1 - hy / w.height, cx / w.width, 1 - cy / w.height, rx);
+  wrap.style.setProperty('--hz', `${hy}px`);
+  stars?.horizon(1 - hy / w.height);
+  // the ribbon falls to the left of the planet
+  const rx = wide.matches ? (cx - r * 3.4) / w.width : 0.26;
+  const figure = wide.matches ? [cx / w.width - 0.015, 0.25, 0.066] : [0, 0, 0];
+  scene?.place(1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, figure);
 }
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
@@ -233,3 +237,6 @@ function trapFocus(e, box) {
 
 document.documentElement.classList.add('ready'); // starts the hero entrance (CSS)
 route();
+
+// the helix (selected work) and the orb (closing scene): the same pieces, shown two more ways
+tiles().then((list) => { helix($('.helix-wrap'), list); orb($('.orb'), list); });

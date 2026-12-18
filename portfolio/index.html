@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel, design with AI</title>
-<meta name="claude:search" content="Neel's portfolio, laid out like a star catalogue: a banded, ringed planet under a game-style scan; each ring band is one area of work, and an index of designed pieces. Every piece opens in one click.">
+<meta name="claude:search" content="Neel's portfolio, set on a calm, misty ocean under a ringed planet, with four striped bands of live pieces, a spiral gallery, an index and a tile orb. Every piece opens in one click.">
 <meta name="description" content="Neel's portfolio: interfaces, brands, motion and games, catalogued like a star chart.">
-<meta name="theme-color" content="#0b0c17">
+<meta name="theme-color" content="#141414">
 </head>
 <body>
 <a class="skip" href="#index">Skip to the work</a>
@@ -26,11 +26,8 @@
 <figure class="chart" aria-hidden="true"></figure>
 <canvas class="scene" aria-hidden="true"></canvas>
 <section class="hero" aria-labelledby="hero-title">
-  <div class="sky-copy">
-    <h1 id="hero-title">I design interfaces, brands, motion and games with AI.</h1>
-  </div>
   <div class="sea-copy">
-    <p class="mirror" aria-hidden="true">I design interfaces, brands, motion and games with AI.</p>
+    <h1 id="hero-title">I design interfaces, brands, motion and games with AI.</h1>
     <p class="hero-lead">Eight pieces in four areas, charted below. Each one opens in one click.</p>
     <ol class="legend" aria-label="Areas of work"></ol>
   </div>
@@ -38,7 +35,30 @@
 </div>
   <nav class="bands" aria-label="Featured work"></nav>
 
+  <header class="sec-intro">
+    <p class="sec-eyebrow">Selected work</p>
+    <h2>Every piece, <em>on a spiral.</em></h2>
+    <p class="sec-lead">Scroll and the spiral turns; the pieces ride it past you. Click one to open it.</p>
+  </header>
+  <section class="helix-wrap" aria-label="Selected work, as a spiral">
+    <div class="helix-stage">
+      <div class="helix" aria-hidden="true"></div>
+      <div class="helix-caption" aria-live="polite"><span class="hc-code"></span><b class="hc-title"></b><span class="hc-kind"></span></div>
+    </div>
+  </section>
+
   <section id="index" class="index" aria-label="Index of work"></section>
+
+  <section class="orb" aria-label="All the work, around you">
+    <div class="orb-stage" aria-hidden="true"><div class="orb-world"></div></div>
+    <div class="orb-cta">
+      <p class="orb-kicker">Eight pieces, four areas</p>
+      <button class="orb-btn" type="button" data-open-all aria-haspopup="dialog">
+        <span class="orb-dot" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="orb-txt"><b>See the whole catalogue</b><small>Interfaces, brands, motion, games</small></span>
+      </button>
+    </div>
+  </section>
 </main>
 
 <footer class="foot">

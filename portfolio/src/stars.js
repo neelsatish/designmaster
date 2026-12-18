@@ -3,19 +3,23 @@
 //   diffraction spikes, coloured by temperature (blue-white to amber);
 // - a Milky Way band with dust lanes, a warm bulge and faint navy and rust gas, crossing behind the planet;
 // - a few small distant galaxies.
+// - the misty sky over the sea (sky.js): pale at the horizon, the stars showing through only high up.
 // It is a still image, so it is sharp and costs nothing after the first frame. Stars stay quieter behind the text.
+
+import { SKY } from './sky.js';
 
 const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const FRAG = `#version 300 es
 precision highp float;
 out vec4 o;
-uniform vec2 uRes; uniform float uDpr;
+uniform vec2 uRes; uniform float uDpr; uniform float uHz;
 float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
 vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 17.0)); }
 float vn(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 6; i++){ s += a * vn(p); p = p * 2.02 + 3.1; a *= 0.5; } return s; }
+${SKY}
 vec3 temp(float t){ // star colour by temperature, 0 cool (amber) .. 1 hot (blue-white)
   return mix(mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.95, 0.88), smoothstep(0.0, 0.5, t)), vec3(0.72, 0.82, 1.0), smoothstep(0.55, 1.0, t));
 }
@@ -80,12 +84,16 @@ void main(){
   col += galaxy(fc, vec2(R.x * 0.47, R.y * 0.74), 9.0, -0.9, 0.5, vec3(1.0, 0.8, 0.6));
   col += galaxy(fc, vec2(R.x * 0.08, R.y * 0.8), 8.0, 1.9, 0.8, vec3(0.85, 0.85, 1.0));
   col += galaxy(fc, vec2(R.x * 0.93, R.y * 0.95), 7.0, 0.2, 0.3, vec3(1.0, 0.75, 0.55));
-  o = vec4(col + vec3(0.043, 0.047, 0.09), 1.0);               // over the page's near-black
+  // mist: the sky is thick and pale at the horizon and thins overhead, where the stars still show through
+  float s = uv.y - uHz;
+  float mist = mix(1.0, 0.6, smoothstep(0.06, 0.8, s));
+  col = mix(col + vec3(0.078), skyC(max(s, 0.0)), mist);
+  o = vec4(col + (h21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);    // a touch of noise so the gradient does not band
 }`;
 
 export function createStars(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) return;
+  if (!gl) return null;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
@@ -94,16 +102,19 @@ export function createStars(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p');
   gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const uRes = gl.getUniformLocation(prog, 'uRes'), uDpr = gl.getUniformLocation(prog, 'uDpr');
+  const uRes = gl.getUniformLocation(prog, 'uRes'), uDpr = gl.getUniformLocation(prog, 'uDpr'), uHz = gl.getUniformLocation(prog, 'uHz');
+  let hz = 0.6;
   function draw() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
     canvas.width = w; canvas.height = h;
     gl.viewport(0, 0, w, h);
-    gl.uniform2f(uRes, w, h); gl.uniform1f(uDpr, dpr);
+    gl.uniform2f(uRes, w, h); gl.uniform1f(uDpr, dpr); gl.uniform1f(uHz, hz);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   draw();
   new ResizeObserver(draw).observe(canvas);
+  // the horizon (0..1 from the bottom), measured from the layout by main.js
+  return { horizon(h) { if (Math.abs(h - hz) > 1e-4) { hz = h; draw(); } } };
 }
