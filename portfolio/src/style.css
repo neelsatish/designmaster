@@ -114,11 +114,14 @@ h1 {
 .voyage .hero { height: 100%; min-height: 0; opacity: var(--copy, 1); }
 .voyage .hero[inert] { pointer-events: none; }
 .voyage-fade { position: absolute; inset: 0; z-index: 3; background: var(--bg); opacity: var(--end, 0); pointer-events: none; }
-/* the sky (stars and planet) is wider than the screen, so it can slide when the camera turns */
-.sky { position: absolute; top: 0; bottom: 0; left: -25%; right: -25%; z-index: 0; transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0); }
+/* the sky (photograph and planet) is wider and taller than the screen, so it can slide when the camera turns (it turns
+   right, toward the boat, by up to 37% of the width); keep in step with SKY_PAD in sky.js */
+.sky { position: absolute; top: -20%; bottom: 0; left: -10%; right: -50%; z-index: 0; transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0); }
 .starfield { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the water darkens a little behind the text, from the horizon down */
-.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(10,14,20,0.62) 0%, rgba(10,14,20,0.3) 42%, transparent 62%); }
+.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(10,14,20,0.62) 0%, rgba(10,14,20,0.3) 42%, transparent 62%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
+/* the sun's path is bright: a soft shadow keeps the copy readable over it */
+.voyage .sea-copy :is(h1, .hero-lead) { text-shadow: 0 1px 22px rgba(10, 14, 20, 0.45); }
 .voyage-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .hero { position: relative; z-index: 2; }
 /* the planet, behind the scene; main.js sizes it and sinks it behind the horizon */
@@ -283,7 +286,7 @@ h1 {
 
 /* ---------- smaller screens ---------- */
 @media (max-width: 880px) {
-  .hero-wrap::after { background: linear-gradient(180deg, rgba(10,14,20,0.2) 0%, rgba(10,14,20,0.5) 30%, rgba(10,14,20,0.5) 100%); }
+  .hero-wrap::after { background: linear-gradient(180deg, rgba(10,14,20,0.42) 0%, rgba(10,14,20,0.55) 30%, rgba(10,14,20,0.55) 100%); }
   .area { grid-template-columns: 1fr; }
   .panel { grid-template-columns: 1fr; }
   .bar-meta { display: none; }

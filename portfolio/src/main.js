@@ -9,6 +9,7 @@ import { artFor } from './art.js';
 import { live, still } from './pieces.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
+import { SUN_EL, SKY_PAD } from './sky.js';
 import { createContours } from './contours.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -34,13 +35,16 @@ function placeScene() {
   // a huge planet far off: its lower part sinks behind the horizon, and the mist softens it
   const r = wide.matches ? Math.min(hy * 0.56, w.width * 0.15) : Math.min(hy * 0.5, w.width * 0.3);
   const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy - r * 0.38;
-  // the sky layer reaches a quarter of the width past each side
-  fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2 + w.width * 0.25}px`; fig.style.top = `${cy - size / 2}px`;
+  // the sky layer reaches past the screen (SKY_PAD)
+  fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2 + w.width * SKY_PAD.l}px`; fig.style.top = `${cy - size / 2 + w.height * SKY_PAD.t}px`;
   wrap.style.setProperty('--hz', `${hy}px`);
-  stars?.horizon(1 - hy / w.height);
-  // the ribbon falls to the left of the planet's rings; the boat floats out in the planet's path of light
+  // the sun sets just right of the planet (the side it lights); the boat floats out in its path of light
+  const sx = Math.min(cx + r * (wide.matches ? 1.3 : 1.1), w.width * (wide.matches ? 0.86 : 0.9)) / w.width;
+  const asp = w.width / w.height, sun = [Math.atan(-(sx * asp - asp / 2) / 1.1), SUN_EL];
+  stars?.place(1 - hy / w.height, sun);
+  // the ribbon falls to the left of the planet's rings
   const rx = wide.matches ? Math.max(0.24, (cx - r * 2.7) / w.width) : 0.2;
-  placed = [1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, wide.matches ? 0.74 : 0.7];
+  placed = [1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, sx - 0.015, sun];
   voyage?.place(...placed);
 }
 // scrolling through the voyage section flies the camera; the copy fades as it leaves, and the end fades into the page

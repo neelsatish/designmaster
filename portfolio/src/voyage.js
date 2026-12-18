@@ -1,18 +1,21 @@
-// The hero voyage (three.js): one camera over the misty ocean, driven by the scroll.
-// - The sea and the sky's haze, the planet's glow, the ribbon and the mist are one full-screen shader (the same look as
-//   before): each pixel's ray comes from the real camera, so the water moves under it as it travels. The sky stays mostly
-//   transparent; the stars and the planet (stars.js, chart.js) are drawn behind it and shifted by main.js when the camera
-//   tilts, so they keep their place in the world.
-// - A small fishing boat floats far out in the planet's glint path, bobbing, with a dim reflection and foam round the hull.
-//   On deck: a table and a laptop showing the work.
-// - Scrolling flies the camera out to the boat, then down into the laptop's screen, which fills the view at the end.
+// The hero voyage (three.js): one camera over a calm sea at sunset, driven by the scroll.
+// - The sea, the mist and the planet's glow are one full-screen shader: each pixel's ray comes from the real camera, so the
+//   water moves under it as it travels. It reflects and hazes the sky photograph (sky.js), so the far water melts into the
+//   sky with no line. The sky itself, and the planet, are drawn behind (stars.js, chart.js) and shifted by main.js when the
+//   camera turns, so they keep their place in the world.
+// - A small fishing boat floats far out in the sun's path of light, bobbing, with a dim reflection and foam round the hull.
+//   A laptop showing the work sits on top of its funnel, its back to the sun. The boat is lit by the sunset sky (image-based
+//   light) and the low sun behind it.
+// - Light shafts: the bright sky round the sun, with the boat and the planet cut out, is smeared toward the sun (screen-space
+//   light scattering), so the boat's funnel, mast and rigging cut beams out of the haze.
+// - Scrolling flies the camera out to the boat, against the light, then into the laptop's screen, which fills the view.
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
 // CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json: the GLB, base64-encoded).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { SKY } from './sky.js';
+import { SKY, SKY_URL, ENV_URL, SUN_U } from './sky.js';
 
 const F = 1.1;            // focal length, in screen heights (the same as the old hero)
 const EYE = 3.0;          // the camera's height at rest (m)
@@ -36,10 +39,14 @@ uniform float uRib;     // where the ribbon falls (0..1 across)
 uniform vec3 uCam, uRight, uUp, uBack; // the camera
 uniform vec4 uBoat;     // boat centre (x, z, m), heading (rad), length (m)
 uniform float uBottom;  // how much the last stretch of sea darkens into the page
+uniform sampler2D uSky; // the sunset photograph (sky.js)
+uniform vec2 uSun;      // the sun's azimuth and elevation (rad)
 const vec3 NAVY = vec3(0.173, 0.298, 0.486), GOLD = vec3(0.831, 0.675, 0.392);
 const vec3 ORNG = vec3(0.894, 0.392, 0.204), RED = vec3(0.800, 0.141, 0.204), INK = vec3(0.949, 0.914, 0.839);
 const vec3 BG = vec3(0.078, 0.078, 0.078);   // Zen Linen background, #141414
 const vec3 GLOW = vec3(1.0, 0.84, 0.68);     // the planet's light through the mist
+const vec3 SUNC = vec3(1.0, 0.8, 0.52);      // the low sun
+vec3 gHz;                                    // the sky just above the horizon, in this pixel's direction
 const float F = 1.1;                         // focal length, in screen heights
 ${SKY}
 
@@ -86,7 +93,7 @@ vec4 ribbon(vec2 p, float asp){
   float lit = 0.8 + 0.3 * cos(p.y * 6.5 - t * 0.6 + 0.8) * tw; // light rolls along the fold
   float sheen = pow(max(0.0, 1.0 - abs(d + 0.35)), 8.0) * 0.4 * abs(tw);
   vec3 col = c * face * lit * (0.5 + 0.5 * gap) + INK * sheen;
-  col = mix(col, skyC(0.0), 0.18 + 0.6 * exp(-max(p.y - uHz, 0.0) * 9.0)); // seen through the mist, which swallows it near the water
+  col = mix(col, gHz, 0.18 + 0.6 * exp(-max(p.y - uHz, 0.0) * 9.0)); // seen through the mist, which swallows it near the water
   float a = smoothstep(1.0, 0.85, abs(d));
   return vec4(col * a, a);
 }
@@ -122,15 +129,18 @@ void main(){
   vec4 col = vec4(0.0);                                      // premultiplied
   vec2 pc = vec2(uPlanet.x * asp - par.x * 0.6, uPlanet.y);  // the planet, as seen from here
   float R = uPlanet.z;
-  vec3 Lp = normalize(vec3(-(pc.x - asp * 0.5) / F, (pc.y - uHz) / F, 1.0)); // the direction to the planet
+  vec3 Ls = sunDir();
+  float sx = asp * 0.5 - F * Ls.x / max(Ls.z, 1e-3);          // the sun, across the rest screen
+  gHz = photo(normalize(vec3(rd.x, 0.006, rd.z)), 4.0);
 
   if (rd.y > 0.0) {
-    // ---- sky: a veil of mist (thicker at the horizon) over the stars and the planet, the planet's glow, the ribbon
+    // ---- sky: a veil of mist (the sky's own colour, thicker at the horizon) over the photograph and the planet,
+    // the planet's glow, the ribbon. The sky layer below draws the same photograph, so the veil only shows on the planet.
     float s = p.y - uHz;
-    float veil = 0.36 + 0.22 * smoothstep(0.35, 0.0, s) + 0.3 * exp(-s * 18.0);
-    col = vec4(skyC(s) * veil, veil);
+    float veil = 0.24 + 0.24 * smoothstep(0.3, 0.0, s) + 0.42 * exp(-s * 20.0);
+    col = vec4(photo(rd, 3.0) * veil, veil);
     float d = length(p - pc);
-    float halo = (exp(-max(d - R, 0.0) / (R * 0.25)) * 0.12 + exp(-max(d - R, 0.0) / (R * 1.6)) * 0.1) * smoothstep(R * 0.85, R * 1.1, d);
+    float halo = (exp(-max(d - R, 0.0) / (R * 0.25)) * 0.08 + exp(-max(d - R, 0.0) / (R * 1.6)) * 0.06) * smoothstep(R * 0.85, R * 1.1, d);
     col.rgb += GLOW * halo;
     vec4 rb = ribbon(p + vec2(par.x, 0.0), asp);
     col = rb + col * (1.0 - rb.a);
@@ -154,16 +164,17 @@ void main(){
     float cv = clamp(dot(n, -rd), 0.0, 1.0);
     float fr = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
     vec3 rf = reflect(rd, n);
-    vec3 sea = mix(vec3(0.1, 0.14, 0.19), skyC(max(rf.y, 0.0) * F) * 0.9, fr);
+    vec3 rfc = normalize(vec3(rf.x, max(rf.y, 0.004), rf.z));
+    vec3 sea = mix(vec3(0.07, 0.085, 0.12), photo(rfc, 2.5) * 0.92, fr);
     sea += vec3(0.06, 0.09, 0.11) * clamp(h * 0.4 + 0.4, 0.0, 1.0) * (1.0 - fr);  // light through the crests
-    // the planet on the water: sharp glints, and a soft column of its glow
-    float gg = max(dot(rf, Lp), 0.0);
-    sea += GLOW * (pow(gg, 500.0) * 1.3 + pow(gg, 50.0) * 0.06);
-    float colw = exp(-pow((p.x - pc.x) / (0.02 + depth * 0.3), 2.0)) * exp(-depth * 3.0);
-    sea += GLOW * colw * 0.05;
+    // the low sun on the water: sharp glints, a broad sheen, and a soft column of its light
+    float gg = max(dot(rf, Ls), 0.0);
+    sea += SUNC * (pow(gg, 900.0) * 2.2 + pow(gg, 90.0) * 0.16 + pow(gg, 12.0) * 0.05);
+    float colw = exp(-pow((p.x - sx) / (0.025 + depth * 0.35), 2.0)) * exp(-depth * 2.5);
+    sea += SUNC * colw * 0.07;
     // the glassy slicks hold a smoother, paler sky; thin streaks of foam lie along the wind in the rough patches
     float wd = wind(q, t);
-    sea = mix(sea, skyC(0.05) * 0.8, (1.0 - wd) * fr * 0.25);
+    sea = mix(sea, photo(normalize(vec3(rd.x, 0.05, rd.z)), 4.0) * 0.85, (1.0 - wd) * fr * 0.25);
     sea += vec3(0.75, 0.8, 0.85) * smoothstep(0.78, 0.95, vn(q * vec2(0.6, 0.08) + vec2(0.0, t * 0.05))) * wd * smoothstep(0.2, 0.9, h) * detail * 0.07;
     // round the boat: a shadow under the hull and a ring of foam where it rocks
     vec2 bq = q - uBoat.xy; float ch = cos(uBoat.z), sh = sin(uBoat.z);
@@ -177,9 +188,8 @@ void main(){
     vec4 rr = ribbon(vec2(p.x + par.x + wob, 2.0 * uHz - p.y), asp);
     sea = mix(sea, rr.rgb / max(rr.a, 1e-3) * 0.55, rr.a * 0.6 * exp(-depth * 4.0) * fr);
 
-    // haze over the far water, then a crisp horizon
-    sea = mix(sea, skyC(0.0) * 0.78, 1.0 - exp(-dist * 0.011));
-    sea += skyC(0.0) * exp(-depth * 900.0) * 0.12;
+    // haze over the far water, melting into the sky's own colour at the horizon (no line)
+    sea = mix(sea, gHz, 1.0 - exp(-dist * 0.0105));
     // the last stretch of sea darkens into the page
     sea = mix(sea, BG, smoothstep(0.16, 0.0, uv.y) * uBottom);
     col = vec4(sea, 1.0);
@@ -190,7 +200,7 @@ void main(){
   float band = exp(-pow(fy / 0.025, 2.0)) + 0.5 * exp(-pow((fy - 0.04) / 0.05, 2.0));
   float fogN = fbm(vec2(p.x * 1.4 - t * 0.03 + par.x * 3.0, fy * 6.0)) * 0.7 + fbm(vec2(p.x * 3.2 + t * 0.05, fy * 10.0 + 4.0)) * 0.3;
   float fog = smoothstep(0.3, 0.8, fogN) * band * 0.45;
-  col = col * (1.0 - fog) + vec4(skyC(0.02), 1.0) * fog;
+  col = col * (1.0 - fog) + vec4(gHz, 1.0) * fog;
 
   // ---- shards: bright cracks, a faint sheen on each moved cell
   float sa = clamp(crack * 0.7 + near * 0.08 * h21(cell), 0.0, 1.0);
@@ -224,19 +234,12 @@ function screenTexture() {
   return t;
 }
 
-// a table with a laptop (and a mug), in metres; the laptop faces +z and its screen centre is returned for the camera
-function deskSet() {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: srgb(0.52, 0.38, 0.26), roughness: 0.65 });
-  const top = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.035, 0.5, 3, 0.012), wood);
-  top.position.y = 0.74; g.add(top);
-  for (const [lx, lz] of [[-0.3, -0.2], [0.3, -0.2], [-0.3, 0.2], [0.3, 0.2]]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.72, 10), wood);
-    leg.position.set(lx, 0.36, lz); g.add(leg);
-  }
+// a laptop, in metres, sitting on y = 0 and centred on its footprint; it faces +z and its screen is returned for the camera
+function laptopSet() {
+  const g = new THREE.Group(); g.name = 'laptop';
   const alu = new THREE.MeshStandardMaterial({ color: srgb(0.78, 0.79, 0.81), metalness: 0.85, roughness: 0.32 });
   const dark = new THREE.MeshStandardMaterial({ color: srgb(0.05, 0.05, 0.055), roughness: 0.5 });
-  const laptop = new THREE.Group(); laptop.position.set(0, 0.758, 0.02); g.add(laptop);
+  const laptop = new THREE.Group(); laptop.position.set(0, 0, 0.02); g.add(laptop);
   const base = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.014, 0.215, 3, 0.006), alu);
   base.position.y = 0.007; laptop.add(base);
   // keys: a dark well with a grid of keys, and a trackpad
@@ -253,11 +256,58 @@ function deskSet() {
   const bezel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.195), dark); bezel.position.set(0, 0.1025, 0.0002); hinge.add(bezel);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.285, 0.178), new THREE.MeshBasicMaterial({ map: screenTexture(), toneMapped: false }));
   screen.position.set(0, 0.106, 0.0006); hinge.add(screen);
-  // a mug of tea beside it
-  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.036, 0.09, 24), new THREE.MeshStandardMaterial({ color: srgb(0.8, 0.42, 0.24), roughness: 0.45 }));
-  mug.position.set(0.24, 0.8, 0.09); g.add(mug);
   return { group: g, screen };
 }
+
+// ---- volumetric light: the bright sky round the sun, with the boat (and the planet) cut out of it, smeared toward the
+// sun (screen-space light scattering, after GPU Gems 3, ch. 13), so the mast, the rigging and the laptop cast shafts
+const RAY_SRC = `precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform float uHz, uPP; uniform vec3 uPlanet, uRight, uUp, uBack;
+uniform sampler2D uSky; uniform vec2 uSun; uniform float uTime;
+const float F = 1.1;
+${SKY}
+float h11(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+float n1(float x){ float i = floor(x), f = fract(x); return mix(h11(i), h11(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes; float asp = uRes.x / uRes.y;
+  vec3 cd = vec3((uv.x * asp - asp * 0.5) / F, (uv.y - uPP) / F, 1.0);
+  vec3 rd = normalize(uRight * cd.x + uUp * cd.y - uBack * cd.z);
+  float fz = max(rd.z, 1e-3);
+  vec2 p = vec2(asp * 0.5 - F * rd.x / fz, uHz + F * rd.y / fz);
+  vec3 c = photo(rd, 3.0); float lum = dot(c, vec3(0.3, 0.5, 0.2));
+  float g = max(dot(rd, sunDir()), 0.0);
+  float src = smoothstep(0.7, 0.98, lum) * 0.25 + pow(g, 1500.0) + pow(g, 80.0) * 0.5 + pow(g, 14.0) * 0.12;
+  // the glow breaks into beams where unseen clouds low on the horizon cut it (they drift slowly); smeared toward the
+  // sun below, they become shafts fanning out over the sky and the water
+  vec3 Ls = sunDir(); vec2 sp = vec2(asp * 0.5 - F * Ls.x / Ls.z, uHz + F * Ls.y / Ls.z);
+  float ang = atan(p.y - sp.y, p.x - sp.x);
+  float beams = n1(ang * 7.0 + uTime * 0.03) * 0.65 + n1(ang * 17.0 - uTime * 0.02 + 7.0) * 0.35;
+  src *= mix(1.0, 0.28 + smoothstep(0.25, 0.8, beams) * 1.25, smoothstep(0.004, 0.04, length(p - sp)));
+  src *= smoothstep(-0.004, 0.012, rd.y);                                        // the sea hides the sun's lower glow
+  src *= 0.15 + 0.85 * smoothstep(uPlanet.z * 0.9, uPlanet.z * 1.12, length(p - uPlanet.xy * vec2(asp, 1.0))); // the planet stands in front of it
+  o = vec4(vec3(src), 1.0);
+}`;
+const RAY_BLUR = `precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform sampler2D tSrc; uniform vec2 uLight; uniform float uAmt;
+float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec2 d = (uv - uLight) * (0.92 / 64.0);
+  vec2 c = uv - d * h21(gl_FragCoord.xy);
+  vec3 acc = vec3(0.0); float w = 1.0;
+  for (int i = 0; i < 64; i++) { acc += texture(tSrc, c).rgb * w; w *= 0.975; c -= d; }
+  o = vec4(acc * (uAmt / 64.0), 1.0);
+}`;
+const RAY_ADD = `precision highp float;
+out vec4 o;
+uniform vec2 uRes; uniform sampler2D tRays;
+void main(){
+  vec3 r = texture(tRays, gl_FragCoord.xy / uRes).rgb;
+  r = r / (1.0 + r * 0.8) * vec3(1.0, 0.8, 0.56);           // a soft ceiling, so the glow never burns out the sky
+  o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
+}`;
 
 export async function createVoyage(canvas, { onView } = {}) {
   let renderer;
@@ -274,39 +324,72 @@ export async function createVoyage(canvas, { onView } = {}) {
     uShatter: { value: 0 }, uHz: { value: 0.6 }, uPP: { value: 0.6 }, uPlanet: { value: new THREE.Vector3(0.7, 0.8, 0.08) },
     uRib: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
     uBack: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector4(0, BOAT_D, 0, 9) }, uBottom: { value: 1 },
+    uSky: { value: null }, uSun: { value: new THREE.Vector2(-0.3, 0.03) },
   };
+  // the sunset photograph (a flat horizon colour until it arrives); raw display values, so no colour conversion
+  const flatSky = new THREE.DataTexture(new Uint8Array([210, 190, 175, 255]), 1, 1); flatSky.needsUpdate = true;
+  uni.uSky.value = flatSky;
+  const skyTex = new THREE.TextureLoader().loadAsync(new URL(SKY_URL, document.baseURI).href).then((t) => {
+    t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4;
+    uni.uSky.value = t; return t;
+  }).catch((e) => console.error('sky', e));
   const tri = new THREE.BufferGeometry();
   tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const seaMat = new THREE.RawShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uni, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   const backdrop = new THREE.Scene(); const sea = new THREE.Mesh(tri, seaMat); sea.frustumCulled = false; backdrop.add(sea);
   const flat = new THREE.Camera();
+  // light shafts: a source pass (bright sky, boat in black) and a blur toward the sun, both at half size, then added on
+  const occRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true });
+  const rayRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
+  const half = { value: new THREE.Vector2(1, 1) };
+  const pass = (frag, u, extra = {}) => { const sc = new THREE.Scene(), m = new THREE.Mesh(tri, new THREE.RawShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, ...extra })); m.frustumCulled = false; sc.add(m); return sc; };
+  const srcScene = pass(RAY_SRC, { ...uni, uRes: half });
+  const rayUni = { uRes: half, tSrc: { value: occRT.texture }, uLight: { value: new THREE.Vector2(0.8, 0.6) }, uAmt: { value: 0 } };
+  const blurScene = pass(RAY_BLUR, rayUni);
+  const addScene = pass(RAY_ADD, { uRes: uni.uRes, tRays: { value: rayRT.texture } }, {
+    transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  // each part of the boat, with a black stand-in that keeps its cut-out texture (nets, rigging) for the shafts pass
+  const occluders = [];
+  const shadowOf = (mt) => new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, map: mt.map || null, alphaTest: mt.map ? 0.5 : 0, clippingPlanes: mt.clippingPlanes, side: mt.side });
 
-  // the world: misty light from the sky, warm light from the planet, haze toward the horizon
+  // the world: the low sun behind the boat, the sunset sky all round (image-based light), haze toward the horizon
   const scene = new THREE.Scene();
-  const haze = srgb(0.5, 0.538, 0.585);
-  scene.fog = new THREE.FogExp2(haze, 0.0062);
-  scene.add(new THREE.HemisphereLight(srgb(0.66, 0.71, 0.78), srgb(0.12, 0.16, 0.21), 1.6));
-  const sun = new THREE.DirectionalLight(srgb(1.0, 0.86, 0.72), 2.4); scene.add(sun, sun.target);
-  // a soft sky to reflect: the same gradient as the mist
+  scene.fog = new THREE.FogExp2(srgb(0.7, 0.62, 0.53), 0.0047);
+  scene.add(new THREE.HemisphereLight(srgb(0.7, 0.66, 0.74), srgb(0.08, 0.09, 0.12), 0.7));
+  const sun = new THREE.DirectionalLight(srgb(1.0, 0.74, 0.46), 3.2); scene.add(sun, sun.target);
+  // the sky to reflect and be lit by: the full sunset panorama turned to match, with dark sea below the horizon
+  const envUni = { uEnv: { value: flatSky }, uAz: { value: -0.3 } };
   const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, uniforms: envUni,
     vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `${SKY}\nvarying vec3 vd; void main(){ float s = vd.y > 0.0 ? vd.y * 1.1 : 0.0; vec3 c = vd.y > 0.0 ? skyC(s) : mix(skyC(0.0) * 0.6, vec3(0.08, 0.11, 0.15), smoothstep(0.0, -0.5, vd.y)); gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0); }`,
+    fragmentShader: `uniform sampler2D uEnv; uniform float uAz; varying vec3 vd;
+void main(){
+  float a = atan(vd.x, vd.z) - uAz, el = asin(clamp(vd.y, -1.0, 1.0));
+  vec3 c = texture2D(uEnv, vec2(fract(${SUN_U} - a / 6.2831853), 0.5 + max(el, 0.004) / 3.14159265)).rgb;
+  c = el > 0.0 ? c : mix(c * 0.45, vec3(0.05, 0.06, 0.08), smoothstep(0.0, -0.35, el));
+  gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
+}`,
   })));
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+  const buildEnv = () => { scene.environment?.dispose(); scene.environment = pmrem.fromScene(envScene, 0.015).texture; };
+  buildEnv();
+  new THREE.TextureLoader().loadAsync(new URL(ENV_URL, document.baseURI).href).then((t) => {
+    t.colorSpace = THREE.NoColorSpace; envUni.uEnv.value = t; buildEnv(); kick();
+  }).catch((e) => console.error('env', e));
 
   // the boat (with its reflection) and the desk on its deck
   const boat = new THREE.Group(); scene.add(boat);
   const mirror = new THREE.Group(); scene.add(mirror);
   const above = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)], below = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)];
-  const desk = deskSet();
+  const desk = laptopSet();
   const wave = { value: 0 };   // time, for the reflection's ripple
   let model = null;
   // The model is a GLB, base64-encoded inside a .json file: the artifact host serves .json but not .glb, and its page
   // policy blocks fetching data: URLs and WebAssembly decoders. So the GLB is decoded here and parsed whole (its
-  // geometry is quantized, not meshopt-compressed), and its textures load through <img> (TextureLoader), not fetch.
+  // geometry is quantized, not meshopt-compressed), and its textures load through image elements (TextureLoader), not fetch.
   const imgTextures = (parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img_textures' }; };
   const loaded = fetch(new URL('./models/fishing-boat.json', document.baseURI).href).then((r) => r.json())
     .then(({ glb }) => {
@@ -318,13 +401,14 @@ export async function createVoyage(canvas, { onView } = {}) {
     model.traverse((o) => {
       if (!o.isMesh) return;
       const mt = o.material;
-      mt.transparent = false; mt.alphaTest = 0.5; mt.depthWrite = true; mt.clippingPlanes = above; mt.envMapIntensity = 0.7;
+      mt.transparent = false; mt.alphaTest = 0.5; mt.depthWrite = true; mt.clippingPlanes = above; mt.envMapIntensity = 1.0;
     });
     const inner = new THREE.Group(); inner.scale.setScalar(S); inner.position.y = -WATERLINE * S; inner.add(model);
-    // the desk on the open deck, facing the boat's side
-    desk.group.scale.setScalar(1 / S); desk.group.position.set(0.62, -0.49, -0.3); desk.group.rotation.y = Math.PI / 2;
+    // the laptop on top of the funnel (a flat octagon 0.64 m across at model y 0.807); aimSun() turns it
+    desk.group.scale.setScalar(1.2 / S); desk.group.position.set(0.4265, 0.807, -0.164);
     desk.group.traverse((o) => { if (o.isMesh) o.material.clippingPlanes = above; });
     model.add(desk.group);
+    model.traverse((o) => { if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
     boat.add(inner);
     // the reflection: the same boat upside down under the water line, faint and dark
     const ref = inner.clone(true);
@@ -352,6 +436,8 @@ gl_Position = projectionMatrix * mvPosition;`);
       };
     });
     mirror.add(ref);
+    refDesk = ref.getObjectByName('laptop');
+    faceAway();
   }).catch((e) => console.error('boat', e));
 
   // ---- layout, camera, scroll
@@ -371,6 +457,8 @@ gl_Position = projectionMatrix * mvPosition;`);
     if (w === W && h === H && renderer.getPixelRatio() === dpr) return;
     W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     uni.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
+    const hw = Math.max(1, Math.round(w * dpr / 2)), hh = Math.max(1, Math.round(h * dpr / 2));
+    occRT.setSize(hw, hh); rayRT.setSize(hw, hh); half.value.set(hw, hh);
   }
   // an off-axis camera: the axis meets the screen at height pp (0..1 from the bottom), focal length F screen heights
   function project(pp) {
@@ -404,7 +492,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     const a = smooth(0.0, 0.5, t), b = smooth(0.45, 1.0, t);
     // stage 1: fly out over the water toward the boat, turning a little to face the desk
     const startDist = 22;
-    p1.set(screenPos.x + screenN.x * startDist, 2.2, screenPos.z + screenN.z * startDist);
+    p1.set(screenPos.x + screenN.x * startDist, 3.2, screenPos.z + screenN.z * startDist);
     cam.position.set(mix(0, p1.x, a), mix(EYE, p1.y, a), mix(0, p1.z, a));
     aim.copy(screenPos); aim.y = cam.position.y;
     look(cam.position, aim, qA);
@@ -427,6 +515,8 @@ gl_Position = projectionMatrix * mvPosition;`);
     const e = cam.matrixWorld.elements;
     uni.uRight.value.set(e[0], e[1], e[2]); uni.uUp.value.set(e[4], e[5], e[6]); uni.uBack.value.set(e[8], e[9], e[10]);
     uni.uCam.value.copy(cam.position); uni.uPP.value = pp;
+    cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    sunOnScreen(pp);
     uni.uBottom.value = 1 - smooth(0.0, 0.3, t);
     // tell the page where the horizon and the sky moved to (in px), so the stars and the planet follow
     const f = new THREE.Vector3(-e[8], -e[9], -e[10]);
@@ -435,11 +525,34 @@ gl_Position = projectionMatrix * mvPosition;`);
     onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, progress: t });
   }
 
-  // the sun follows the planet's direction (rest screen coordinates)
+  // the light comes from the sun in the photograph (a little higher, so the deck still catches it)
+  const sunD = new THREE.Vector3();
   function aimSun() {
-    const asp = W / H, pl = uni.uPlanet.value;
-    const d = new THREE.Vector3(-(pl.x * asp - asp * 0.5) / F, (pl.y - hz) / F + 0.25, 1).normalize();
+    const [az, el] = [uni.uSun.value.x, uni.uSun.value.y];
+    sunD.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+    const d = new THREE.Vector3(sunD.x, Math.max(sunD.y, 0.12), sunD.z).normalize();
     sun.position.copy(d).multiplyScalar(100).add(new THREE.Vector3(rest.x, 0, rest.z)); sun.target.position.set(rest.x, 0, rest.z);
+    envUni.uAz.value = az; buildEnv();
+    faceAway();
+  }
+  // the laptop turns its back to the sun, so the camera flies in against the light and the boat cuts shafts from it
+  const nW = new THREE.Vector3(); let refDesk = null;
+  function faceAway() {
+    if (!model) return;
+    boat.rotation.set(0, HEADING, 0); scene.updateMatrixWorld(true);
+    nW.set(0, 0, 1).transformDirection(desk.screen.matrixWorld);
+    const want = Math.atan2(-sunD.x, -sunD.z), have = Math.atan2(nW.x, nW.z);
+    desk.group.rotation.y += Math.atan2(Math.sin(want - have), Math.cos(want - have));
+    if (refDesk) refDesk.rotation.y = desk.group.rotation.y;
+  }
+  // where the sun is on screen now (0..1, y up), and how much it faces us
+  const sv = new THREE.Vector3();
+  function sunOnScreen(pp) {
+    sv.copy(sunD).transformDirection(cam.matrixWorldInverse);
+    const z = -sv.z, asp = W / H;
+    if (z <= 0.02) { rayUni.uAmt.value = 0; return; }
+    rayUni.uLight.value.set((sv.x / z * F + asp * 0.5) / asp, sv.y / z * F + pp);
+    rayUni.uAmt.value = 2.4 * smooth(0.02, 0.4, z);
   }
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -456,6 +569,17 @@ gl_Position = projectionMatrix * mvPosition;`);
     renderer.clear();
     renderer.render(backdrop, flat);
     renderer.render(scene, cam);
+    if (rayUni.uAmt.value > 0) {
+      // shafts: the bright sky with the boat in black, smeared toward the sun, added on top
+      renderer.setRenderTarget(occRT); renderer.setClearColor(0x000000, 1); renderer.clear();
+      renderer.render(srcScene, flat);
+      mirror.visible = false; for (const o of occluders) o[0].material = o[2];
+      renderer.render(scene, cam);
+      mirror.visible = true; for (const o of occluders) o[0].material = o[1];
+      renderer.setRenderTarget(rayRT); renderer.render(blurScene, flat);
+      renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0);
+      renderer.render(addScene, flat);
+    }
     const moving = Math.abs(target - progress) > 1e-4;
     if (visible && !document.hidden && (!reduce || moving)) raf = requestAnimationFrame(frame);
   }
@@ -468,7 +592,8 @@ gl_Position = projectionMatrix * mvPosition;`);
   return {
     loaded,
     // horizon (0..1 from the bottom); planet centre (0..1, y up) and radius (screen heights); ribbon x; boat x (0..1)
-    place(h, pl, rx, bxs) { hz = h; uni.uHz.value = h; uni.uPlanet.value.set(...pl); uni.uRib.value = rx; boatX = bxs; size(); restBoat(); aimSun(); kick(); },
+    // and the sun's azimuth and elevation (rad)
+    place(h, pl, rx, bxs, sn) { hz = h; uni.uHz.value = h; uni.uPlanet.value.set(...pl); uni.uRib.value = rx; boatX = bxs; uni.uSun.value.set(...sn); size(); restBoat(); aimSun(); kick(); },
     // scroll progress through the voyage, 0..1
     scroll(p) { target = Math.min(1, Math.max(0, p)); kick(); },
   };
