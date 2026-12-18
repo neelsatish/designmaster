@@ -6,6 +6,8 @@
 .helix { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
 .h-card { position: absolute; left: 0; top: 0; transform-style: preserve-3d; cursor: pointer; }
 .h-card { display: block; }
+/* out of the tab order (the caption and index carry keyboard use); focus returns here after a piece closes, without a box ring around the tilted card */
+.h-card:focus, .o-tile:focus { outline: none; }
 .h-card .face, .h-card .back { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; backface-visibility: hidden; background: var(--surface, #1c1c1c) center / cover no-repeat; }
 .h-card .face { box-shadow: 0 0 0 1px rgba(209, 207, 192, 0.08); }
 .h-card .face::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }

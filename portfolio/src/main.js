@@ -144,8 +144,16 @@ $$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { 
   }
 })();
 // clicking a band or a card grows its picture into the project page: remember where it was
-let fromRect = null;
-$$('.card, .band').forEach((c) => c.addEventListener('click', () => { fromRect = $('.card-art, .band-art', c).getBoundingClientRect(); }));
+// The helix cards and orb tiles are built later, so one listener on the document catches them all.
+// origin = the card a piece was picked out of: closing flies the page back into it, at the same scroll spot.
+let fromRect = null, origin = null;
+const artOf = (el) => $('.card-art, .band-art', el) || el;
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('.card, .band, .h-card, .o-tile');
+  if (!el || openId) return;
+  fromRect = artOf(el).getBoundingClientRect();
+  origin = { el, id: (el.getAttribute('href') || '').slice(1), y: scrollY };
+}, true);
 
 /* ---------------- detail ---------------- */
 const detail = $('.detail'), panel = $('.panel');
@@ -170,7 +178,14 @@ function fillDetail(p) {
     (p.repo ? `<a class="btn solid" href="${esc(p.repo)}" target="_blank" rel="noopener">View code on GitHub</a>` : '') +
     (next !== p ? `<a class="btn link" href="#${next.id}">Next: ${esc(next.title)} ${arrow}</a>` : '');
 }
+// where the panel must sit so its picture lands exactly on rect r (panel scales from its top-left corner)
+function onto(r) {
+  const to = $('.panel-art').getBoundingClientRect(), pr = panel.getBoundingClientRect(), s = r.width / to.width;
+  return { s, t: `translate(${r.left - pr.left - (to.left - pr.left) * s}px, ${r.top - pr.top - (to.top - pr.top) * s}px) scale(${s})` };
+}
+let closing = null;
 function openDetail(p) {
+  if (closing) { closing.cancel(); closing = null; detail.classList.remove('out'); }
   if (openId === p.id) return;
   if (!openId) lastFocus = document.activeElement;
   openId = p.id;
@@ -182,11 +197,10 @@ function openDetail(p) {
   detail.classList.remove('in', 'grow'); void detail.offsetWidth;
   if (fromRect && !reduce) {
     // grow from the card: the panel starts scaled so its picture sits exactly on the card's, then opens out
-    const to = $('.panel-art').getBoundingClientRect(), pr = panel.getBoundingClientRect();
-    const s = fromRect.width / to.width;
+    const { s, t } = onto(fromRect);
     detail.classList.add('grow');
     panel.animate([
-      { transform: `translate(${fromRect.left - pr.left}px, ${fromRect.top - pr.top}px) scale(${s})`, borderRadius: `${10 / s}px` },
+      { transform: t, borderRadius: `${10 / s}px` },
       { transform: 'none', borderRadius: '14px' },
     ], { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   } else detail.classList.add('in');
@@ -196,18 +210,41 @@ function openDetail(p) {
 }
 function closeDetail() {
   if (!openId) return;
-  const p = projects.find((x) => x.id === openId);
-  openId = null;
-  detail.hidden = true;
-  document.body.classList.remove('locked');
-  contours.stop();
-  running?.stop(); running = null;
-  const card = $(`.card[href="#${p.id}"]`);
-  (card || lastFocus)?.focus({ preventScroll: true });
-  announce(`${p.title} closed.`);
+  const p = projects.find((x) => x.id === openId), o = origin;
+  openId = null; origin = null;
+  if (o && Math.abs(scrollY - o.y) > 1) scrollTo({ top: o.y, behavior: 'instant' });
+  const done = () => {
+    closing = null;
+    detail.hidden = true;
+    detail.classList.remove('out');
+    document.body.classList.remove('locked');
+    contours.stop();
+    running?.stop(); running = null;
+    const back = o && document.contains(o.el) ? o.el : $(`.card[href="#${p.id}"]`);
+    (back || lastFocus)?.focus({ preventScroll: true });
+    announce(`${p.title} closed.`);
+  };
+  // picked out of a card that is still on screen: fly the page back down into it
+  const r = o && o.id === p.id && !reduce && document.contains(o.el) ? artOf(o.el).getBoundingClientRect() : null;
+  if (!r || r.width < 4 || r.bottom < 0 || r.top > innerHeight) return done();
+  panel.getAnimations().forEach((a) => a.cancel());
+  const { s, t } = onto(r);
+  detail.classList.remove('in', 'grow');
+  detail.classList.add('out');
+  closing = panel.animate([
+    { transform: 'none', borderRadius: '14px', opacity: 1 },
+    { transform: t, borderRadius: `${10 / s}px`, opacity: 1, offset: 0.82 },
+    { transform: t, borderRadius: `${10 / s}px`, opacity: 0 },
+  ], { duration: 480, easing: 'cubic-bezier(0.55, 0, 0.2, 1)', fill: 'forwards' });
+  const a = closing;
+  a.finished.then(() => { if (closing === a) { done(); a.cancel(); } }, () => {});
 }
-// closing goes back to the piece's area in the index
-const closeTo = () => { const p = projects.find((x) => x.id === openId); go(p ? p.area : ''); };
+// closing goes back to where the piece was picked from; a piece opened by link goes to its area in the index
+const closeTo = () => {
+  if (closing) return;
+  const p = projects.find((x) => x.id === openId);
+  go(origin ? '' : p ? p.area : '');
+};
 $('.close', panel).addEventListener('click', closeTo);
 $('.detail-scrim').addEventListener('click', closeTo);
 
@@ -275,6 +312,34 @@ function trapFocus(e, box) {
   const first = f[0], last = f[f.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+/* ---------------- view rail ----------------
+   The voyage, the spiral, the bands, the index and the orb are five arrangements of the same pieces.
+   The rail names the one you are in and jumps between them.                                         */
+{
+  const rail = $('.views'), btns = $$('button', rail);
+  const stops = [$('.voyage'), $('.sec-intro'), $('.bands'), $('#index'), $('.orb')];
+  const top = (el, i) => (i ? el.getBoundingClientRect().top + scrollY - 64 : 0);
+  let cur = -1;
+  const mark = () => {
+    const y = scrollY + innerHeight * 0.45;
+    let i = 0;
+    stops.forEach((el, k) => { if (k && top(el, k) + 64 <= y) i = k; });
+    if (i === cur) return;
+    cur = i;
+    btns.forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+    // out on the water the HUD belongs to the voyage; the rail shows once you are among the work
+    rail.classList.toggle('on', i > 0);
+    rail.toggleAttribute('inert', i === 0);
+  };
+  btns.forEach((b, k) => b.addEventListener('click', () => {
+    scrollTo({ top: top(stops[k], k), behavior: reduce ? 'auto' : 'smooth' });
+    if (k === 1) $('.sec-intro h2').focus({ preventScroll: true });
+  }));
+  addEventListener('scroll', mark, { passive: true });
+  addEventListener('resize', mark);
+  mark();
 }
 
 document.documentElement.classList.add('ready'); // starts the hero entrance (CSS)
