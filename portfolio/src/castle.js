@@ -195,7 +195,8 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
   const moon = new THREE.DirectionalLight(0x8fa8d8, 0.45); moon.position.set(6, 10, -3); scene.add(moon);
 
   // ---- textures (Poly Haven, crunched to 128 px)
-  const tl = new THREE.TextureLoader();
+  const lm = new THREE.LoadingManager(), tl = new THREE.TextureLoader(lm);
+  const texDone = new Promise((done) => { lm.onLoad = done; lm.onError = done; });
   const tex = (n, rep) => {
     const t = tl.load(new URL(`./castle/${n}.webp`, document.baseURI).href, () => kick());
     t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -374,7 +375,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     const fm = new THREE.Mesh(new THREE.PlaneGeometry(0.6 * s, 1.0 * s), new THREE.MeshBasicMaterial({ map: ft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     fm.position.set(x, y + 0.5 * s, z); fm.userData.keep = true; par.add(fm); fires.push([fm, ph]);
   };
-  for (const [x, z, s, ph] of [[0, 0, 1.7, 0], [-0.35, 0.2, 1.2, 3], [0.38, -0.15, 1.25, 5], [0.1, 0.35, 1.0, 2], [-0.15, -0.35, 1.05, 6]]) flame(pit, x, 0.15, z, s, ph);
+  for (const [x, z, s, ph] of [[0, 0, 1.3, 0], [-0.35, 0.2, 1.05, 3], [0.38, -0.15, 1.1, 5], [0.1, 0.35, 0.9, 2], [-0.15, -0.35, 0.95, 6]]) flame(pit, x, 0.15, z, s, ph);
   const fireLight = new THREE.PointLight(0xff9a40, 26, 0, 1.6); fireLight.position.set(0, 1.4, 0); pit.add(fireLight);
   // embers rise off it
   const EMB = 18, embPos = new Float32Array(EMB * 3), embV = [];
@@ -513,29 +514,93 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     inst(g, bookGeo, lam({ color: 0xffffff }), items, cols);
   };
 
-  // two suits of armour on the dais (one is a secret), built facing +z
-  function knight() {
-    const k = new THREE.Group();
-    bx(k, 0.7, 0.2, 0.6, trimM, 0, 0.1, 0);
+  // two suits of armour on the dais (one is a secret)
+  // a round shield: painted planks in two stripe colours (a pattern per shield), an iron rim and boss; faces +z
+  const shieldPat = ['halves', 'quarters', 'ring', 'cross'];
+  function shieldTex(a, b, pat) {
+    const [c, x] = canvas2d(32, 32);
+    x.fillStyle = a; x.fillRect(0, 0, 32, 32);
+    x.fillStyle = b;
+    if (pat === 'halves') x.fillRect(16, 0, 16, 32);
+    else if (pat === 'quarters') { x.fillRect(16, 0, 16, 16); x.fillRect(0, 16, 16, 16); }
+    else if (pat === 'ring') { x.beginPath(); x.arc(16, 16, 12, 0, 7); x.fill(); x.fillStyle = a; x.beginPath(); x.arc(16, 16, 8, 0, 7); x.fill(); }
+    else { x.fillRect(13, 0, 6, 32); x.fillRect(0, 13, 32, 6); }
+    x.fillStyle = 'rgba(0,0,0,0.22)'; for (let i = 4; i < 32; i += 5) x.fillRect(i, 0, 1, 32);   // plank seams
+    wear(x, 32, 32, 70, 0.2);
+    x.globalCompositeOperation = 'destination-in'; x.beginPath(); x.arc(16, 16, 15.5, 0, 7); x.fill();
+    x.globalCompositeOperation = 'source-over'; x.strokeStyle = '#2a2622'; x.lineWidth = 2; x.beginPath(); x.arc(16, 16, 14.5, 0, 7); x.stroke();
+    return pixTex(c);
+  }
+  const shieldMats = STRIPES.map((a, i) => lam({ map: shieldTex(a, i % 2 ? '#d8ccb0' : STRIPES[(i + 2) % 4], shieldPat[i]) }));
+  const discGeo = new THREE.CircleGeometry(1, 14), rimGeo = new THREE.CylinderGeometry(1, 1, 0.06, 14, 1, true), bossGeo = new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+  const ironSide = phong({ color: 0x2a2622, specular: 0x806040, shininess: 24, side: THREE.DoubleSide });
+  function roundShield(par, x, y, z, ry, i, r = 0.38) {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; g.scale.setScalar(r); par.add(g);
+    const face = new THREE.Mesh(discGeo, shieldMats[i % 4]); face.position.z = 0.06; g.add(face);
+    const back = new THREE.Mesh(discGeo, darkWoodM); back.rotation.y = Math.PI; g.add(back);
+    const rim = new THREE.Mesh(rimGeo, ironSide); rim.rotation.x = Math.PI / 2; rim.position.z = 0.03; g.add(rim);
+    const boss = new THREE.Mesh(bossGeo, steel); boss.rotation.x = Math.PI / 2; boss.position.z = 0.06; g.add(boss);
+    return g;
+  }
+  // a tapered round bar from a to b
+  const rod = (par, a, b, r0, r1, mt, n = 8) => {
+    const A = V(...a), B = V(...b), d = B.clone().sub(A), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, n), mt);
+    m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(UP, d.normalize()); par.add(m); return m;
+  };
+  const ball = (par, r, mt, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mt); m.position.set(x, y, z); m.scale.set(sx, sy, sz); par.add(m); return m; };
+  // a cuirass: a lathe turned from a chest profile, flattened front to back
+  const cuirassGeo = (() => { const g = new THREE.LatheGeometry([[0.2, 0], [0.22, 0.08], [0.27, 0.26], [0.28, 0.4], [0.24, 0.5], [0.14, 0.56]].map(([r, y]) => new THREE.Vector2(r, y)), 12); g.scale(1, 1, 0.72); return g; })();
+  const leather = lam({ color: 0x4a2e1a }), black = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  // a suit of plate on a stand, both hands resting on a greatsword, a tabard and cape in a stripe colour; faces +z
+  function knight(col = '#cc2434') {
+    const k = new THREE.Group(), cloth = lam({ color: new THREE.Color(col).multiplyScalar(0.8), side: THREE.DoubleSide });
+    bx(k, 0.76, 0.16, 0.62, trimM, 0, 0.08, 0); bx(k, 0.66, 0.06, 0.52, darkWoodM, 0, 0.19, 0);
+    const Y0 = 0.22;
     for (const s of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.85, 6), steel); leg.position.set(s * 0.13, 0.65, 0); k.add(leg);
-      bx(k, 0.16, 0.1, 0.28, steelDark, s * 0.13, 0.25, 0.04);
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.62, 6), steel); arm.position.set(s * 0.34, 1.35, 0.02); arm.rotation.z = s * 0.12; k.add(arm);
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), steel); pauldron.position.set(s * 0.3, 1.66, 0); k.add(pauldron);
-      bx(k, 0.1, 0.12, 0.1, steelDark, s * 0.37, 1.0, 0.04);
+      const x = s * 0.12;
+      bx(k, 0.13, 0.07, 0.24, steelDark, x, Y0 + 0.035, 0.05); rod(k, [x, Y0 + 0.03, 0.17], [x, Y0 + 0.02, 0.24], 0.04, 0.01, steelDark, 5);  // sabaton
+      rod(k, [x, Y0 + 0.06, 0], [x, Y0 + 0.46, 0], 0.062, 0.075, steel);              // greave
+      ball(k, 0.078, steel, x, Y0 + 0.5, 0.02, 1, 1, 1.1);                             // knee cop
+      bx(k, 0.03, 0.1, 0.08, steel, x + s * 0.07, Y0 + 0.5, 0.02);                     // its wing
+      rod(k, [x, Y0 + 0.54, 0], [s * 0.13, Y0 + 0.92, 0], 0.08, 0.098, steel);         // cuisse
+      // the arm: pauldron, rerebrace, couter, vambrace, gauntlet on the pommel
+      const sh = [s * 0.3, 1.68, 0], el = [s * 0.3, 1.36, 0.1], wr = [s * 0.1, 1.17, 0.28];
+      ball(k, 0.135, steel, sh[0] + s * 0.02, sh[1] + 0.02, 0, 1.15, 0.8, 1);
+      for (const [dy, r] of [[-0.08, 0.13], [-0.14, 0.12]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.01, 0.05, 10, 1, true), ironSide); l.position.set(sh[0] + s * 0.03, sh[1] + dy, 0); k.add(l); }
+      rod(k, sh, el, 0.058, 0.05, steel); ball(k, 0.065, steel, ...el); rod(k, el, wr, 0.05, 0.042, steel);
+      bx(k, 0.09, 0.07, 0.1, steelDark, wr[0] - s * 0.02, wr[1] - 0.02, wr[2] + 0.02);
     }
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.27, 0.3, 7), steelDark); skirt.position.y = 1.13; k.add(skirt);
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.6, 7), steel); torso.position.y = 1.55; k.add(torso);
-    const head = new THREE.Group(); head.position.y = 2.0; k.add(head);
-    head.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.32, 7), steel));
-    const top = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2), steel); top.position.y = 0.16; head.add(top);
-    bx(head, 0.22, 0.03, 0.04, new THREE.MeshBasicMaterial({ color: 0x050505 }), 0, 0.03, 0.15);
-    const plume = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 4), lam({ color: 0xcc2434 })); plume.position.set(0, 0.38, -0.04); plume.rotation.x = -0.4; head.add(plume);
-    bx(k, 0.05, 1.1, 0.02, steel, 0, 0.85, 0.32); bx(k, 0.32, 0.04, 0.04, steelDark, 0, 1.42, 0.32);
+    // waist: faulds in bands, two tassets, a belt with a gold buckle, and the tabard
+    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.21 + i * 0.012, 0.225 + i * 0.012, 0.07, 12, 1, true), ironSide); f.position.y = 1.26 - i * 0.065; f.scale.z = 0.75; k.add(f); }
+    for (const s of [-1, 1]) { const t = bx(k, 0.15, 0.2, 0.03, steel, s * 0.12, 1.03, 0.17); t.rotation.set(-0.15, 0, s * 0.08); }
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.045, 12, 1, true), leather); belt.position.y = 1.3; belt.scale.z = 0.75; k.add(belt);
+    bx(k, 0.06, 0.05, 0.02, gold, 0, 1.3, 0.16);
+    const tab = plane(0.26, 0.56, lam({ map: bannerTex(col), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); tab.position.set(0, 0.99, 0.2); tab.rotation.x = -0.06; k.add(tab);
+    // torso: the cuirass with a ridge, a gorget, a cape behind
+    const cu = new THREE.Mesh(cuirassGeo, steel); cu.position.y = 1.3; k.add(cu);
+    rod(k, [0, 1.36, 0.2], [0, 1.78, 0.17], 0.012, 0.012, steelDark, 4);
+    const gor = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.1, 10), steel); gor.position.y = 1.88; k.add(gor);
+    const capeG = new THREE.PlaneGeometry(0.62, 1.45, 4, 3), cp = capeG.attributes.position;
+    for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i); cp.setZ(i, -Math.cos(x * 4) * 0.06 - (0.72 - y) * 0.12); cp.setX(i, x * (1 + (0.72 - y) * 0.35)); }
+    capeG.computeVertexNormals();
+    const cape = new THREE.Mesh(capeG, cloth); cape.position.set(0, 1.12, -0.21); k.add(cape);
+    // the greatsword, point down on the stand
+    bx(k, 0.055, 0.86, 0.012, steel, 0, Y0 + 0.47, 0.3); bx(k, 0.012, 0.86, 0.02, steelDark, 0, Y0 + 0.47, 0.3);
+    bx(k, 0.34, 0.035, 0.04, steelDark, 0, 1.1, 0.3); rod(k, [0, 1.12, 0.3], [0, 1.28, 0.3], 0.02, 0.02, leather, 5); ball(k, 0.035, gold, 0, 1.3, 0.3);
+    // the helm: a nordic great helm with a crest, eye slits and breaths, and a plume
+    const head = new THREE.Group(); head.position.y = 2.02; k.add(head);
+    head.add(new THREE.Mesh(new THREE.CylinderGeometry(0.148, 0.158, 0.3, 12), steel));
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.13, 12), steel); dome.position.y = 0.215; head.add(dome);
+    bx(head, 0.016, 0.16, 0.3, steelDark, 0, 0.21, 0);
+    for (const s of [-1, 1]) bx(head, 0.1, 0.022, 0.03, black, s * 0.06, 0.04, 0.146);
+    bx(head, 0.03, 0.2, 0.02, steelDark, 0, -0.02, 0.155);
+    for (let i = 0; i < 6; i++) bx(head, 0.012, 0.012, 0.02, black, (i % 3 - 1) * 0.04, -0.08 - Math.floor(i / 3) * 0.035, 0.151);
+    rod(head, [0, 0.27, -0.02], [0, 0.48, -0.16], 0.04, 0.015, cloth, 5);
     k.userData.head = head; k.userData.keep = true;
     return k;
   }
-  const knights = [knight(), knight()];
+  const knights = [knight('#cc2434'), knight('#2c4c7c')];
   knights.forEach((k, i) => { k.position.set(i ? 4.0 : -4.0, 0.6, DZ + 0.7); k.rotation.y = Math.PI + (i ? 0.35 : -0.35); hall.add(k); });
 
   // ---- the corridor: stone, cobbles, a runner, beams on stone pilasters, lanterns between the doors, and on into the dark
@@ -551,7 +616,13 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     for (const s of [-1, 1]) bx(cor, 0.34, COR_H - 0.3, 0.2, archM, x, (COR_H - 0.3) / 2, s * (COR_W - 0.1));
   }
   rug(cor, 1.0, COR_LEN - 8, COR_X0 - 0.1 - (COR_LEN - 8) / 2, 0, 0, Math.PI / 2);
-  const far = plane(COR_W * 2, COR_H, lam({ color: 0x050302 })); far.position.set(COR_X0 - COR_LEN, COR_H / 2, 0); far.rotation.y = Math.PI / 2; cor.add(far);
+  const far = plane(COR_W * 2, COR_H, stone(COR_W * 2, COR_H, 0x6a6460)); far.position.set(COR_X0 - COR_LEN, COR_H / 2, 0); far.rotation.y = Math.PI / 2; cor.add(far);
+  // the end: an iron portcullis, shut, and a cold glimmer beyond it where something waits
+  const GATE_X = COR_X0 - COR_LEN + 3.4;
+  for (let z = -COR_W + 0.14; z < COR_W; z += 0.28) { bx(cor, 0.05, COR_H, 0.05, iron, GATE_X, COR_H / 2, z); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 4), iron); sp.rotation.x = Math.PI; sp.position.set(GATE_X, 0.02, z); cor.add(sp); }
+  for (let y = 0.45; y < COR_H; y += 0.5) bx(cor, 0.05, 0.06, COR_W * 2, iron, GATE_X, y, 0);
+  for (const s of [-1, 1]) bx(cor, 0.4, COR_H, 0.3, archM, GATE_X + 0.25, COR_H / 2, s * (COR_W - 0.15));
+  const beyond = new THREE.PointLight(0x5a74a8, 2.2, 0, 1.6); beyond.position.set(COR_X0 - COR_LEN + 0.8, 2.4, -0.6); cor.add(beyond);
   const webM = lam({ map: webTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
   for (const x of [COR_X0 - COR_LEN + 2, COR_X0 - COR_LEN + 7, COR_X0 - COR_LEN + 13]) for (const s of [-1, 1]) {
     const w = plane(0.9, 0.9, webM); w.position.set(x, COR_H - 0.32, s * (COR_W - 0.32)); w.rotation.set(0, s > 0 ? Math.PI / 4 * 3 : Math.PI / 4, 0); w.rotateX(-0.6); cor.add(w);
@@ -700,7 +771,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     // shields and lanterns on the pillars, on the faces toward the tables
     pillars.forEach(([x, z, s], i) => {
       const fx = x - s * 0.36;
-      if (i % 2 === 0) prop('kite_shield', 0.95, [x - s * 0.4, 1.35, z], -s * Math.PI / 2)?.rotateX(-0.1);
+      if (i % 2 === 0) roundShield(hall, x - s * 0.36, 1.75, z, -s * Math.PI / 2, i, 0.42);
       const lz = z + (i % 2 ? 0 : 0.0), ly = 2.55;
       bx(hall, 0.36, 0.05, 0.05, iron, x - s * 0.5, ly + 0.5, lz);
       lanHall.push([x - s * 0.66, ly, lz]);
@@ -719,7 +790,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     sack(hall, -6.2, -10.3); sack(hall, -6.6, -9.7, 0.85); sack(hall, -5.9, -9.5, 0.75);
     prop('wooden_crate_02', 0.46, [-7.3, 0, -9.2], Math.PI / 2);
     rack(hall, -HW + 0.05, -6, Math.PI / 2);
-    prop('kite_shield', 0.9, [-HW + 0.1, 2.0, -7.4], Math.PI / 2);
+    roundShield(hall, -HW + 0.08, 2.1, -7.4, Math.PI / 2, 1, 0.45);
     const shelfW = prop('wooden_bookshelf_worn', 2.05, [-HW + 0.35, 0, 0.9], Math.PI / 2); if (shelfW) books(shelfW, 1.37, 2.05, rng(3));
     prop('WoodenTable_03', 0.83, [-HW + 0.32, 0, 2.6], Math.PI / 2);
     prop('horse_statue_01', 0.32, [-HW + 0.35, 0.83, 2.2], Math.PI / 2);
@@ -735,7 +806,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     sack(hall, 6.4, -10.2); sack(hall, 7.1, -9.6, 0.9);
     prop('wooden_bucket_01', 0.42, [6.2, 0, -9.3], 0);
     prop('painted_wooden_bench', 0.9, [HW - 0.35, 0, -6], -Math.PI / 2);
-    prop('kite_shield', 0.9, [HW - 0.1, 2.0, -6], -Math.PI / 2);
+    roundShield(hall, HW - 0.08, 2.0, -6, -Math.PI / 2, 2, 0.45);
     for (const z of [-3.2, -1.7]) { const sh = prop('wooden_bookshelf_worn', 2.05, [HW - 0.35, 0, z], -Math.PI / 2); if (sh) books(sh, 1.37, 2.05, rng(Math.round(z * 10))); }
     rack(hall, HW - 0.05, 2, -Math.PI / 2);
     many('wine_barrel_01', 0.95, [[W(1), 0, 3.4, 0.2], [W(1) - 0.85, 0, 3.6, 1.4]]);
@@ -756,7 +827,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
     doors.forEach((d, i) => {
       const s = -d.side, x = d.x, wz = s * (COR_W - 0.02), ry = s > 0 ? Math.PI : 0;   // ry turns a +z-facing thing to face the corridor
       switch (i % 8) {
-        case 0: case 7: { const k = knight(); k.position.set(x, 0, s * (COR_W - 0.4)); k.rotation.y = ry; cor.add(k); knights.push(k); break; }
+        case 0: case 7: { const k = knight(STRIPES[i % 4]); k.position.set(x, 0, s * (COR_W - 0.4)); k.rotation.y = ry; cor.add(k); knights.push(k); break; }
         case 1: { const b = plane(0.9, 1.9, lam({ map: bannerTex(STRIPES[i % 4]), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); b.position.set(x, 2.15, wz - s * 0.03); b.rotation.y = ry; b.userData.sway = i; b.userData.keep = true; cor.add(b); banners.push(b); prop('painted_wooden_bench', 0.85, [x, 0, s * (COR_W - 0.32)], ry, cor); break; }
         case 2: { prop('WoodenTable_03', 0.83, [x, 0, s * (COR_W - 0.3)], ry, cor); prop('horse_statue_01', 0.3, [x - 0.3, 0.83, s * (COR_W - 0.3)], ry, cor); glowAt(cor, x + 0.3, 0.83 + 0.25, s * (COR_W - 0.3), 0.5); inst(cor, new THREE.CylinderGeometry(0.03, 0.035, 0.2, 6), candleM, [[x + 0.3, 0.93, s * (COR_W - 0.3)]]); break; }
         case 3: rack(cor, x, wz, ry); break;
@@ -766,7 +837,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
         default: break;
       }
       // a shield beside every door
-      prop('kite_shield', 0.7, [x - 1.15, 1.6, d.side * (COR_W - 0.05)], d.side > 0 ? Math.PI : 0, cor);
+      roundShield(cor, x - 1.15, 1.65, d.side * (COR_W - 0.04), d.side > 0 ? Math.PI : 0, i, 0.36);
     });
     rat = prop('street_rat', 0.12, [0, 0, 0], 0, scene); if (rat) rat.visible = false;
     for (let x = COR_X0 - 2.3, i = 0; x > COR_X0 - COR_LEN + 6; x -= DOOR_GAP, i++) {
@@ -783,7 +854,7 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
   const lamps = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffb468, 5, 0, 1.9); scene.add(l); return l; });
 
   // the eyes at the dark end of the corridor (a secret)
-  const eyes = new THREE.Group(); eyes.userData.keep = true; eyes.position.set(COR_X0 - COR_LEN + 3, 1.3, 0.4); cor.add(eyes);
+  const eyes = new THREE.Group(); eyes.userData.keep = true; eyes.position.set(COR_X0 - COR_LEN + 1.8, 1.3, 0.4); cor.add(eyes);
   const eyeM = new THREE.MeshBasicMaterial({ color: 0xffc040, fog: false });
   for (const s of [-1, 1]) { const e = box(0.06, 0.03, 0.01, eyeM); e.position.set(0, 0, s * 0.09); e.rotation.y = Math.PI / 2; eyes.add(e); }
 
@@ -946,6 +1017,8 @@ export async function createCastle(canvas, { doors: list = [], onSecret } = {}) 
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); }).observe(canvas);
   document.addEventListener('visibilitychange', kick);
   addEventListener('resize', kick);
+  // the canvas fades in once the props and textures are in, so nobody sees a black hall
+  Promise.race([Promise.all([loaded, texDone]), new Promise((r) => setTimeout(r, 9000))]).then(() => { canvas.classList.add('lit'); kick(); });
   document.fonts?.ready.then(() => { doors.forEach((d) => { const s = d.g.children.find((o) => o.geometry?.parameters?.height === 0.36); if (s) { s.material.map = signTex(d.p); s.material.needsUpdate = true; } }); kick(); });
   kick();
 
