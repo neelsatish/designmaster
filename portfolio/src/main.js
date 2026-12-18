@@ -9,7 +9,6 @@ import { artFor } from './art.js';
 import { live, still } from './pieces.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
-import { createScene } from './scene.js';
 import { createContours } from './contours.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -25,21 +24,40 @@ const areaOf = (p) => areas.find((a) => a.id === p.area);
 const stars = createStars($('.starfield'));
 const chart = buildChart($('.chart'), areas);
 // the scene: the horizon sits a little above the title, and the planet glows in the sky above it
-const wrap = $('.hero-wrap'), scene = createScene($('.scene'));
+const wrap = $('.hero-wrap'), voyageEl = $('.voyage'), sky = $('.sky');
+let voyage = null;
 const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
+let placed = null;
 function placeScene() {
   const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
   const hy = Math.max(160, h.top - w.top - (wide.matches ? 48 : 30)); // the horizon, in px from the top of the hero
-  // a huge planet far off: its lower part sinks behind the horizon, and the mist (scene.js) softens it
+  // a huge planet far off: its lower part sinks behind the horizon, and the mist softens it
   const r = wide.matches ? Math.min(hy * 0.56, w.width * 0.15) : Math.min(hy * 0.5, w.width * 0.3);
   const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy - r * 0.38;
-  fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2}px`; fig.style.top = `${cy - size / 2}px`;
+  // the sky layer reaches a quarter of the width past each side
+  fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2 + w.width * 0.25}px`; fig.style.top = `${cy - size / 2}px`;
   wrap.style.setProperty('--hz', `${hy}px`);
   stars?.horizon(1 - hy / w.height);
-  // the ribbon falls to the left of the planet's rings
+  // the ribbon falls to the left of the planet's rings; the boat floats out in the planet's path of light
   const rx = wide.matches ? Math.max(0.24, (cx - r * 2.7) / w.width) : 0.2;
-  scene?.place(1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx);
+  placed = [1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, wide.matches ? 0.74 : 0.7];
+  voyage?.place(...placed);
 }
+// scrolling through the voyage section flies the camera; the copy fades as it leaves, and the end fades into the page
+const copy = $('.hero');
+function onScroll() {
+  const r = voyageEl.getBoundingClientRect(), travel = r.height - wrap.offsetHeight;
+  const p = Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
+  voyage?.scroll(p);
+  const c = 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.16));
+  wrap.style.setProperty('--copy', c.toFixed(3));
+  copy.toggleAttribute('inert', c < 0.5);
+  wrap.style.setProperty('--end', Math.min(1, Math.max(0, (p - 0.93) / 0.07)).toFixed(3));
+}
+addEventListener('scroll', onScroll, { passive: true });
+import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
+  onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
+})).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
 if (!reduce) addEventListener('pointermove', (e) => {
