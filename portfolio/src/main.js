@@ -24,22 +24,21 @@ const areaOf = (p) => areas.find((a) => a.id === p.area);
 /* ---------------- hero: legend and chart ---------------- */
 const stars = createStars($('.starfield'));
 const chart = buildChart($('.chart'), areas);
-// the scene: the horizon sits a little above the title, the planet glows in the sky above it, and on wide screens a figure
-// wades out in the planet's path of light, clear of the text
+// the scene: the horizon sits a little above the title, and the planet glows in the sky above it
 const wrap = $('.hero-wrap'), scene = createScene($('.scene'));
 const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
 function placeScene() {
   const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
   const hy = Math.max(160, h.top - w.top - (wide.matches ? 48 : 30)); // the horizon, in px from the top of the hero
-  const r = wide.matches ? Math.min(hy * 0.27, w.width * 0.075) : Math.min(hy * 0.25, w.width * 0.15);
-  const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy * 0.47;
+  // a huge planet far off: its lower part sinks behind the horizon, and the mist (scene.js) softens it
+  const r = wide.matches ? Math.min(hy * 0.56, w.width * 0.15) : Math.min(hy * 0.5, w.width * 0.3);
+  const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy - r * 0.38;
   fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2}px`; fig.style.top = `${cy - size / 2}px`;
   wrap.style.setProperty('--hz', `${hy}px`);
   stars?.horizon(1 - hy / w.height);
-  // the ribbon falls to the left of the planet
-  const rx = wide.matches ? (cx - r * 3.4) / w.width : 0.26;
-  const figure = wide.matches ? [cx / w.width - 0.015, 0.25, 0.066] : [0, 0, 0];
-  scene?.place(1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, figure);
+  // the ribbon falls to the left of the planet's rings
+  const rx = wide.matches ? Math.max(0.24, (cx - r * 2.7) / w.width) : 0.2;
+  scene?.place(1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx);
 }
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
