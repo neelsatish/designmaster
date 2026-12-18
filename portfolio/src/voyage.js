@@ -7,11 +7,10 @@
 //   On deck: a table and a laptop showing the work.
 // - Scrolling flies the camera out to the boat, then down into the laptop's screen, which fills the view at the end.
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
-// CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json, a glTF with its data inlined).
+// CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json: the GLB, base64-encoded).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SKY } from './sky.js';
 
@@ -305,9 +304,16 @@ export async function createVoyage(canvas, { onView } = {}) {
   const desk = deskSet();
   const wave = { value: 0 };   // time, for the reflection's ripple
   let model = null;
-  // (a self-contained .gltf, saved as .json so any static host serves it)
-  const loaded = fetch(new URL('./models/fishing-boat.json', document.baseURI).href).then((r) => r.text())
-    .then((text) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(text, '')).then((g) => {
+  // The model is a GLB, base64-encoded inside a .json file: the artifact host serves .json but not .glb, and its page
+  // policy blocks fetching data: URLs and WebAssembly decoders. So the GLB is decoded here and parsed whole (its
+  // geometry is quantized, not meshopt-compressed), and its textures load through <img> (TextureLoader), not fetch.
+  const imgTextures = (parser) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'img_textures' }; };
+  const loaded = fetch(new URL('./models/fishing-boat.json', document.baseURI).href).then((r) => r.json())
+    .then(({ glb }) => {
+      const bin = atob(glb), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new GLTFLoader().register(imgTextures).parseAsync(bytes.buffer, '');
+    }).then((g) => {
     model = g.scene;
     model.traverse((o) => {
       if (!o.isMesh) return;
