@@ -7,7 +7,7 @@
 //   On deck: a table and a laptop showing the work.
 // - Scrolling flies the camera out to the boat, then down into the laptop's screen, which fills the view at the end.
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
-// CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.glb).
+// CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json, a glTF with its data inlined).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -305,7 +305,9 @@ export async function createVoyage(canvas, { onView } = {}) {
   const desk = deskSet();
   const wave = { value: 0 };   // time, for the reflection's ripple
   let model = null;
-  const loaded = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./models/fishing-boat.glb', document.baseURI).href).then((g) => {
+  // (a self-contained .gltf, saved as .json so any static host serves it)
+  const loaded = fetch(new URL('./models/fishing-boat.json', document.baseURI).href).then((r) => r.text())
+    .then((text) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(text, '')).then((g) => {
     model = g.scene;
     model.traverse((o) => {
       if (!o.isMesh) return;
