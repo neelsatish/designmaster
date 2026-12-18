@@ -33,6 +33,7 @@ const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
 let placed = null;
 function placeScene() {
   const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
+  if (!w.width || !w.height) return;                      // hidden (in the castle): keep the last layout
   const hy = Math.max(160, h.top - w.top - (wide.matches ? 48 : 30)); // the horizon, in px from the top of the hero
   // a huge planet far off: its lower part sinks behind the horizon, and the mist softens it
   const r = wide.matches ? Math.min(hy * 0.56, w.width * 0.15) : Math.min(hy * 0.5, w.width * 0.3);
@@ -58,13 +59,11 @@ function onScroll() {
   const c = 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.16));
   wrap.style.setProperty('--copy', c.toFixed(3));
   copy.toggleAttribute('inert', c < 0.5);
-  end = Math.min(1, Math.max(0, (p - 0.965) / 0.035));
-  wrap.style.setProperty('--end', end.toFixed(3));
-  showYeah(framed && end < 0.3 && !warping);
+  showYeah(framed && !warping);
 }
-let end = 0, framed = false; // the scroll's end fade; whether the laptop is framed (voyage.js)
+let framed = false; // whether the laptop is framed (voyage.js)
 addEventListener('scroll', onScroll, { passive: true });
-// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps into the work
+// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps to the castle
 const yeah = $('.yeah');
 let warping = false;
 const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
@@ -72,17 +71,12 @@ showYeah(false);
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
   // the sky moves in whole PS1 pixels, so its pixels stay on the sea's grid
   onView({ dx, dy }) { const k = psxScale(); sky.style.setProperty('--sx', `${Math.round(dx / k) * k}px`); sky.style.setProperty('--sy', `${Math.round(dy / k) * k}px`); },
-  onFramed(on) { framed = on; showYeah(on && end < 0.3 && !warping); },
+  onFramed(on) { framed = on; showYeah(on && !warping); },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
   warping = true; showYeah(false);
-  const intro = $('.sec-intro');
-  const land = () => {
-    scrollTo({ top: intro.getBoundingClientRect().top + scrollY - 64, behavior: 'instant' });
-    intro.querySelector('h2').focus({ preventScroll: true });
-    voyage.back();
-  };
+  const land = () => go('castle');
   if (!reduce) voyage.dive(900 * (window.__WARP_SLOW || 1));
   const r = wrap.getBoundingClientRect();
   await warp($('.warp'), { from: [0.5, (r.top + r.height * 0.45) / innerHeight], land, reduce });
@@ -134,11 +128,14 @@ $('.bands').innerHTML = areas.map((a) => {
     <span class="band-label"><span class="code">${p.code} · ${esc(a.name)}</span><b>${esc(p.title)}</b><span class="kind">${esc(p.kind)} ${arrow}</span></span>
   </a>` : '';
 }).join('');
+// (the bands, the index, the spiral and the orb are parked for now: the castle shows the work. Parked parts start nothing.)
+const parked = (sel) => !!$(sel)?.classList.contains('parked');
 const minis = new Map();
 const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
-$$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false, band: true })); seen.observe(c); });
+if (!parked('.bands')) $$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false, band: true })); seen.observe(c); });
 // the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
 (async () => {
+  if (parked('#index')) return;
   for (const img of $$('.card-art img[data-piece]')) {
     const r = img.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     const url = await still(img.dataset.piece, Math.round(r.width * dpr) || 640, Math.round(r.height * dpr) || 400);
@@ -224,6 +221,7 @@ function closeDetail() {
     running?.stop(); running = null;
     const back = o && document.contains(o.el) ? o.el : $(`.card[href="#${p.id}"]`);
     (back || lastFocus)?.focus({ preventScroll: true });
+    if (inCastle) castle?.shut();                            // step back from the door, and it swings shut
     announce(`${p.title} closed.`);
   };
   // picked out of a card that is still on screen: fly the page back down into it
@@ -241,11 +239,10 @@ function closeDetail() {
   const a = closing;
   a.finished.then(() => { if (closing === a) { done(); a.cancel(); } }, () => {});
 }
-// closing goes back to where the piece was picked from; a piece opened by link goes to its area in the index
+// closing goes back to where the piece was picked from (in the castle, the corridor where you stood)
 const closeTo = () => {
   if (closing) return;
-  const p = projects.find((x) => x.id === openId);
-  go(origin ? '' : p ? p.area : '');
+  go(inCastle ? 'castle' : '');
 };
 $('.close', panel).addEventListener('click', closeTo);
 $('.detail-scrim').addEventListener('click', closeTo);
@@ -289,15 +286,91 @@ function go(id) {
 }
 function route() {
   const id = location.hash.slice(1);
+  if (id === 'castle') { closeDetail(); return enterCastle(); }
   const p = projects.find((x) => x.id === id);
   if (p) return openDetail(p);
   closeDetail();
+  if (inCastle && !id) { leaveCastle(backToLaptop); backToLaptop = false; return; }
   const target = areas.some((x) => x.id === id) || id === 'index' ? document.getElementById(id) : null;
   target?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
 }
 addEventListener('hashchange', route);
 $('[data-home]').addEventListener('click', (e) => {
   e.preventDefault(); closeAll(false); go(''); scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+});
+
+/* ---------------- the castle ----------------
+   "Yeah" (or #castle) swaps the voyage for the castle; scrolling walks it. Each door is a real link laid over the door
+   in the picture: picking it walks up to the door, opens it, and grows the piece's page out of the doorway.        */
+const castleEl = $('.castle'), doorBox = $('.castle-doors'), toast = $('.c-toast');
+let castle = null, castleLoading = null, inCastle = false, backToLaptop = false, entering = false;
+const doorEls = new Map(projects.map((p) => {
+  const a = document.createElement('a');
+  a.className = 'door'; a.href = `#${p.id}`; a.style.setProperty('--c', areaOf(p).accent);
+  a.setAttribute('aria-label', `${p.title}, ${areaOf(p).name}. Open the door`);
+  a.innerHTML = `<span class="door-tag"><span class="code">${p.code}</span><b>${esc(p.title)}</b></span>`;
+  a.addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (entering || openId || !castle) return;
+    entering = true;
+    origin = { el: a, id: p.id, y: scrollY };
+    await castle.enter(p.id);
+    fromRect = castle.rectOf(p.id) || a.getBoundingClientRect();
+    entering = false;
+    go(p.id);
+  });
+  doorBox.append(a);
+  return [p.id, a];
+}));
+function placeDoors(rects) {
+  for (const { id, rect, show } of rects) {
+    const a = doorEls.get(id);
+    a.classList.toggle('on', show);
+    a.toggleAttribute('inert', !show);
+    if (show) Object.assign(a.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.right - rect.left}px`, height: `${rect.bottom - rect.top}px` });
+  }
+}
+function onCastleScroll() {
+  if (!inCastle) return;
+  const r = castleEl.getBoundingClientRect(), travel = r.height - $('.castle-wrap').offsetHeight;
+  const p = Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
+  castle?.scroll(p);
+  castleEl.classList.toggle('walked', p > 0.03);
+}
+addEventListener('scroll', onCastleScroll, { passive: true });
+let toastTimer = 0;
+function secretFound(id, text, n) {
+  $('.c-secrets b').textContent = `${n}/4`;
+  toast.textContent = `${text} (${n} of 4 secrets)`;
+  toast.classList.add('on'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('on'), 4200);
+}
+function enterCastle() {
+  if (inCastle) return;
+  inCastle = true;
+  document.body.classList.add('in-castle');
+  scrollTo({ top: 0, behavior: 'instant' });
+  $('#castle-h').focus({ preventScroll: true });
+  castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
+    doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),
+    onSecret: secretFound,
+  })).then((c) => { castle = c; c?.onDoorRects(placeDoors); onCastleScroll(); });
+  onCastleScroll();
+}
+function leaveCastle(toLaptop) {
+  inCastle = false;
+  document.body.classList.remove('in-castle');
+  castle?.shut();
+  voyage?.back();
+  placeScene();
+  scrollTo({ top: toLaptop ? document.documentElement.scrollHeight : 0, behavior: 'instant' });
+  onScroll();
+}
+$('.c-back').addEventListener('click', async () => {
+  if (warping) return;
+  warping = true;
+  await warp($('.warp'), { from: [0.5, 0.5], land: () => { backToLaptop = true; go(''); }, reduce });
+  warping = false;
 });
 
 /* ---------------- keyboard ---------------- */

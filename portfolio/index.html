@@ -9,13 +9,13 @@
 <meta name="theme-color" content="#141414">
 </head>
 <body>
-<a class="skip" href="#index">Skip to the work</a>
+<a class="skip" href="#castle">Skip to the castle</a>
 
 <header class="bar">
   <a class="mark" href="#" data-home>Neel Satish</a>
   <p class="bar-meta">Catalogue of designed work, 2026</p>
   <nav class="bar-nav" aria-label="Site">
-    <a href="#index" class="navlink">Index</a>
+    <a href="#castle" class="navlink">Castle</a>
     <button class="btn all-btn" type="button" data-open-all aria-haspopup="dialog">All work <span class="num"></span></button>
   </nav>
 </header>
@@ -37,23 +37,23 @@
 </div>
   </section>
 
-  <header class="sec-intro">
+  <header class="sec-intro parked">
     <p class="sec-eyebrow">Selected work</p>
     <h2 tabindex="-1">Every piece, <em>on a spiral.</em></h2>
     <p class="sec-lead">Scroll and the spiral turns; the pieces ride it past you. Click one to open it.</p>
   </header>
-  <section class="helix-wrap" aria-label="Selected work, as a spiral">
+  <section class="helix-wrap parked" aria-label="Selected work, as a spiral">
     <div class="helix-stage">
       <div class="helix" aria-hidden="true"></div>
       <div class="helix-caption" aria-live="polite"><span class="hc-code"></span><b class="hc-title"></b><span class="hc-kind"></span></div>
     </div>
   </section>
 
-  <nav class="bands" aria-label="Featured work"></nav>
+  <nav class="bands parked" aria-label="Featured work"></nav>
 
-  <section id="index" class="index" aria-label="Index of work"></section>
+  <section id="index" class="index parked" aria-label="Index of work"></section>
 
-  <section class="orb" aria-label="All the work, around you">
+  <section class="orb parked" aria-label="All the work, around you">
     <div class="orb-stage" aria-hidden="true"><div class="orb-world"></div></div>
     <div class="orb-cta">
       <p class="orb-kicker">Eight pieces, four areas</p>
@@ -63,9 +63,23 @@
       </button>
     </div>
   </section>
+  <!-- the castle: "Yeah" warps you here (castle.js). Scrolling walks the hall and the corridor; each door is a piece. -->
+  <section class="castle" aria-labelledby="castle-h">
+    <div class="castle-wrap">
+      <canvas class="castle-gl" aria-hidden="true"></canvas>
+      <h2 id="castle-h" class="sr-only" tabindex="-1">The castle: walk the corridor and open a door to see a piece</h2>
+      <div class="castle-doors"></div>
+      <div class="castle-hud">
+        <button class="c-back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5M9 5.5 4.5 10 9 14.5"/></svg>Back to the boat</button>
+        <p class="c-secrets"><span>Secrets</span> <b>0/4</b></p>
+        <p class="c-hint">Scroll to walk</p>
+        <p class="c-toast" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
 </main>
 
-<nav class="views" aria-label="Ways to see the work">
+<nav class="views parked" aria-label="Ways to see the work">
   <ol>
     <li><button type="button" style="--v:var(--navy-hi)"><span>Voyage</span><i></i></button></li>
     <li><button type="button" style="--v:var(--gold)"><span>Spiral</span><i></i></button></li>
@@ -78,7 +92,7 @@
 <footer class="foot">
   <div class="stripes small" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <p>Neel Satish, 2026. About and contact are on the way.</p>
-  <p class="credit">Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0.</p>
+  <p class="credit">Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0. Castle props and textures: <a href="https://polyhaven.com/models" rel="noopener">Poly Haven</a>, CC0, cut down to PS1 size.</p>
 </footer>
 <canvas class="warp" aria-hidden="true"></canvas>
 

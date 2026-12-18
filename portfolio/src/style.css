@@ -350,3 +350,49 @@ svg { display: block; }
 .sec-intro em { font-family: var(--serif); font-style: italic; font-weight: 500; font-stretch: 100%; color: var(--muted); }
 .sec-lead { color: var(--muted); max-width: 52ch; line-height: 1.55; margin: 22px 0 0; }
 .sec-intro h2:focus { outline: none; }
+
+/* ---------- parked: the spiral, bands, index and orb wait while the castle shows the work ---------- */
+.parked { display: none !important; }
+
+/* ---------- the castle (castle.js): the page stops at the laptop until "Yeah" swaps the voyage for this ---------- */
+.castle { display: none; position: relative; height: 720svh; background: #0b0705; }
+.in-castle .castle { display: block; }
+.in-castle .voyage { display: none; }
+.foot { display: none; }
+.in-castle .foot { display: block; }
+.castle-wrap { position: sticky; top: 64px; height: calc(100svh - 64px); overflow: hidden; background: #0b0705; }
+.castle-gl { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
+.castle-doors { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.door { position: absolute; display: none; pointer-events: auto; border-radius: 2px; }
+.door.on { display: block; }
+.door:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+/* the door's name, like a PS1 game's prompt: a hard-edged box over the door */
+.door-tag {
+  position: absolute; left: 50%; top: 30%; transform: translate(-50%, 4px); display: grid; gap: 4px; justify-items: center;
+  padding: 8px 12px; white-space: nowrap; background: #0f1d3a; border: 2px solid var(--c); box-shadow: 3px 3px 0 #000;
+  font: 700 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink);
+  opacity: 0; transition: opacity 160ms ease, transform 200ms var(--ease-out); pointer-events: none;
+}
+.door-tag b { font-size: 14px; }
+.door-tag .code { color: var(--gold); }
+.door:is(:hover, :focus-visible) .door-tag { opacity: 1; transform: translate(-50%, 0); }
+.castle-hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; font: 700 12px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.castle-hud > * { position: absolute; margin: 0; }
+.c-back {
+  left: 16px; top: 16px; pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+  font: inherit; color: inherit; background: rgba(11, 7, 5, 0.78); border: 2px solid var(--gold); border-radius: 0; box-shadow: 3px 3px 0 #000; cursor: pointer;
+}
+.c-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.c-back:hover { background: var(--gold); color: #0b0705; }
+.c-secrets { right: 16px; top: 16px; padding: 10px 12px; background: rgba(11, 7, 5, 0.78); box-shadow: 3px 3px 0 #000; }
+.c-secrets span { color: var(--faint); }
+.c-secrets b { color: var(--gold); }
+.c-hint { left: 50%; bottom: 22px; transform: translateX(-50%); padding: 8px 12px; background: rgba(11, 7, 5, 0.7); transition: opacity 400ms ease; }
+.walked .c-hint { opacity: 0; }
+.c-toast {
+  left: 50%; bottom: 70px; width: min(520px, calc(100% - 32px)); transform: translate(-50%, 8px); padding: 14px 16px;
+  text-transform: none; letter-spacing: 0.02em; font-size: 14px; background: #0f1d3a; border: 2px solid var(--gold); box-shadow: 4px 4px 0 #000;
+  opacity: 0; transition: opacity 200ms ease, transform 260ms var(--ease-out);
+}
+.c-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-width: 760px) { .c-back span { display: none; } .c-hint { bottom: 16px; } }
