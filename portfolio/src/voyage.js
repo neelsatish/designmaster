@@ -10,6 +10,9 @@
 //   light scattering), so the boat's funnel, mast and rigging cut beams out of the haze.
 // - Scrolling flies the camera out to the boat, against the light, and up to the laptop, whose screen asks "Ready?". Its "Yeah"
 //   button (a real button laid over it by main.js) makes the camera fall into the screen while warp.js jumps to the work.
+// - Everything is drawn the way a PlayStation 1 game would have (psx.js): about 300 lines, hard pixels, 15-bit colour with
+//   an ordered dither, models that shiver on the pixel grid and textures that swim, small unfiltered textures, and a sea
+//   of flat-shaded facets.
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
 // CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json: the GLB, base64-encoded).
 
@@ -17,6 +20,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { laptopSet } from './laptop.js';
 import { SKY, SKY_URL, ENV_URL, SUN_U } from './sky.js';
+import { PSX, psxScale, fitPixels } from './psx.js';
+import { psxMat, crunch } from './psx3.js';
 
 const F = 1.1;            // focal length, in screen heights (the same as the old hero)
 const EYE = 3.0;          // the camera's height at rest (m)
@@ -49,6 +54,7 @@ const vec3 SUNC = vec3(1.0, 0.8, 0.52);      // the low sun
 vec3 gHz;                                    // the sky just above the horizon, in this pixel's direction
 const float F = 1.1;                         // focal length, in screen heights
 ${SKY}
+${PSX}
 
 float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
 vec2 h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n * 19.0)); }
@@ -70,6 +76,17 @@ float wind(vec2 q, float t){   // 0 glassy .. 1 ruffled, in broad drifting patch
 float seaH(vec2 q, float t, float detail){
   float c = fbm(q * vec2(0.22, 0.34) + vec2(t * 0.06, -t * 0.2)) * 0.75 + fbm(q * vec2(0.6, 0.9) - vec2(t * 0.1, t * 0.3)) * 0.25;
   return swell(q, t) + detail * (0.1 + 0.3 * wind(q, t)) * (c - 0.47);
+}
+
+// the sea as a PS1 would have built it: a grid of triangles (C m across) whose corners ride the swell, each one lit flat
+vec3 facetN(vec2 q, float t, float detail){
+  const float C = 3.2;
+  vec2 g = q / C, i = floor(g), f = fract(g);
+  vec2 a = i, b = f.x > f.y ? i + vec2(1.0, 0.0) : i + vec2(1.0, 1.0), c = f.x > f.y ? i + vec2(1.0, 1.0) : i + vec2(0.0, 1.0);
+  vec3 A = vec3(a.x * C, seaH(a * C, t, detail), a.y * C), B = vec3(b.x * C, seaH(b * C, t, detail), b.y * C), D = vec3(c.x * C, seaH(c * C, t, detail), c.y * C);
+  vec3 n = normalize(cross(D - A, B - A));
+  n = n.y < 0.0 ? -n : n;
+  return normalize(vec3(n.x * 2.2, n.y, n.z * 2.2));            // tipped further, so each facet catches its own light
 }
 
 // the ribbon falls out of the sky into the sea, turning over as it falls. x of its centre at height y:
@@ -146,6 +163,8 @@ void main(){
     float h = seaH(q, t, detail);
     float e = 0.06 + dist * 0.004;
     vec3 n = normalize(vec3(-(seaH(q + vec2(e, 0.0), t, detail) - h) / e, 1.0, -(seaH(q + vec2(0.0, e), t, detail) - h) / e));
+    // near the camera the facets show; far off they are smaller than a pixel and the smooth swell takes over
+    n = normalize(mix(n, facetN(q, t, 1.0 + 1.5 * detail), exp(-dist / 90.0)));
     float cv = clamp(dot(n, -rd), 0.0, 1.0);
     float fr = 0.02 + 0.98 * pow(1.0 - cv, 5.0);
     vec3 rf = reflect(rd, n);
@@ -187,9 +206,8 @@ void main(){
   float fog = smoothstep(0.3, 0.8, fogN) * band * 0.45;
   col = col * (1.0 - fog) + vec4(gHz, 1.0) * fog;
 
-  // ---- film grain
-  col.rgb += (h21(fc + fract(t * 7.31) * 113.0) - 0.5) * 0.03 * col.a;
-  o = col;
+  // ---- 15-bit colour, dithered
+  o = vec4(psx(col.rgb, fc), col.a);
 }`;
 
 // ---- the boat's world: same swell as the shader's, so the boat rides the water it sits in
@@ -241,15 +259,17 @@ void main(){
 const RAY_ADD = `precision highp float;
 out vec4 o;
 uniform vec2 uRes; uniform sampler2D tRays;
+${PSX}
 void main(){
   vec3 r = texture(tRays, gl_FragCoord.xy / uRes).rgb;
   r = r / (1.0 + r * 0.8) * vec3(1.0, 0.8, 0.56);           // a soft ceiling, so the glow never burns out the sky
+  r = psx(r, gl_FragCoord.xy + 2.0);                         // in the same 5-bit steps as the rest
   o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
 }`;
 
 export async function createVoyage(canvas, { onView, onFramed } = {}) {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true }); } catch { return null; }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, premultipliedAlpha: true }); } catch { return null; }
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -280,6 +300,7 @@ export async function createVoyage(canvas, { onView, onFramed } = {}) {
   const occRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true });
   const rayRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
   const half = { value: new THREE.Vector2(1, 1) };
+  const snap = { value: new THREE.Vector2(320, 240) };      // the render size (px): models snap to its pixel grid
   const pass = (frag, u, extra = {}) => { const sc = new THREE.Scene(), m = new THREE.Mesh(tri, new THREE.RawShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, ...extra })); m.frustumCulled = false; sc.add(m); return sc; };
   const srcScene = pass(RAY_SRC, { ...uni, uRes: half });
   const rayUni = { uRes: half, tSrc: { value: occRT.texture }, uLight: { value: new THREE.Vector2(0.8, 0.6) }, uAmt: { value: 0 } };
@@ -340,12 +361,17 @@ void main(){
     model.traverse((o) => {
       if (!o.isMesh) return;
       const mt = o.material;
-      mt.transparent = false; mt.alphaTest = 0.5; mt.depthWrite = true; mt.clippingPlanes = above; mt.envMapIntensity = 1.0;
+      if (mt.userData.psx) return;
+      mt.transparent = false; mt.alphaTest = 0.5; mt.depthWrite = true; mt.clippingPlanes = above; mt.envMapIntensity = 0.8;
+      // PS1: a small unfiltered colour texture, no normal or gloss maps, a chalky finish
+      crunch(mt.map, 256);
+      mt.normalMap = null; mt.metalnessMap = null; mt.roughnessMap = null; mt.metalness = 0; mt.roughness = 0.88;
+      psxMat(mt, snap);
     });
     const inner = new THREE.Group(); inner.scale.setScalar(S); inner.position.y = -WATERLINE * S; inner.add(model);
     // the laptop on top of the funnel (a flat octagon 0.64 m across at model y 0.807); aimSun() turns it
     desk.group.scale.setScalar(1.2 / S); desk.group.position.set(0.4265, 0.807, -0.164);
-    desk.group.traverse((o) => { if (o.isMesh) o.material.clippingPlanes = above; });
+    desk.group.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = above; psxMat(o.material, snap, { affine: !o.userData.straight }); } });
     model.add(desk.group);
     model.traverse((o) => { if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
     boat.add(inner);
@@ -353,7 +379,8 @@ void main(){
     const ref = inner.clone(true);
     ref.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = o.material.clone();
+      const straight = o.userData.straight;
+      o.material = o.material.clone(); o.material.userData = {};
       Object.assign(o.material, { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: below, alphaTest: 0 });
       if (o.material.color) o.material.color.multiplyScalar(0.6);
       // the reflection fades out with depth below the water line
@@ -373,6 +400,7 @@ gl_Position = projectionMatrix * mvPosition;`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRefY;')
           .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= smoothstep(-3.5, 0.0, vRefY);');
       };
+      psxMat(o.material, snap, { affine: !straight });
     });
     mirror.add(ref);
     refDesk = ref.getObjectByName('laptop');
@@ -383,20 +411,19 @@ gl_Position = projectionMatrix * mvPosition;`);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 2000);
   let W = 1, H = 1, hz = 0.6, boatX = 0.7, progress = 0, target = 0, rest = { x: 0, z: BOAT_D };
   const mouse = [0.5, 0.5], mTarget = [0.5, 0.5];
-  // render at the screen's full sharpness (up to 2x); if frames run long, step down so the motion stays smooth
-  let quality = 2, slowFrames = 0, lastNow = 0;
   addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height;
     mTarget[0] = x; mTarget[1] = y;
   });
+  // PS1 resolution: one pixel is psxScale() screen px, blown up with hard edges (CSS image-rendering: pixelated)
+  const buf = new THREE.Vector2();
   function size() {
-    const dpr = Math.min(devicePixelRatio || 1, quality);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (w === W && h === H && renderer.getPixelRatio() === dpr) return;
-    W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
-    uni.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
-    const hw = Math.max(1, Math.round(w * dpr / 2)), hh = Math.max(1, Math.round(h * dpr / 2));
+    const [bw, bh, w, h] = fitPixels(canvas);
+    if (w === W && h === H && buf.x === bw && buf.y === bh) return;
+    W = w; H = h; renderer.setPixelRatio(1); renderer.setSize(bw, bh, false); buf.set(bw, bh);
+    uni.uRes.value.copy(buf); snap.value.copy(buf);
+    const hw = Math.max(1, Math.round(buf.x / 2)), hh = Math.max(1, Math.round(buf.y / 2));
     occRT.setSize(hw, hh); rayRT.setSize(hw, hh); half.value.set(hw, hh);
   }
   // an off-axis camera: the axis meets the screen at height pp (0..1 from the bottom), focal length F screen heights
@@ -508,11 +535,6 @@ gl_Position = projectionMatrix * mvPosition;`);
   let raf = 0, t0 = performance.now(), visible = true;
   function frame(now) {
     raf = 0;
-    if (lastNow && now - lastNow < 100) {
-      slowFrames = now - lastNow > 28 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames > 45 && quality > 1) { quality = Math.max(1, quality - 0.5); slowFrames = 0; }
-    }
-    lastNow = now;
     size();
     const time = reduce ? 4 : (now - t0) / 1000;
     progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);

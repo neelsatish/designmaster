@@ -143,7 +143,9 @@ svg { display: block; }
 .hero { position: relative; z-index: 2; }
 /* the planet, behind the scene; main.js sizes it and sinks it behind the horizon */
 .chart { position: absolute; z-index: 0; margin: 0; aspect-ratio: 1; width: 60vw; left: 40vw; top: 0; transform: translate3d(var(--px, 0), var(--py, 0), 0); transition: transform 900ms var(--ease-out); }
-.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(0.72) blur(0.5px); } /* far off, through the mist */
+.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(0.72); } /* far off, through the mist */
+/* the hero is drawn at PS1 resolution (psx.js) and blown up with hard pixel edges */
+.starfield, .planet-gl, .voyage-gl { image-rendering: pixelated; }
 .chart.no-gl::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 65% 35%, #e08a3c, #7a2c1c 60%, #140a10); }
 /* the planet fades up */
 @media (prefers-reduced-motion: no-preference) {

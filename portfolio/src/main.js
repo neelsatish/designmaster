@@ -12,6 +12,7 @@ import { createStars } from './stars.js';
 import { SUN_EL, SKY_PAD } from './sky.js';
 import { createContours } from './contours.js';
 import { warp } from './warp.js';
+import { psxScale } from './psx.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -69,7 +70,8 @@ let warping = false;
 const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
 showYeah(false);
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
-  onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
+  // the sky moves in whole PS1 pixels, so its pixels stay on the sea's grid
+  onView({ dx, dy }) { const k = psxScale(); sky.style.setProperty('--sx', `${Math.round(dx / k) * k}px`); sky.style.setProperty('--sy', `${Math.round(dy / k) * k}px`); },
   onFramed(on) { framed = on; showYeah(on && end < 0.3 && !warping); },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 yeah.addEventListener('click', async () => {
