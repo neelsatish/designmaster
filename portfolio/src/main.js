@@ -340,8 +340,7 @@ function onCastleScroll() {
 addEventListener('scroll', onCastleScroll, { passive: true });
 let toastTimer = 0;
 function secretFound(id, text, n) {
-  $('.c-secrets b').textContent = `${n}/4`;
-  toast.textContent = `${text} (${n} of 4 secrets)`;
+  toast.textContent = text;
   toast.classList.add('on'); clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('on'), 4200);
 }

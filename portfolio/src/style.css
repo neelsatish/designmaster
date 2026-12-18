@@ -355,7 +355,7 @@ svg { display: block; }
 .parked { display: none !important; }
 
 /* ---------- the castle (castle.js): the page stops at the laptop until "Yeah" swaps the voyage for this ---------- */
-.castle { display: none; position: relative; height: 720svh; background: #0b0705; }
+.castle { display: none; position: relative; height: 900svh; background: #0b0705; }
 .in-castle .castle { display: block; }
 .in-castle .voyage { display: none; }
 .foot { display: none; }
@@ -384,9 +384,6 @@ svg { display: block; }
 }
 .c-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; }
 .c-back:hover { background: var(--gold); color: #0b0705; }
-.c-secrets { right: 16px; top: 16px; padding: 10px 12px; background: rgba(11, 7, 5, 0.78); box-shadow: 3px 3px 0 #000; }
-.c-secrets span { color: var(--faint); }
-.c-secrets b { color: var(--gold); }
 .c-hint { left: 50%; bottom: 22px; transform: translateX(-50%); padding: 8px 12px; background: rgba(11, 7, 5, 0.7); transition: opacity 400ms ease; }
 .walked .c-hint { opacity: 0; }
 .c-toast {

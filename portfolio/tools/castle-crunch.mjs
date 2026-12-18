@@ -11,7 +11,7 @@ await MeshoptSimplifier.ready;
 const [out, ...items] = process.argv.slice(2);
 const bundle = {};
 for (const it of items) {
-  const [id, ratio, px] = it.split(':');
+  const [id, ratio, px, err = '0.02'] = it.split(':');
   const dir = `/tmp/ph/${id}`; const file = fs.readdirSync(dir).find((f) => f.endsWith('.gltf'));
   const doc = await io.read(`${dir}/${file}`);
   for (const m of doc.getRoot().listMaterials()) {
@@ -20,7 +20,7 @@ for (const it of items) {
   }
   await doc.transform(
     prune(), dedup(), flatten(), join(), weld(),
-    simplify({ simplifier: MeshoptSimplifier, ratio: +ratio, error: 0.02, lockBorder: false }),
+    simplify({ simplifier: MeshoptSimplifier, ratio: +ratio, error: +err, lockBorder: false }),
     prune(),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [+px, +px], quality: 80 }),
     quantize(),
