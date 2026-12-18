@@ -3,8 +3,7 @@
 //   return, space and modifier keys) and inverted-T arrows, on dark keycaps with backlit legends.
 // - A glass trackpad, speaker grilles either side of the keys, a hinge barrel, and a thin lid with a black glass bezel,
 //   a camera and the display.
-// - The display reads "Ready?" with a "Yeah" button (drawn on a canvas, redrawn on hover). button() gives the button's
-//   corners in the display's own plane, so the page can lay a real <button> over it.
+// - The display reads "Ready?", filling it, and nothing else. The answer ("Yeah") is a button on the page's HUD (main.js).
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -67,7 +66,7 @@ function keys() {
 
 // the legends, as one transparent texture laid over the key tops
 function legendTexture(ks) {
-  const PX = 6000;                                   // px per metre
+  const PX = 9000;                                   // px per metre
   const c = document.createElement('canvas');
   c.width = Math.round(KW * PX); c.height = Math.round((ks.front - ks.back) * PX);
   const x = c.getContext('2d');
@@ -78,16 +77,16 @@ function legendTexture(ks) {
     if (k.small) {
       // modifiers and function keys: small text in the lower left (function keys centred)
       const f = k.label[0] === 'F' && k.label.length <= 3;
-      x.font = `500 ${f ? 17 : 19}px "Archivo Variable", Arial, sans-serif`;
+      x.font = `500 ${f ? 25 : 28}px "Archivo Variable", Arial, sans-serif`;
       x.textAlign = f ? 'center' : 'left';
-      x.fillText(k.label, f ? cx : cx - (k.w * PX) / 2 + 10, f ? cy : cy + (k.d * PX) / 2 - 16);
+      x.fillText(k.label, f ? cx : cx - (k.w * PX) / 2 + 15, f ? cy : cy + (k.d * PX) / 2 - 24);
       x.textAlign = 'center';
     } else {
-      x.font = `500 ${k.label.length === 1 && /[A-Z]/.test(k.label) ? 30 : 26}px "Archivo Variable", Arial, sans-serif`;
+      x.font = `500 ${k.label.length === 1 && /[A-Z]/.test(k.label) ? 45 : 39}px "Archivo Variable", Arial, sans-serif`;
       x.fillText(k.label, cx, cy + 1);
     }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   return t;
 }
 
@@ -99,39 +98,17 @@ function grilleTexture() {
   const t = new THREE.CanvasTexture(c); return t;
 }
 
-// ---- the display: "Ready?" and a "Yeah" button
-const SCR_W = 1600, SCR_H = 1000;
-const BTN = { x: 120, y: 640, w: 360, h: 132 };        // the button, in display px
-const STRIPES = ['#2c4c7c', '#d4ac64', '#e46434', '#cc2434'];
-function drawScreen(x, hover) {
+// ---- the display: "Ready?", as big as it fits, on the page colour
+const SCR_W = 2560, SCR_H = 1600;
+function drawScreen(x) {
   x.fillStyle = '#141414'; x.fillRect(0, 0, SCR_W, SCR_H);
-  // a soft warm wash from the lower right, as if the sunset reached the glass
-  const g = x.createRadialGradient(SCR_W * 0.9, SCR_H * 1.1, 40, SCR_W * 0.9, SCR_H * 1.1, SCR_W * 0.9);
-  g.addColorStop(0, 'rgba(212,172,100,0.16)'); g.addColorStop(1, 'rgba(212,172,100,0)');
-  x.fillStyle = g; x.fillRect(0, 0, SCR_W, SCR_H);
-  // the four stripes along the top
-  STRIPES.forEach((s, i) => { x.fillStyle = s; x.fillRect(0, i * 14, SCR_W, 14); });
-  x.fillStyle = '#8e8a83'; x.font = '500 30px "JetBrains Mono Variable", monospace'; x.textBaseline = 'alphabetic';
-  x.fillText('NEEL SATISH  /  PORTFOLIO', 120, 190);
-  x.fillStyle = '#e4e0d2'; x.font = '800 230px "Archivo Variable", Arial, sans-serif';
-  x.fillText('Ready?', 108, 470);
-  x.fillStyle = '#a9a59b'; x.font = 'italic 500 50px "Playfair Display Variable", Georgia, serif';
-  x.fillText('eight pieces, four areas, one jump.', 122, 560);
-  // the button: cream, or striped when hovered
-  const { x: bx, y: by, w, h } = BTN;
-  x.save(); x.beginPath(); x.roundRect(bx, by, w, h, h / 2); x.clip();
-  if (hover) STRIPES.forEach((s, i) => { x.fillStyle = s; x.fillRect(bx, by + (i * h) / 4, w, h / 4 + 1); });
-  else { x.fillStyle = '#e4e0d2'; x.fillRect(bx, by, w, h); }
-  x.restore();
-  x.fillStyle = hover ? '#f6f1e4' : '#141414'; x.font = '800 64px "Archivo Variable", Arial, sans-serif';
-  if (hover) { x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 8; }
-  x.fillText('Yeah', bx + 58, by + 88);
-  x.shadowBlur = 0;
-  // the arrow
-  x.strokeStyle = x.fillStyle; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
-  x.beginPath(); x.moveTo(bx + 250, by + h / 2); x.lineTo(bx + 312, by + h / 2); x.moveTo(bx + 286, by + h / 2 - 26); x.lineTo(bx + 312, by + h / 2); x.lineTo(bx + 286, by + h / 2 + 26); x.stroke();
-  x.fillStyle = '#6f6b64'; x.font = '500 26px "JetBrains Mono Variable", monospace';
-  x.fillText('or keep scrolling', bx + w + 48, by + 78);
+  x.fillStyle = '#e4e0d2'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let size = 420;
+  x.font = `800 ${size}px "Archivo Variable", Arial, sans-serif`;
+  const w = x.measureText('Ready?').width;
+  size *= Math.min(1, (SCR_W * 0.86) / w);
+  x.font = `800 ${size}px "Archivo Variable", Arial, sans-serif`;
+  x.fillText('Ready?', SCR_W / 2, SCR_H / 2 + size * 0.04);
 }
 
 export function laptopSet() {
@@ -185,24 +162,17 @@ export function laptopSet() {
   camDot.position.set(0, LH - 0.0045, 0.0004); hinge.add(camDot);
 
   const c = document.createElement('canvas'); c.width = SCR_W; c.height = SCR_H;
-  const ctx = c.getContext('2d'); drawScreen(ctx, false);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const ctx = c.getContext('2d'); drawScreen(ctx);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   screen.position.set(0, LH / 2 + 0.0055, 0.0004); hinge.add(screen);
   // a faint reflection of the sky on the glass, over the picture
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 1, roughness: 0.06, transparent: true, opacity: 0.16, envMapIntensity: 1.2 }));
   glass.position.set(0, LH / 2 + 0.0055, 0.0006); hinge.add(glass);
 
-  let hovered = false;
   return {
     group: g, screen,
-    // the button's corners on the display, in the screen mesh's own plane (m)
-    button() {
-      const px = (u, v) => new THREE.Vector3((u / SCR_W - 0.5) * SW, (0.5 - v / SCR_H) * SH, 0.0005);
-      return [px(BTN.x, BTN.y), px(BTN.x + BTN.w, BTN.y), px(BTN.x + BTN.w, BTN.y + BTN.h), px(BTN.x, BTN.y + BTN.h)];
-    },
-    hover(on) { if (on === hovered) return; hovered = on; drawScreen(ctx, on); tex.needsUpdate = true; },
     // fonts may arrive after the first drawing
-    redraw() { drawScreen(ctx, hovered); tex.needsUpdate = true; const lg = legends.material.map; lg.image = legendTexture(ks).image; lg.needsUpdate = true; },
+    redraw() { drawScreen(ctx); tex.needsUpdate = true; const lg = legends.material.map; lg.image = legendTexture(ks).image; lg.needsUpdate = true; },
   };
 }

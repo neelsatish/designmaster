@@ -247,7 +247,7 @@ void main(){
   o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
 }`;
 
-export async function createVoyage(canvas, { onView, onButton } = {}) {
+export async function createVoyage(canvas, { onView, onFramed } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true }); } catch { return null; }
   renderer.setClearColor(0x000000, 0);
@@ -383,13 +383,15 @@ gl_Position = projectionMatrix * mvPosition;`);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 2000);
   let W = 1, H = 1, hz = 0.6, boatX = 0.7, progress = 0, target = 0, rest = { x: 0, z: BOAT_D };
   const mouse = [0.5, 0.5], mTarget = [0.5, 0.5];
+  // render at the screen's full sharpness (up to 2x); if frames run long, step down so the motion stays smooth
+  let quality = 2, slowFrames = 0, lastNow = 0;
   addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height;
     mTarget[0] = x; mTarget[1] = y;
   });
   function size() {
-    const dpr = Math.min(devicePixelRatio || 1, 1.25);
+    const dpr = Math.min(devicePixelRatio || 1, quality);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w === W && h === H && renderer.getPixelRatio() === dpr) return;
     W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
@@ -413,7 +415,7 @@ gl_Position = projectionMatrix * mvPosition;`);
   const look = (from, to, out) => out.setFromRotationMatrix(mtx.lookAt(from, to, up));
   qRest.setFromRotationMatrix(mtx.lookAt(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), up));
   const screenPos = new THREE.Vector3(), screenN = new THREE.Vector3(), p1 = new THREE.Vector3(), aim = new THREE.Vector3(), tilt = new THREE.Vector3();
-  let dive = 0;
+  let dive = 0, framed = false;
 
   function placeCamera(time) {
     // the boat rides the swell
@@ -467,16 +469,9 @@ gl_Position = projectionMatrix * mvPosition;`);
     const pitch = Math.asin(Math.max(-1, Math.min(1, -f.y)));
     const yaw = Math.atan2(-f.x, f.z);
     onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, progress: t });
-    // where the screen's "Yeah" button is on the page (CSS px), so a real button can sit over it
-    if (onButton) {
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-      for (const c of desk.button()) {
-        c.applyMatrix4(desk.screen.matrixWorld).project(cam);
-        const px = (c.x + 1) / 2 * W, py = (1 - c.y) / 2 * H;
-        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
-      }
-      onButton({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, show: model && b > 0.97 && dive === 0 });
-    }
+    // the laptop is framed and its screen asks "Ready?": the page shows its HUD answer
+    const isFramed = !!model && b > 0.97 && dive === 0;
+    if (isFramed !== framed) { framed = isFramed; onFramed?.(framed); }
   }
 
   // the light comes from the sun in the photograph (a little higher, so the deck still catches it)
@@ -513,6 +508,11 @@ gl_Position = projectionMatrix * mvPosition;`);
   let raf = 0, t0 = performance.now(), visible = true;
   function frame(now) {
     raf = 0;
+    if (lastNow && now - lastNow < 100) {
+      slowFrames = now - lastNow > 28 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames > 45 && quality > 1) { quality = Math.max(1, quality - 0.5); slowFrames = 0; }
+    }
+    lastNow = now;
     size();
     const time = reduce ? 4 : (now - t0) / 1000;
     progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);
@@ -550,8 +550,6 @@ gl_Position = projectionMatrix * mvPosition;`);
     place(h, pl, rx, bxs, sn) { hz = h; uni.uHz.value = h; uni.uPlanet.value.set(...pl); uni.uRib.value = rx; boatX = bxs; uni.uSun.value.set(...sn); size(); restBoat(); aimSun(); kick(); },
     // scroll progress through the voyage, 0..1
     scroll(p) { target = Math.min(1, Math.max(0, p)); kick(); },
-    // the pointer is over the screen's button
-    hover(on) { desk.hover(on); kick(); },
     // "Yeah": fall into the screen (resolves when there); back() returns to the framed view
     dive(ms = 900) {
       return new Promise((done) => {

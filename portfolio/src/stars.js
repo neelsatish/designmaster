@@ -57,7 +57,7 @@ export function createStars(canvas) {
   img.src = new URL(SKY_URL, document.baseURI).href;
   let hz = 0.6, sun = [0, 0.03];
   function draw() {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5); // the photograph has about 23 px per degree; more would not be sharper
+    const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
     canvas.width = w; canvas.height = h;

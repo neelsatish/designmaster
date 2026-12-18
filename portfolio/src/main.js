@@ -59,35 +59,31 @@ function onScroll() {
   copy.toggleAttribute('inert', c < 0.5);
   end = Math.min(1, Math.max(0, (p - 0.965) / 0.035));
   wrap.style.setProperty('--end', end.toFixed(3));
+  showYeah(framed && end < 0.3 && !warping);
 }
-let end = 0;
+let end = 0, framed = false; // the scroll's end fade; whether the laptop is framed (voyage.js)
 addEventListener('scroll', onScroll, { passive: true });
-// the laptop's screen asks "Ready?": a real button lies over its drawn "Yeah", and pressing it warps into the work
+// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps into the work
 const yeah = $('.yeah');
 let warping = false;
+const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
+showYeah(false);
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
   onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
-  onButton({ x, y, w, h, show }) {
-    const on = show && end < 0.3 && !warping && w > 24;
-    if (yeah.hidden === on) yeah.hidden = !on;
-    if (on) Object.assign(yeah.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px`, width: `${w.toFixed(1)}px`, height: `${h.toFixed(1)}px` });
-  },
+  onFramed(on) { framed = on; showYeah(on && end < 0.3 && !warping); },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
-const hoverYeah = (on) => () => voyage?.hover(on);
-yeah.addEventListener('pointerenter', hoverYeah(true)); yeah.addEventListener('pointerleave', hoverYeah(false));
-yeah.addEventListener('focus', hoverYeah(true)); yeah.addEventListener('blur', hoverYeah(false));
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
-  warping = true; yeah.hidden = true;
-  const r = yeah.getBoundingClientRect();
+  warping = true; showYeah(false);
   const intro = $('.sec-intro');
   const land = () => {
     scrollTo({ top: intro.getBoundingClientRect().top + scrollY - 64, behavior: 'instant' });
     intro.querySelector('h2').focus({ preventScroll: true });
-    voyage.back(); voyage.hover(false);
+    voyage.back();
   };
   if (!reduce) voyage.dive(900 * (window.__WARP_SLOW || 1));
-  await warp($('.warp'), { from: [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight], land, reduce });
+  const r = wrap.getBoundingClientRect();
+  await warp($('.warp'), { from: [0.5, (r.top + r.height * 0.45) / innerHeight], land, reduce });
   warping = false;
 });
 new ResizeObserver(placeScene).observe(wrap);
