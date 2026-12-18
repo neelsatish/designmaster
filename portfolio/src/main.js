@@ -11,6 +11,7 @@ import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
 import { SUN_EL, SKY_PAD } from './sky.js';
 import { createContours } from './contours.js';
+import { warp } from './warp.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -21,9 +22,9 @@ const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
 const announce = (t) => { $('#announce').textContent = t; };
 const areaOf = (p) => areas.find((a) => a.id === p.area);
 
-/* ---------------- hero: legend and chart ---------------- */
+/* ---------------- hero: the title, the sky and the voyage ---------------- */
 const stars = createStars($('.starfield'));
-const chart = buildChart($('.chart'), areas);
+buildChart($('.chart'), areas);
 // the scene: the horizon sits a little above the title, and the planet glows in the sky above it
 const wrap = $('.hero-wrap'), voyageEl = $('.voyage'), sky = $('.sky');
 let voyage = null;
@@ -56,12 +57,39 @@ function onScroll() {
   const c = 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.16));
   wrap.style.setProperty('--copy', c.toFixed(3));
   copy.toggleAttribute('inert', c < 0.5);
-  wrap.style.setProperty('--end', Math.min(1, Math.max(0, (p - 0.93) / 0.07)).toFixed(3));
+  end = Math.min(1, Math.max(0, (p - 0.965) / 0.035));
+  wrap.style.setProperty('--end', end.toFixed(3));
 }
+let end = 0;
 addEventListener('scroll', onScroll, { passive: true });
+// the laptop's screen asks "Ready?": a real button lies over its drawn "Yeah", and pressing it warps into the work
+const yeah = $('.yeah');
+let warping = false;
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
   onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
+  onButton({ x, y, w, h, show }) {
+    const on = show && end < 0.3 && !warping && w > 24;
+    if (yeah.hidden === on) yeah.hidden = !on;
+    if (on) Object.assign(yeah.style, { left: `${x.toFixed(1)}px`, top: `${y.toFixed(1)}px`, width: `${w.toFixed(1)}px`, height: `${h.toFixed(1)}px` });
+  },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
+const hoverYeah = (on) => () => voyage?.hover(on);
+yeah.addEventListener('pointerenter', hoverYeah(true)); yeah.addEventListener('pointerleave', hoverYeah(false));
+yeah.addEventListener('focus', hoverYeah(true)); yeah.addEventListener('blur', hoverYeah(false));
+yeah.addEventListener('click', async () => {
+  if (warping || !voyage) return;
+  warping = true; yeah.hidden = true;
+  const r = yeah.getBoundingClientRect();
+  const intro = $('.sec-intro');
+  const land = () => {
+    scrollTo({ top: intro.getBoundingClientRect().top + scrollY - 64, behavior: 'instant' });
+    intro.querySelector('h2').focus({ preventScroll: true });
+    voyage.back(); voyage.hover(false);
+  };
+  if (!reduce) voyage.dive(900 * (window.__WARP_SLOW || 1));
+  await warp($('.warp'), { from: [(r.left + r.width / 2) / innerWidth, (r.top + r.height / 2) / innerHeight], land, reduce });
+  warping = false;
+});
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
 if (!reduce) addEventListener('pointermove', (e) => {
@@ -69,16 +97,13 @@ if (!reduce) addEventListener('pointermove', (e) => {
   wrap.style.setProperty('--px', `${(-x * 14).toFixed(1)}px`);
   wrap.style.setProperty('--py', `${(-y * 8).toFixed(1)}px`);
 });
-$('.legend').innerHTML = areas.map((a, i) => `
-  <li style="--c:${a.accent}"><a href="#${a.id}" data-i="${i}">
-    <span class="sw" aria-hidden="true"></span><span class="code">${a.code}</span>
-    <span class="nm">${esc(a.name)}</span><span class="ct">${plural(byArea(a.id).length)}</span>
-  </a></li>`).join('');
-$$('.legend a').forEach((l) => {
-  const on = () => chart.light(+l.dataset.i), off = () => chart.light(-1);
-  l.addEventListener('pointerenter', on); l.addEventListener('pointerleave', off);
-  l.addEventListener('focus', on); l.addEventListener('blur', off);
-});
+// the title: each letter in its own span, so the stripes can stack out behind them one after another
+for (const el of $$('.title > span')) {
+  el.innerHTML = [...el.textContent].map((c) => (c === ' ' ? ' ' : `<span class="ch" aria-hidden="true">${esc(c)}</span>`)).join('');
+}
+$$('.title .ch').forEach((c, i) => c.style.setProperty('--i', i));
+// show the effect once after the entrance, so people find it
+if (!reduce) setTimeout(() => { $('.title').classList.add('lit'); setTimeout(() => $('.title').classList.remove('lit'), 1500); }, 1300);
 $('.all-btn .num').textContent = projects.length;
 
 /* ---------------- the index: one section per area, every piece one click away ---------------- */

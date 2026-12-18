@@ -4,17 +4,18 @@
 //   sky with no line. The sky itself, and the planet, are drawn behind (stars.js, chart.js) and shifted by main.js when the
 //   camera turns, so they keep their place in the world.
 // - A small fishing boat floats far out in the sun's path of light, bobbing, with a dim reflection and foam round the hull.
-//   A laptop showing the work sits on top of its funnel, its back to the sun. The boat is lit by the sunset sky (image-based
+//   A laptop (laptop.js) sits on top of its funnel, its back to the sun. The boat is lit by the sunset sky (image-based
 //   light) and the low sun behind it.
 // - Light shafts: the bright sky round the sun, with the boat and the planet cut out, is smeared toward the sun (screen-space
 //   light scattering), so the boat's funnel, mast and rigging cut beams out of the haze.
-// - Scrolling flies the camera out to the boat, against the light, then into the laptop's screen, which fills the view.
+// - Scrolling flies the camera out to the boat, against the light, and up to the laptop, whose screen asks "Ready?". Its "Yeah"
+//   button (a real button laid over it by main.js) makes the camera fall into the screen while warp.js jumps to the work.
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
 // CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json: the GLB, base64-encoded).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { laptopSet } from './laptop.js';
 import { SKY, SKY_URL, ENV_URL, SUN_U } from './sky.js';
 
 const F = 1.1;            // focal length, in screen heights (the same as the old hero)
@@ -31,7 +32,6 @@ out vec4 o;
 uniform vec2 uRes;      // render target size (px)
 uniform float uTime;
 uniform vec2 uMouse;    // 0..1, y up, smoothed
-uniform float uShatter; // 0..1, how broken the glass is (rises while the cursor moves)
 uniform float uHz;      // the horizon at rest (0..1 from the bottom): sky features are placed in these "rest" screen coordinates
 uniform float uPP;      // where the camera's axis meets the screen (0..1 from the bottom); uHz at rest, 0.5 at the end
 uniform vec3 uPlanet;   // planet centre (rest screen, 0..1, y up) and radius (screen heights)
@@ -103,21 +103,6 @@ void main(){
   float asp = uRes.x / uRes.y;
   vec2 uv = fc / uRes;
   float t = uTime;
-
-  // ---- glass shatter round the cursor: cells near it slide apart; their edges catch the light
-  vec2 sp = uv * vec2(asp, 1.0);
-  vec2 mp = uMouse * vec2(asp, 1.0);
-  float near = exp(-pow(length(sp - mp) / 0.2, 2.0)) * uShatter;
-  vec2 g = floor(sp * 10.0), f = fract(sp * 10.0);
-  float f1 = 9.0, f2 = 9.0; vec2 cell = vec2(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 o2 = vec2(x, y), pt = o2 + h22(g + o2);
-    float dd = length(pt - f);
-    if (dd < f1) { f2 = f1; f1 = dd; cell = g + o2; } else if (dd < f2) f2 = dd;
-  }
-  vec2 shard = (h22(cell + 3.0) - 0.5) * 0.05 * near;
-  float crack = (1.0 - smoothstep(0.0, 0.04, f2 - f1)) * near;
-  uv += shard;
 
   vec2 par = (uMouse - 0.5) * vec2(0.03, 0.012);            // parallax
   // this pixel's ray, from the camera
@@ -202,10 +187,6 @@ void main(){
   float fog = smoothstep(0.3, 0.8, fogN) * band * 0.45;
   col = col * (1.0 - fog) + vec4(gHz, 1.0) * fog;
 
-  // ---- shards: bright cracks, a faint sheen on each moved cell
-  float sa = clamp(crack * 0.7 + near * 0.08 * h21(cell), 0.0, 1.0);
-  col = col * (1.0 - sa) + vec4(INK, 1.0) * sa;
-
   // ---- film grain
   col.rgb += (h21(fc + fract(t * 7.31) * 113.0) - 0.5) * 0.03 * col.a;
   o = col;
@@ -215,49 +196,6 @@ void main(){
 const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
-
-// the laptop's screen: what Neel is working on (the four stripes and the work), drawn once
-function screenTexture() {
-  const c = document.createElement('canvas'); c.width = 1280; c.height = 800;
-  const x = c.getContext('2d');
-  x.fillStyle = '#141414'; x.fillRect(0, 0, 1280, 800);
-  const cols = ['#2c4c7c', '#d4ac64', '#e46434', '#cc2434'];
-  cols.forEach((k, i) => { x.fillStyle = k; x.beginPath(); x.roundRect(64, 300 + i * 92, 1152, 76, 30); x.fill(); });
-  cols.forEach((k, i) => { x.fillStyle = '#e4e0d2'; x.beginPath(); x.roundRect(78, 312 + i * 92, 250, 52, 16); x.fill(); });
-  x.fillStyle = '#e4e0d2'; x.font = '800 64px "Archivo Variable", Arial, sans-serif';
-  x.fillText('Selected work', 64, 150);
-  x.fillStyle = '#a9a59b'; x.font = 'italic 500 44px "Playfair Display Variable", Georgia, serif';
-  x.fillText('every piece, on a spiral.', 64, 220);
-  x.fillStyle = '#8e8a83'; x.font = '500 22px "JetBrains Mono Variable", monospace';
-  x.fillText('NS-01   NS-02   NS-03   NS-04', 64, 90);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
-}
-
-// a laptop, in metres, sitting on y = 0 and centred on its footprint; it faces +z and its screen is returned for the camera
-function laptopSet() {
-  const g = new THREE.Group(); g.name = 'laptop';
-  const alu = new THREE.MeshStandardMaterial({ color: srgb(0.78, 0.79, 0.81), metalness: 0.85, roughness: 0.32 });
-  const dark = new THREE.MeshStandardMaterial({ color: srgb(0.05, 0.05, 0.055), roughness: 0.5 });
-  const laptop = new THREE.Group(); laptop.position.set(0, 0, 0.02); g.add(laptop);
-  const base = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.014, 0.215, 3, 0.006), alu);
-  base.position.y = 0.007; laptop.add(base);
-  // keys: a dark well with a grid of keys, and a trackpad
-  const well = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.001, 0.105), dark); well.position.set(0, 0.0145, -0.03); laptop.add(well);
-  const keyGeo = new THREE.BoxGeometry(0.0155, 0.002, 0.0155), keyMat = new THREE.MeshStandardMaterial({ color: srgb(0.09, 0.09, 0.1), roughness: 0.6 });
-  const keys = new THREE.InstancedMesh(keyGeo, keyMat, 15 * 6); let ki = 0; const m = new THREE.Matrix4();
-  for (let r = 0; r < 6; r++) for (let k = 0; k < 15; k++) { m.makeTranslation(-0.126 + k * 0.018, 0.0155, -0.075 + r * 0.018); keys.setMatrixAt(ki++, m); }
-  laptop.add(keys);
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.001, 0.065, 2, 0.0004), new THREE.MeshStandardMaterial({ color: srgb(0.7, 0.71, 0.73), metalness: 0.6, roughness: 0.25 }));
-  pad.position.set(0, 0.0145, 0.06); laptop.add(pad);
-  // the lid, hinged at the back, tipped back 108 degrees from closed
-  const hinge = new THREE.Group(); hinge.position.set(0, 0.014, -0.105); hinge.rotation.x = -0.31; laptop.add(hinge);
-  const lid = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.205, 0.008, 3, 0.004), alu); lid.position.set(0, 0.1025, -0.004); hinge.add(lid);
-  const bezel = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.195), dark); bezel.position.set(0, 0.1025, 0.0002); hinge.add(bezel);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.285, 0.178), new THREE.MeshBasicMaterial({ map: screenTexture(), toneMapped: false }));
-  screen.position.set(0, 0.106, 0.0006); hinge.add(screen);
-  return { group: g, screen };
-}
 
 // ---- volumetric light: the bright sky round the sun, with the boat (and the planet) cut out of it, smeared toward the
 // sun (screen-space light scattering, after GPU Gems 3, ch. 13), so the mast, the rigging and the laptop cast shafts
@@ -309,7 +247,7 @@ void main(){
   o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
 }`;
 
-export async function createVoyage(canvas, { onView } = {}) {
+export async function createVoyage(canvas, { onView, onButton } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true }); } catch { return null; }
   renderer.setClearColor(0x000000, 0);
@@ -321,7 +259,7 @@ export async function createVoyage(canvas, { onView } = {}) {
   // the sea and the sky's haze: one triangle over the screen
   const uni = {
     uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) },
-    uShatter: { value: 0 }, uHz: { value: 0.6 }, uPP: { value: 0.6 }, uPlanet: { value: new THREE.Vector3(0.7, 0.8, 0.08) },
+    uHz: { value: 0.6 }, uPP: { value: 0.6 }, uPlanet: { value: new THREE.Vector3(0.7, 0.8, 0.08) },
     uRib: { value: 0.3 }, uCam: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() },
     uBack: { value: new THREE.Vector3() }, uBoat: { value: new THREE.Vector4(0, BOAT_D, 0, 9) }, uBottom: { value: 1 },
     uSky: { value: null }, uSun: { value: new THREE.Vector2(-0.3, 0.03) },
@@ -348,7 +286,8 @@ export async function createVoyage(canvas, { onView } = {}) {
   const blurScene = pass(RAY_BLUR, rayUni);
   const addScene = pass(RAY_ADD, { uRes: uni.uRes, tRays: { value: rayRT.texture } }, {
     transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    // light only adds: the canvas's alpha stays as it was, so the sky behind gets the same light as the sea (premultiplied)
   });
   // each part of the boat, with a black stand-in that keeps its cut-out texture (nets, rigging) for the shafts pass
   const occluders = [];
@@ -444,12 +383,10 @@ gl_Position = projectionMatrix * mvPosition;`);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 2000);
   let W = 1, H = 1, hz = 0.6, boatX = 0.7, progress = 0, target = 0, rest = { x: 0, z: BOAT_D };
   const mouse = [0.5, 0.5], mTarget = [0.5, 0.5];
-  let shatter = 0, energy = 0, last = null;
   addEventListener('pointermove', (e) => {
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height;
-    if (last) energy = Math.min(1, energy + Math.hypot(x - last[0], y - last[1]) * 6);
-    last = [x, y]; mTarget[0] = x; mTarget[1] = y;
+    mTarget[0] = x; mTarget[1] = y;
   });
   function size() {
     const dpr = Math.min(devicePixelRatio || 1, 1.25);
@@ -475,7 +412,8 @@ gl_Position = projectionMatrix * mvPosition;`);
   const qRest = new THREE.Quaternion(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), mtx = new THREE.Matrix4();
   const look = (from, to, out) => out.setFromRotationMatrix(mtx.lookAt(from, to, up));
   qRest.setFromRotationMatrix(mtx.lookAt(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1), up));
-  const screenPos = new THREE.Vector3(), screenN = new THREE.Vector3(), p1 = new THREE.Vector3(), aim = new THREE.Vector3();
+  const screenPos = new THREE.Vector3(), screenN = new THREE.Vector3(), p1 = new THREE.Vector3(), aim = new THREE.Vector3(), tilt = new THREE.Vector3();
+  let dive = 0;
 
   function placeCamera(time) {
     // the boat rides the swell
@@ -489,7 +427,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     screenN.set(0, 0, 1).transformDirection(desk.screen.matrixWorld);
 
     const t = progress;
-    const a = smooth(0.0, 0.5, t), b = smooth(0.45, 1.0, t);
+    const a = smooth(0.0, 0.5, t), b = smooth(0.45, 0.9, t);
     // stage 1: fly out over the water toward the boat, turning a little to face the desk
     const startDist = 22;
     p1.set(screenPos.x + screenN.x * startDist, 3.2, screenPos.z + screenN.z * startDist);
@@ -499,14 +437,20 @@ gl_Position = projectionMatrix * mvPosition;`);
     cam.quaternion.copy(qRest).slerp(qA, a);
     let pp = hz;
     if (b > 0) {
-      // stage 2: drop toward the desk and into the screen, which fills the view at the end
-      const asp = W / H, endDist = (0.285 / asp) * F * 1.02;
-      const d = Math.exp(mix(Math.log(startDist), Math.log(endDist), b));
+      // stage 2: come in over the laptop until it fills the middle of the view, its "Ready?" screen readable;
+      // after "Yeah" (dive), fall on into the screen
+      const asp = W / H, LW = 0.374;                       // the laptop's width in the world (m)
+      const dFrame = Math.max((LW / (asp < 1 ? 0.9 : 0.44)) * F / asp, 0.42 * F / 0.8);
+      const k = dive * dive * dive;
+      const dEnd = Math.exp(mix(Math.log(dFrame), Math.log((0.348 / asp) * F * 0.3), k));
+      const d = Math.exp(mix(Math.log(startDist), Math.log(dEnd), b));
       v.copy(p1).sub(screenPos).normalize();
-      const dirN = v.clone().lerp(screenN, smooth(0.0, 0.7, b)).normalize();
+      tilt.copy(screenN).addScaledVector(up, -0.12 * (1 - k)).normalize();  // a little lower than square-on, so the sun shows over the lid
+      const dirN = v.clone().lerp(tilt, smooth(0.0, 0.7, b)).normalize();
       cam.position.copy(screenPos).addScaledVector(dirN, d);
       if (b < 1) cam.position.y = Math.max(cam.position.y, 0.4);
-      look(cam.position, screenPos, qB);
+      aim.copy(screenPos).addScaledVector(up, -0.06 * (1 - k));
+      look(cam.position, aim, qB);
       cam.quaternion.copy(qA).slerp(qB, smooth(0.0, 0.5, b));
       pp = mix(hz, 0.5, smooth(0.0, 0.6, b));
     }
@@ -523,6 +467,16 @@ gl_Position = projectionMatrix * mvPosition;`);
     const pitch = Math.asin(Math.max(-1, Math.min(1, -f.y)));
     const yaw = Math.atan2(-f.x, f.z);
     onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, progress: t });
+    // where the screen's "Yeah" button is on the page (CSS px), so a real button can sit over it
+    if (onButton) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const c of desk.button()) {
+        c.applyMatrix4(desk.screen.matrixWorld).project(cam);
+        const px = (c.x + 1) / 2 * W, py = (1 - c.y) / 2 * H;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      onButton({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, show: model && b > 0.97 && dive === 0 });
+    }
   }
 
   // the light comes from the sun in the photograph (a little higher, so the deck still catches it)
@@ -552,7 +506,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     const z = -sv.z, asp = W / H;
     if (z <= 0.02) { rayUni.uAmt.value = 0; return; }
     rayUni.uLight.value.set((sv.x / z * F + asp * 0.5) / asp, sv.y / z * F + pp);
-    rayUni.uAmt.value = 2.4 * smooth(0.02, 0.4, z);
+    rayUni.uAmt.value = 1.9 * smooth(0.02, 0.4, z);
   }
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -563,8 +517,7 @@ gl_Position = projectionMatrix * mvPosition;`);
     const time = reduce ? 4 : (now - t0) / 1000;
     progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);
     mouse[0] += (mTarget[0] - mouse[0]) * 0.06; mouse[1] += (mTarget[1] - mouse[1]) * 0.06;
-    shatter += (energy - shatter) * 0.12; energy *= 0.94;
-    uni.uTime.value = time; wave.value = time; uni.uMouse.value.set(mouse[0], mouse[1]); uni.uShatter.value = reduce ? 0 : shatter * (1 - progress);
+    uni.uTime.value = time; wave.value = time; uni.uMouse.value.set(mouse[0], mouse[1]);
     placeCamera(time);
     renderer.clear();
     renderer.render(backdrop, flat);
@@ -588,6 +541,7 @@ gl_Position = projectionMatrix * mvPosition;`);
   document.addEventListener('visibilitychange', kick);
   addEventListener('resize', kick);
   loaded.then(kick);
+  document.fonts?.ready.then(() => { desk.redraw(); kick(); });
   kick();
   return {
     loaded,
@@ -596,5 +550,16 @@ gl_Position = projectionMatrix * mvPosition;`);
     place(h, pl, rx, bxs, sn) { hz = h; uni.uHz.value = h; uni.uPlanet.value.set(...pl); uni.uRib.value = rx; boatX = bxs; uni.uSun.value.set(...sn); size(); restBoat(); aimSun(); kick(); },
     // scroll progress through the voyage, 0..1
     scroll(p) { target = Math.min(1, Math.max(0, p)); kick(); },
+    // the pointer is over the screen's button
+    hover(on) { desk.hover(on); kick(); },
+    // "Yeah": fall into the screen (resolves when there); back() returns to the framed view
+    dive(ms = 900) {
+      return new Promise((done) => {
+        const t1 = performance.now();
+        const step = (now) => { dive = Math.min(1, (now - t1) / ms); kick(); if (dive < 1) requestAnimationFrame(step); else done(); };
+        requestAnimationFrame(step);
+      });
+    },
+    back() { dive = 0; kick(); },
   };
 }

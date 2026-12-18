@@ -448,7 +448,7 @@ export async function still(key, w, h) {
 /* ---------- live, on the project page ---------- */
 export function live(canvas, key, { text = true, band = false } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) return { stop() {} };
+  if (!gl) return { stop() {}, active() {} };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let u = null, raf = 0, stopped = false, t0 = performance.now(), hover = 0, over = false, on = true;
   const mouse = [...rest(key, 0)], target = [...mouse];
