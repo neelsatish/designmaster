@@ -357,6 +357,11 @@ svg { display: block; }
 /* ---------- the castle (castle.js): the page stops at the laptop until "Yeah" swaps the voyage for this ---------- */
 .castle { display: none; position: relative; height: 900svh; background: #0b0705; }
 .in-castle .castle { display: block; }
+/* while the second part is reworked, "Yeah" lands on the plain index (the castle is parked) */
+#index, .work-top { display: none; }
+.in-castle #index { display: block; }
+.in-castle .work-top { display: block; max-width: var(--max); margin: 0 auto; padding: 24px var(--gutter) 0; font: 700 12px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+#index:focus { outline: none; }
 .in-castle .voyage { display: none; }
 .foot { display: none; }
 .in-castle .foot { display: block; }

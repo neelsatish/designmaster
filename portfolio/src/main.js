@@ -63,7 +63,9 @@ function onScroll() {
 }
 let framed = false; // whether the laptop is framed (voyage.js)
 addEventListener('scroll', onScroll, { passive: true });
-// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps to the castle
+// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps to the work
+// (for now the plain index: the castle is parked while the second part is reworked; set CASTLE to bring it back)
+const CASTLE = false;
 const yeah = $('.yeah');
 let warping = false;
 const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
@@ -76,7 +78,7 @@ import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
   warping = true; showYeah(false);
-  const land = () => go('castle');
+  const land = () => go('work');
   if (!reduce) voyage.dive(900 * (window.__WARP_SLOW || 1));
   const r = wrap.getBoundingClientRect();
   await warp($('.warp'), { from: [0.5, (r.top + r.height * 0.45) / innerHeight], land, reduce });
@@ -134,14 +136,17 @@ const minis = new Map();
 const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
 if (!parked('.bands')) $$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false, band: true })); seen.observe(c); });
 // the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
-(async () => {
-  if (parked('#index')) return;
+// (drawn once the index is on screen, so each still is cut to its card's real size)
+let stillsDone = false;
+async function drawStills() {
+  if (stillsDone || parked('#index')) return;
+  stillsDone = true;
   for (const img of $$('.card-art img[data-piece]')) {
     const r = img.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     const url = await still(img.dataset.piece, Math.round(r.width * dpr) || 640, Math.round(r.height * dpr) || 400);
     if (url) img.src = url;
   }
-})();
+}
 // clicking a band or a card grows its picture into the project page: remember where it was
 // The helix cards and orb tiles are built later, so one listener on the document catches them all.
 // origin = the card a piece was picked out of: closing flies the page back into it, at the same scroll spot.
@@ -242,7 +247,7 @@ function closeDetail() {
 // closing goes back to where the piece was picked from (in the castle, the corridor where you stood)
 const closeTo = () => {
   if (closing) return;
-  go(inCastle ? 'castle' : '');
+  go(inCastle ? 'work' : '');
 };
 $('.close', panel).addEventListener('click', closeTo);
 $('.detail-scrim').addEventListener('click', closeTo);
@@ -286,7 +291,7 @@ function go(id) {
 }
 function route() {
   const id = location.hash.slice(1);
-  if (id === 'castle') { closeDetail(); return enterCastle(); }
+  if (id === 'work' || id === 'castle') { closeDetail(); return enterCastle(); }
   const p = projects.find((x) => x.id === id);
   if (p) return openDetail(p);
   closeDetail();
@@ -349,8 +354,9 @@ function enterCastle() {
   inCastle = true;
   document.body.classList.add('in-castle');
   scrollTo({ top: 0, behavior: 'instant' });
-  $('#castle-h').focus({ preventScroll: true });
-  castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
+  $(CASTLE ? '#castle-h' : '#index').focus({ preventScroll: true });
+  if (!CASTLE) requestAnimationFrame(drawStills);
+  if (CASTLE) castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
     doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),
     onSecret: secretFound,
   })).then((c) => { castle = c; c?.onDoorRects(placeDoors); onCastleScroll(); });
@@ -365,12 +371,12 @@ function leaveCastle(toLaptop) {
   scrollTo({ top: toLaptop ? document.documentElement.scrollHeight : 0, behavior: 'instant' });
   onScroll();
 }
-$('.c-back').addEventListener('click', async () => {
+$$('.c-back').forEach((b) => b.addEventListener('click', async () => {
   if (warping) return;
   warping = true;
   await warp($('.warp'), { from: [0.5, 0.5], land: () => { backToLaptop = true; go(''); }, reduce });
   warping = false;
-});
+}));
 
 /* ---------------- keyboard ---------------- */
 addEventListener('keydown', (e) => {

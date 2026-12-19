@@ -9,13 +9,13 @@
 <meta name="theme-color" content="#141414">
 </head>
 <body>
-<a class="skip" href="#castle">Skip to the castle</a>
+<a class="skip" href="#work">Skip to the work</a>
 
 <header class="bar">
   <a class="mark" href="#" data-home>Neel Satish</a>
   <p class="bar-meta">Catalogue of designed work, 2026</p>
   <nav class="bar-nav" aria-label="Site">
-    <a href="#castle" class="navlink">Castle</a>
+    <a href="#work" class="navlink">Work</a>
     <button class="btn all-btn" type="button" data-open-all aria-haspopup="dialog">All work <span class="num"></span></button>
   </nav>
 </header>
@@ -51,7 +51,8 @@
 
   <nav class="bands parked" aria-label="Featured work"></nav>
 
-  <section id="index" class="index parked" aria-label="Index of work"></section>
+  <div class="work-top"><button class="c-back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5M9 5.5 4.5 10 9 14.5"/></svg><span>Back to the boat</span></button></div>
+  <section id="index" class="index" aria-label="Index of work" tabindex="-1"></section>
 
   <section class="orb parked" aria-label="All the work, around you">
     <div class="orb-stage" aria-hidden="true"><div class="orb-world"></div></div>
@@ -64,7 +65,7 @@
     </div>
   </section>
   <!-- the castle: "Yeah" warps you here (castle.js). Scrolling walks the hall and the corridor; each door is a piece. -->
-  <section class="castle" aria-labelledby="castle-h">
+  <section class="castle parked" aria-labelledby="castle-h">
     <div class="castle-wrap">
       <canvas class="castle-gl" aria-hidden="true"></canvas>
       <h2 id="castle-h" class="sr-only" tabindex="-1">The castle: walk the corridor and open a door to see a piece</h2>
