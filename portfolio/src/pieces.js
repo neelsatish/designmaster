@@ -448,23 +448,30 @@ export async function still(key, w, h) {
 /* ---------- live, on the project page ---------- */
 export function live(canvas, key, { text = true, band = false } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) return { stop() {}, active() {} };
+  if (!gl) return { stop() {}, active() {}, ready: Promise.resolve(false), set() {}, get: () => ({}) };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let u = null, raf = 0, stopped = false, t0 = performance.now(), hover = 0, over = false, on = true;
+  let u = null, raf = 0, stopped = false, last = 0, hover = 0, over = false, on = true;
+  // time runs as clock x speed so the piece page can slow, pause or reset it
+  let clock = DEFS[key].t, speed = 1, paused = reduce, follow = true;
   const mouse = [...rest(key, 0)], target = [...mouse];
   const move = (e) => {
+    if (!follow) return;
     const r = canvas.getBoundingClientRect();
     target[0] = (e.clientX - r.left) / r.width; target[1] = 1 - (e.clientY - r.top) / r.height; over = true;
   };
   const leave = () => { over = false; };
   canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave);
+  const kick = () => { if (u && !raf && !stopped) raf = requestAnimationFrame(frame); };
   function frame(now) {
     raf = 0;
     if (stopped) return;
     const dpr = Math.min(devicePixelRatio || 1, 2) * (DEFS[key].res || 1);   // heavy pieces draw smaller
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
-    const t = reduce ? DEFS[key].t : DEFS[key].t + (now - t0) / 1000;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    if (!paused) clock += dt * speed;
+    const t = clock;
     if (!over) [target[0], target[1]] = rest(key, t);
     mouse[0] += (target[0] - mouse[0]) * 0.08; mouse[1] += (target[1] - mouse[1]) * 0.08;
     hover += ((over ? 1 : 0) - hover) * 0.06;
@@ -472,16 +479,33 @@ export function live(canvas, key, { text = true, band = false } = {}) {
     gl.uniform2f(u.res, canvas.width, canvas.height); gl.uniform1f(u.time, t);
     gl.uniform2f(u.mouse, mouse[0], mouse[1]); gl.uniform1f(u.hover, hover);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (on && (!reduce || over)) raf = requestAnimationFrame(frame);
+    const settling = Math.abs(target[0] - mouse[0]) + Math.abs(target[1] - mouse[1]) > 0.002;
+    if (on && (!paused || over || settling)) raf = requestAnimationFrame(frame);
+    else last = 0;
   }
-  prepare(gl, key).then((x) => { u = x; gl.uniform1f(u.text, text ? 1 : 0); gl.uniform1f(u.band, band ? 1 : 0); if (!stopped) raf = requestAnimationFrame(frame); });
-  if (reduce) canvas.addEventListener('pointerenter', () => { if (u && !raf) raf = requestAnimationFrame(frame); });
+  const ready = prepare(gl, key).then((x) => {
+    u = x; gl.uniform1f(u.text, text ? 1 : 0); gl.uniform1f(u.band, band ? 1 : 0);
+    if (!stopped) raf = requestAnimationFrame(frame);
+    return true;
+  });
+  canvas.addEventListener('pointerenter', kick);
   return {
+    ready,
     // run only while on screen
-    active(v) { on = v; if (v && u && !raf && !stopped) raf = requestAnimationFrame(frame); },
+    active(v) { on = v; if (v) kick(); else last = 0; },
+    // speed (0.25..2), paused, follow (cursor steers the light), reset
+    set(o = {}) {
+      if (o.speed != null) speed = o.speed;
+      if (o.paused != null) paused = o.paused;
+      if (o.follow != null) { follow = o.follow; if (!follow) over = false; }
+      if (o.reset) { clock = DEFS[key].t; over = false; mouse.splice(0, 2, ...rest(key, clock)); }
+      kick();
+    },
+    get: () => ({ speed, paused, follow }),
     stop() {
       stopped = true; cancelAnimationFrame(raf);
       canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave);
+      canvas.removeEventListener('pointerenter', kick);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };

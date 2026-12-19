@@ -3,6 +3,8 @@ import '@fontsource-variable/jetbrains-mono';
 import '@fontsource-variable/playfair-display/wght-italic.css';
 import './style.css';
 import './showcase.css';
+import './catalogue.css';
+import { createCatalogue, COLOURS, COLOUR_NAMES } from './catalogue.js';
 import { helix, orb, tiles } from './showcase.js';
 import { areas, projects, byArea } from './data.js';
 import { artFor } from './art.js';
@@ -117,6 +119,9 @@ $('#index').innerHTML = areas.map((a) => `
     </ul>
   </section>`).join('');
 
+/* ---------------- the catalogue: where "Yeah" lands (catalogue.js) ---------------- */
+createCatalogue($('#work'), { areas, projects, esc, arrow });
+
 /* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
 // Each band is a widget: the piece runs live across the whole coloured band (only while on screen), blended
 // with the band's colour; a light label box sits on the left. The band brightens on hover, and a click grows it
@@ -151,9 +156,9 @@ async function drawStills() {
 // The helix cards and orb tiles are built later, so one listener on the document catches them all.
 // origin = the card a piece was picked out of: closing flies the page back into it, at the same scroll spot.
 let fromRect = null, origin = null;
-const artOf = (el) => $('.card-art, .band-art', el) || el;
+const artOf = (el) => $('.card-art, .band-art, .tile-art', el) || el;
 document.addEventListener('click', (e) => {
-  const el = e.target.closest?.('.card, .band, .h-card, .o-tile');
+  const el = e.target.closest?.('.card, .band, .h-card, .o-tile, .tile-link');
   if (!el || openId) return;
   fromRect = artOf(el).getBoundingClientRect();
   origin = { el, id: (el.getAttribute('href') || '').slice(1), y: scrollY };
@@ -172,6 +177,7 @@ function fillDetail(p) {
     $('.panel-art').innerHTML = '<canvas class="piece-live" aria-hidden="true"></canvas>';
     running = live($('.piece-live'), p.piece);
   } else $('.panel-art').innerHTML = artFor(p.art);
+  fillControls(p, a);
   $('.panel .meta').textContent = `${p.code} · ${a.name} · ${p.kind}`;
   $('#d-title').textContent = p.title;
   $('.panel .lead').textContent = p.line;
@@ -182,6 +188,57 @@ function fillDetail(p) {
     (p.repo ? `<a class="btn solid" href="${esc(p.repo)}" target="_blank" rel="noopener">View code on GitHub</a>` : '') +
     (next !== p ? `<a class="btn link" href="#${next.id}">Next: ${esc(next.title)} ${arrow}</a>` : '');
 }
+// the right-hand column: live controls for the piece (speed, pause, whether the light follows the cursor,
+// reset), then its specs. Placeholders get the specs only.
+const SPEEDS = [0.25, 0.5, 1, 2];
+function fillControls(p, a) {
+  const spec = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  $('.panel-ctl').innerHTML = (p.piece ? `
+    <section class="ctl-group" aria-labelledby="ctl-play">
+      <h3 id="ctl-play">Playback</h3>
+      <div class="ctl-row">
+        <button class="ctl-btn" type="button" data-ctl="pause" aria-pressed="${!!running?.get().paused}">${running?.get().paused ? 'Play' : 'Pause'}</button>
+        <button class="ctl-btn" type="button" data-ctl="reset">Reset</button>
+      </div>
+    </section>
+    <section class="ctl-group" aria-labelledby="ctl-speed">
+      <h3 id="ctl-speed">Speed</h3>
+      <div class="ctl-seg" role="group" aria-labelledby="ctl-speed">${SPEEDS.map((v) => `<button type="button" data-speed="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('')}</div>
+    </section>
+    <section class="ctl-group" aria-labelledby="ctl-light">
+      <h3 id="ctl-light">Cursor</h3>
+      <button class="ctl-switch" type="button" role="switch" aria-checked="true" data-ctl="follow"><span>Steers the light</span><i aria-hidden="true"></i></button>
+      <p class="ctl-note">Move over the piece. Off, it runs on its own.</p>
+    </section>` : `
+    <section class="ctl-group">
+      <h3>Playback</h3>
+      <p class="ctl-note">A still for now. The live piece comes with the real project.</p>
+    </section>`) + `
+    <section class="ctl-group" aria-labelledby="ctl-spec">
+      <h3 id="ctl-spec">Specs</h3>
+      <dl class="ctl-spec">
+        ${spec('No.', p.num)}${spec('Area', esc(a.name))}${spec('Kind', esc(p.kind))}
+        ${spec('Colour', (p.colours || []).map((c) => `<i class="sw" style="--c:${COLOURS[c]}" title="${COLOUR_NAMES[c]}"></i>`).join('') + `<span class="sr-only">${(p.colours || []).map((c) => COLOUR_NAMES[c]).join(', ')}</span>`)}
+        ${(p.tech || []).length ? spec('Technique', p.tech.map(esc).join(', ')) : ''}
+        ${spec('Style', (p.style || []).map(esc).join(', '))}
+      </dl>
+    </section>`;
+}
+$('.panel-ctl').addEventListener('click', (e) => {
+  if (!running) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.speed) {
+    running.set({ speed: +b.dataset.speed });
+    $$('[data-speed]', panel).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  } else if (b.dataset.ctl === 'pause') {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    running.set({ paused: on }); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Play' : 'Pause';
+  } else if (b.dataset.ctl === 'reset') running.set({ reset: true });
+  else if (b.dataset.ctl === 'follow') {
+    const on = b.getAttribute('aria-checked') !== 'true';
+    running.set({ follow: on }); b.setAttribute('aria-checked', String(on));
+  }
+});
 // where the panel must sit so its picture lands exactly on rect r (panel scales from its top-left corner)
 function onto(r) {
   const to = $('.panel-art').getBoundingClientRect(), pr = panel.getBoundingClientRect(), s = r.width / to.width;
@@ -224,7 +281,7 @@ function closeDetail() {
     document.body.classList.remove('locked');
     contours.stop();
     running?.stop(); running = null;
-    const back = o && document.contains(o.el) ? o.el : $(`.card[href="#${p.id}"]`);
+    const back = o && document.contains(o.el) && o.el.offsetParent ? o.el : $(`.tile-link[href="#${p.id}"]`) || $(`.card[href="#${p.id}"]`);
     (back || lastFocus)?.focus({ preventScroll: true });
     if (inCastle) castle?.shut();                            // step back from the door, and it swings shut
     announce(`${p.title} closed.`);
@@ -354,8 +411,8 @@ function enterCastle() {
   inCastle = true;
   document.body.classList.add('in-castle');
   scrollTo({ top: 0, behavior: 'instant' });
-  $(CASTLE ? '#castle-h' : '#index').focus({ preventScroll: true });
-  if (!CASTLE) requestAnimationFrame(drawStills);
+  $(CASTLE ? '#castle-h' : '#work').focus({ preventScroll: true });
+  if (!CASTLE && !parked('#index')) requestAnimationFrame(drawStills);
   if (CASTLE) castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
     doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),
     onSecret: secretFound,
