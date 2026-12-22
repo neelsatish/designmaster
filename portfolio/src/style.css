@@ -227,6 +227,7 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 @media (prefers-reduced-motion: no-preference) {
   .cover:not(.held) { animation: light 14s ease-in-out infinite alternate; }
 }
+/* (covers.js works out where to resume it, so keep its length and stops in step) */
 @keyframes light { 0%, 12% { --l: 0; } 88%, 100% { --l: 1; } }
 
 /* ---------- the index: every title, large, with its picture beside it ---------- */
