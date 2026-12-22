@@ -1,0 +1,7 @@
+/* ---------- Formation: the pinned stage where "Yeah" lands, above the catalogue ---------- */
+.fm-root { position: absolute; inset: 0; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.fm-scene, .fm-lean { position: absolute; inset: 0; transform-style: preserve-3d; }
+.fm-scene { perspective-origin: 50% 50%; pointer-events: none; }   /* the leaning plane cuts in front of the far cards: only the cards take the pointer */
+.fm-card { pointer-events: auto; position: absolute; left: 50%; top: 50%; opacity: 0; transform-style: preserve-3d; cursor: pointer; }
+.fm-face { position: absolute; inset: 0; overflow: hidden; opacity: 0; box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.55); }
+.fm-pic { position: absolute; inset: 0; background: var(--surface) center / cover; }

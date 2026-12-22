@@ -429,7 +429,7 @@ const rest = (key, t) => key === 'moss' ? [0.72 + 0.12 * Math.sin(t * 0.35), 0.7
 
 /* ---------- still frames for the cards (one shared canvas) ---------- */
 let shared = null;
-export async function still(key, w, h) {
+export async function still(key, w, h, { t = DEFS[key].t, mouse = rest(key, t), text = true } = {}) {
   if (!shared) {
     const c = document.createElement('canvas');
     shared = { c, gl: c.getContext('webgl2', { preserveDrawingBuffer: true }) };
@@ -439,8 +439,8 @@ export async function still(key, w, h) {
   c.width = w; c.height = h;
   const u = await prepare(gl, key);
   gl.viewport(0, 0, w, h);
-  gl.uniform2f(u.res, w, h); gl.uniform1f(u.time, DEFS[key].t);
-  gl.uniform2f(u.mouse, ...rest(key, DEFS[key].t)); gl.uniform1f(u.hover, 0);
+  gl.uniform2f(u.res, w, h); gl.uniform1f(u.time, t); gl.uniform1f(u.text, text ? 1 : 0);
+  gl.uniform2f(u.mouse, ...mouse); gl.uniform1f(u.hover, 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return c.toDataURL('image/webp', 0.9);
 }

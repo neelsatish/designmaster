@@ -75,7 +75,7 @@ showYeah(false);
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
   // the sky moves in whole PS1 pixels, so its pixels stay on the sea's grid
   onView({ dx, dy }) { const k = psxScale(); sky.style.setProperty('--sx', `${Math.round(dx / k) * k}px`); sky.style.setProperty('--sy', `${Math.round(dy / k) * k}px`); },
-  onFramed(on) { framed = on; showYeah(on && !warping); },
+  onFramed(on) { framed = on; if (on) loadFormation(); showYeah(on && !warping); },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
@@ -120,7 +120,16 @@ $('#index').innerHTML = areas.map((a) => `
   </section>`).join('');
 
 /* ---------------- the catalogue: where "Yeah" lands (catalogue.js) ---------------- */
-createCatalogue($('#work'), { areas, projects, esc, arrow });
+createCatalogue($('#catalogue'), { areas, projects, esc, arrow });
+
+/* ---------------- Formation: the cards above the catalogue (src/formation, a React island) ---------------- */
+// fetched once the laptop is framed, so it is ready behind the warp; mounted on the first landing
+let formationUp = false, formationLoad = null;
+const loadFormation = () => (formationLoad ||= import('./formation/index.tsx'));
+$('.fm-skip').addEventListener('click', () => {
+  $('#catalogue').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  $('#catalogue').focus({ preventScroll: true });
+});
 
 /* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
 // Each band is a widget: the piece runs live across the whole coloured band (only while on screen), blended
@@ -158,7 +167,7 @@ async function drawStills() {
 let fromRect = null, origin = null;
 const artOf = (el) => $('.card-art, .band-art, .tile-art', el) || el;
 document.addEventListener('click', (e) => {
-  const el = e.target.closest?.('.card, .band, .h-card, .o-tile, .tile-link');
+  const el = e.target.closest?.('.card, .band, .h-card, .o-tile, .tile-link, .fm-card');
   if (!el || openId) return;
   fromRect = artOf(el).getBoundingClientRect();
   origin = { el, id: (el.getAttribute('href') || '').slice(1), y: scrollY };
@@ -167,7 +176,7 @@ document.addEventListener('click', (e) => {
 /* ---------------- detail ---------------- */
 const detail = $('.detail'), panel = $('.panel');
 const contours = createContours($('.contours'));
-let openId = null, lastFocus = null, running = null;
+let openId = null, lastFocus = null, running = null, openY = 0; // openY: where the page was when the piece opened
 
 function fillDetail(p) {
   const a = areaOf(p), sib = byArea(p.area), next = sib[(sib.indexOf(p) + 1) % sib.length];
@@ -248,7 +257,7 @@ let closing = null;
 function openDetail(p) {
   if (closing) { closing.cancel(); closing = null; detail.classList.remove('out'); }
   if (openId === p.id) return;
-  if (!openId) lastFocus = document.activeElement;
+  if (!openId) { lastFocus = document.activeElement; openY = scrollY; }
   openId = p.id;
   fillDetail(p);
   detail.hidden = false;
@@ -273,7 +282,9 @@ function closeDetail() {
   if (!openId) return;
   const p = projects.find((x) => x.id === openId), o = origin;
   openId = null; origin = null;
-  if (o && Math.abs(scrollY - o.y) > 1) scrollTo({ top: o.y, behavior: 'instant' });
+  // (in the work, the browser has just jumped to #work: put the page back where the piece was opened)
+  const y = o ? o.y : inCastle ? openY : scrollY;
+  if (Math.abs(scrollY - y) > 1) scrollTo({ top: y, behavior: 'instant' });
   const done = () => {
     closing = null;
     detail.hidden = true;
@@ -411,7 +422,8 @@ function enterCastle() {
   inCastle = true;
   document.body.classList.add('in-castle');
   scrollTo({ top: 0, behavior: 'instant' });
-  $(CASTLE ? '#castle-h' : '#work').focus({ preventScroll: true });
+  $(CASTLE ? '#castle-h' : '.fm').focus({ preventScroll: true });
+  if (!CASTLE) loadFormation().then((m) => { if (!formationUp) { formationUp = true; m.mountFormation($('.fm'), { areas, projects }); } });
   if (!CASTLE && !parked('#index')) requestAnimationFrame(drawStills);
   if (CASTLE) castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
     doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),

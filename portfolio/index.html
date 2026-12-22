@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel Satish, portfolio</title>
-<meta name="claude:search" content="Neel Satish's portfolio: a sunset sea under a ringed planet; scroll out to a fishing boat whose laptop asks Ready?, then warp into a spiral gallery, four striped bands of live pieces, an index and a tile orb.">
+<meta name="claude:search" content="Neel Satish's portfolio: a sunset sea under a ringed planet; scroll out to a fishing boat whose laptop asks Ready?, then warp into cards that regroup as you scroll, and a live catalogue of the work.">
 <meta name="description" content="Neel Satish's portfolio: interfaces, brands, motion and games, designed with AI.">
 <meta name="theme-color" content="#141414">
 </head>
@@ -51,7 +51,20 @@
 
   <nav class="bands parked" aria-label="Featured work"></nav>
 
-  <section id="work" class="cat" aria-labelledby="work-h" tabindex="-1"></section>
+  <!-- "Yeah" lands here: the pieces as cards that regroup as you scroll (src/formation), then the catalogue -->
+  <section id="work" class="fm" data-mode="flat" aria-labelledby="fm-h" tabindex="-1">
+    <div class="fm-stage">
+      <h2 id="fm-h" class="fm-head">Selected work</h2>
+      <div class="fm-mount"></div>
+      <button class="c-back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5M9 5.5 4.5 10 9 14.5"/></svg><span>Back to the boat</span></button>
+      <div class="fm-foot">
+        <p class="fm-cap" aria-hidden="true"><span class="fm-num"></span><b class="fm-title"></b><span class="fm-kind"></span></p>
+        <div class="fm-steps" aria-hidden="true"><i style="--s:var(--navy)"></i><i style="--s:var(--gold)"></i><i style="--s:var(--orange)"></i><i style="--s:var(--red)"></i></div>
+        <button class="btn fm-skip" type="button">Catalogue <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5.5 11 10 15.5 14.5 11"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section id="catalogue" class="cat" aria-labelledby="work-h" tabindex="-1"></section>
   <section id="index" class="index parked" aria-label="Index of work" tabindex="-1"></section>
 
   <section class="orb parked" aria-label="All the work, around you">
@@ -92,7 +105,7 @@
 <footer class="foot">
   <div class="stripes small" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <p>Neel Satish, 2026. About and contact are on the way.</p>
-  <p class="credit">Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0. Castle props and textures: <a href="https://polyhaven.com/models" rel="noopener">Poly Haven</a>, CC0, cut down to PS1 size.</p>
+  <p class="credit">Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0. Castle props and textures: <a href="https://polyhaven.com/models" rel="noopener">Poly Haven</a>, CC0, cut down to PS1 size. Card motion: <a href="https://www.uicapsule.com/ui/formation" rel="noopener">Formation</a> by Kaiyu Hsu (UICapsule), MIT.</p>
 </footer>
 <canvas class="warp" aria-hidden="true"></canvas>
 
