@@ -31,7 +31,6 @@
   --t1: 140ms;
   --t2: 240ms;
   --gutter: clamp(18px, 4.5vw, 56px);
-  --max: 1280px;
 }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-behavior: auto; scroll-padding-top: 72px; }
@@ -83,7 +82,7 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 /* One scene: rolling swells under a pale haze, a vast ringed planet far behind it; the title and the lead sit
    out on the water, below the horizon. main.js measures the horizon from the title and tells the shaders. */
 .hero {
-  max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter) clamp(28px, 4vw, 48px);
+  padding: 0 var(--gutter) clamp(28px, 4vw, 48px);
   display: grid; grid-template-rows: minmax(clamp(220px, 34svh, 460px), 1fr) auto; min-height: 100svh;
 }
 .sea-copy { grid-row: 2; padding-top: clamp(40px, 5vw, 64px); }
