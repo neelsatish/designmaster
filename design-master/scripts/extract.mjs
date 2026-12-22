@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pull real design values from a reference webpage for a design rule.
+// Pull real design values from a reference webpage.
 // Usage: node scripts/extract.mjs <url> [outDir=reference]
 // Writes outDir/1440.png, outDir/390.png and outDir/values.json, and prints a short summary:
 // background and text colours weighted by area and text length, font families and sizes,
