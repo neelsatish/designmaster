@@ -2,7 +2,7 @@
 
 > **TEST RULE.** Made to try out the skill. Never apply it to any other work unless the person names it in that request.
 
-**Status:** draft v1 · **Created:** 2026-12-16 · **Base vault style:** Cyberpunk HUD
+**Status:** locked v1 (2026-12-16) · **Created:** 2026-12-16 · **Base vault style:** Cyberpunk HUD
 
 **Essence:** A night-city heads-up display on flat black. Cyan leads for data and every active state, red draws the structure (frames, rules, labels), and acid yellow marks the one thing that matters most. Angular, cut-cornered, brutal panels drawn with 1px neon lines. There is almost no glow, the type is condensed uppercase with mono readouts, and the motion is short and glitchy, never constant.
 

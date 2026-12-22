@@ -1,8 +1,0 @@
-{
-  "colorGroups": [
-    { "query": "path:\"10 Styles\"", "color": { "a": 1, "rgb": 15105570 } },
-    { "query": "path:\"20 Products\"", "color": { "a": 1, "rgb": 3447003 } },
-    { "query": "path:\"40 Motion\"", "color": { "a": 1, "rgb": 10181046 } },
-    { "query": "path:\"90 House style\"", "color": { "a": 1, "rgb": 11751186 } }
-  ]
-}
