@@ -1,11 +1,5 @@
-# designmaster
+# Design rules
 
-Design rules made with the design-master skill. Each folder in `rules/` is one named rule:
+Each folder in `rules/` is one named rule. `rule.json` lists its versions, `v1/RULE.md` is the rule, and `v1/references/` holds the images it came from.
 
-- `rule.json`: the name, the versions and which one is current
-- `v1/RULE.md`: the rule itself (tokens, typography, colour, layout, motion, components, voice, bans, references)
-- `v1/references/`: the reference images and the values pulled from reference pages
-- `v1/preview.html` or a mockup image: the six-screen preview
-
-A locked version is never edited. Changes go into a new version (`rule.py bump`).
-To use a rule, say "use <rule name>" in any design prompt.
+A locked version is never edited; changes go into a new version. To use a rule, say "use \<name\>".

@@ -3,7 +3,6 @@
 
   python scripts/contrast.py "#5c4132" "#f7f1e7"        one pair
   python scripts/contrast.py --css page.html            text tokens vs ground tokens found in :root
-  python scripts/contrast.py --palettes                 every palette in the vault (ink and muted on ground and surface)
 
 AA: 4.5 body, 3.0 large text and UI parts. Exit 1 when a checked pair fails AA. Standard library only."""
 import re, sys
@@ -45,27 +44,12 @@ def check_css(path):
         print("No text/ground hex tokens found; pass pairs directly.")
     return bad
 
-def check_palettes():
-    p = Path(__file__).resolve().parent.parent / "vault" / "60 Palettes" / "Palettes.md"
-    bad = 0
-    for name, line in re.findall(r"^## (.+)\n`([^`]+)`", p.read_text(encoding="utf-8"), re.M):
-        g, s, ink, muted, acc = [x.strip() for x in line.split("/")]
-        for label, fg in (("ink", ink), ("muted", muted)):
-            for gl, bg in (("ground", g), ("surface", s)):
-                r = ratio(fg, bg); v = verdict(r); bad += v == "FAIL" or (label == "ink" and v != "PASS")
-                if v != "PASS":
-                    print(f"{v:10} {r:5.2f}  {name}: {label} {fg} on {gl} {bg}")
-    print(f"palettes checked, {bad} failing pairs")
-    return bad
-
 if __name__ == "__main__":
     a = sys.argv[1:]
     if not a:
         sys.exit(__doc__)
     if a[0] == "--css":
         sys.exit(1 if check_css(a[1]) else 0)
-    if a[0] == "--palettes":
-        sys.exit(1 if check_palettes() else 0)
     r = ratio(a[0], a[1])
     print(f"{r:.2f}:1  body {verdict(r)}  large/UI {'PASS' if r >= 3 else 'FAIL'}")
     sys.exit(0 if r >= 4.5 else 1)
