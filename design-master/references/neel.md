@@ -22,6 +22,7 @@ His quality bar is the moss and driftwood band on the portfolio site.
 - Decoration scattered around a page with no job ("random wood").
 - Sparse pieces that read as empty, and synthwave sunsets.
 - Hard, sharp horizons, choppy water and flickering lines in 3D scenes.
+- Too much 3D, and too little. On 2026-12-22 he compared three versions of one page for a record café, without knowing how each was made. The one with a 3D café behind every section was "too much 3d". The one with a 3D-rendered turntable up top and plain flat sections below was "a little too boring". The one he picked "by far" kept a single lit surface from top to bottom, with a few real objects on it that you can play with.
 
 ## Working with him
 
