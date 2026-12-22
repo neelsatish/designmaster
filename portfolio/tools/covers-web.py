@@ -7,4 +7,4 @@ os.makedirs(f'{here}/covers', exist_ok=True)
 for name, pid in IDS.items():
     for side in 'lr':
         Image.open(f'{src}/{name}-wide-{side}.png').convert('RGB').save(f'{here}/covers/{name}-wide-{side}.webp', quality=84, method=6)
-    Image.open(f'{src}/{name}-card-l.png').convert('RGB').resize((480, 643), Image.LANCZOS).save(f'{here}/formation/{pid}-1.webp', quality=88, method=6)
+    Image.open(f'{src}/{name}-card-l.png').convert('RGB').crop((48, 82, 552, 757)).resize((480, 643), Image.LANCZOS).save(f'{here}/formation/{pid}-1.webp', quality=88, method=6)

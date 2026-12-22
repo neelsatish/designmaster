@@ -211,6 +211,7 @@ svg { display: block; }
 @property --l { syntax: '<number>'; inherits: true; initial-value: 0; }
 .cover { position: absolute; inset: 0; transition: --l 500ms var(--ease-out); }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.panel-art .cover img { object-position: 50% 80%; }
 .cover img + img { opacity: var(--l); }
 @media (prefers-reduced-motion: no-preference) {
   .cover:not(.held) { animation: light 14s ease-in-out infinite alternate; }
