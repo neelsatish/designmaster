@@ -27,7 +27,7 @@ const areaOf = (p) => areas.find((a) => a.id === p.area);
 
 /* ---------------- hero: the title, the sky and the voyage ---------------- */
 const stars = createStars($('.starfield'));
-buildChart($('.chart'), areas);
+const chart = buildChart($('.chart'));
 // the scene: the horizon sits a little above the title, and the planet glows in the sky above it
 const wrap = $('.hero-wrap'), voyageEl = $('.voyage'), sky = $('.sky');
 let voyage = null;
@@ -37,19 +37,18 @@ function placeScene() {
   const w = wrap.getBoundingClientRect(), h = $('#hero-title').getBoundingClientRect();
   if (!w.width || !w.height) return;                      // hidden (in the castle): keep the last layout
   const hy = Math.max(160, h.top - w.top - (wide.matches ? 48 : 30)); // the horizon, in px from the top of the hero
-  // a huge planet far off: its lower part sinks behind the horizon, and the mist softens it
-  const r = wide.matches ? Math.min(hy * 0.56, w.width * 0.15) : Math.min(hy * 0.5, w.width * 0.3);
-  const size = r * ACROSS, cx = w.width * (wide.matches ? 0.7 : 0.62), cy = hy - r * 0.38;
+  // a planet that fills the sky, far beyond the haze: its foot is gone before it reaches the sea
+  const r = wide.matches ? Math.min(hy * 0.8, w.width * 0.29) : Math.min(hy * 0.62, w.width * 0.62);
+  const size = r * ACROSS, cx = w.width * (wide.matches ? 0.58 : 0.5), cy = hy - r * (wide.matches ? 0.16 : 0.45);
+  chart.place([(hy - cy) / r, r / w.height]);
   // the sky layer reaches past the screen (SKY_PAD)
   fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2 + w.width * SKY_PAD.l}px`; fig.style.top = `${cy - size / 2 + w.height * SKY_PAD.t}px`;
   wrap.style.setProperty('--hz', `${hy}px`);
-  // the sun sets just right of the planet (the side it lights); the boat floats out in its path of light
-  const sx = Math.min(cx + r * (wide.matches ? 1.3 : 1.1), w.width * (wide.matches ? 0.86 : 0.9)) / w.width;
+  // the pale sun hangs just off the side it lights; the boat floats out under it
+  const sx = Math.min(cx + r * 1.12, w.width * (wide.matches ? 0.9 : 0.84)) / w.width;
   const asp = w.width / w.height, sun = [Math.atan(-(sx * asp - asp / 2) / 1.1), SUN_EL];
   stars?.place(1 - hy / w.height, sun);
-  // the ribbon falls to the left of the planet's rings
-  const rx = wide.matches ? Math.max(0.24, (cx - r * 2.7) / w.width) : 0.2;
-  placed = [1 - hy / w.height, [cx / w.width, 1 - cy / w.height, r / w.height], rx, sx - 0.015, sun];
+  placed = [1 - hy / w.height, sx - 0.015, sun];
   voyage?.place(...placed);
 }
 // scrolling through the voyage section flies the camera; the copy fades as it leaves, and the end fades into the page

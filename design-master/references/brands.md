@@ -43,3 +43,4 @@ In `portfolio/`, for a design-with-AI program application. It shows things Neel 
 - Neutrals: background `#141414`, surface `#1c1c1c`, ink `#e4e0d2`, linen `#d1cfc0`.
 - Type: Unbounded for the name only, Newsreader for titles, Manrope for text and controls. Neel suggested these three on 2026-12-22.
 - The opening is smooth and realistic. The PS1 look was dropped on 2026-12-22, when Neel asked for it to "match the premium minimalistic cool look of the rest of the website". Only the parked castle still has it.
+- The opening's sea, from Neel's photos on 2026-12-22: the colours of a muted, grainy film photo (dusty pink-beige sky sinking into grey haze) over dark green-teal rolling swells, with the planet "more distant and looming", "like a shot straight out of interstellar". The colours are in `src/sky.js`.

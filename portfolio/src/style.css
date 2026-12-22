@@ -71,9 +71,8 @@ svg { display: block; }
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 20px;
   height: 64px; padding: 0 var(--gutter); transition: background-color 400ms ease;
 }
-/* a little shade under the header, so it reads against the bright sky at the laptop */
-.bar::before { content: ''; position: absolute; inset: 0 0 -56px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(20, 20, 28, 0.62), rgba(20, 20, 28, 0.36) 50%, transparent); }
-.in-castle .bar::before { display: none; }
+/* over the sea the sky is pale, so the header is dark there */
+body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; }
 .in-castle .bar { background: rgba(20, 20, 20, 0.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .mark { font: 600 16px/1 var(--name); letter-spacing: -0.03em; }
 .bar-nav { margin-left: auto; display: flex; align-items: center; gap: 8px; margin-right: -12px; }
@@ -81,7 +80,7 @@ svg { display: block; }
 .navlink:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 
 /* ---------- hero ---------- */
-/* One scene: a calm sea at sunset seen from just above the water, a ringed planet in the sky; the title and the lead sit
+/* One scene: rolling swells under a pale haze, a vast ringed planet far behind it; the title and the lead sit
    out on the water, below the horizon. main.js measures the horizon from the title and tells the shaders. */
 .hero {
   max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter) clamp(28px, 4vw, 48px);
@@ -132,14 +131,21 @@ svg { display: block; }
 .sky { position: absolute; top: -20%; bottom: 0; left: -10%; right: -50%; z-index: 0; transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0); }
 .starfield { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the water darkens a little behind the text, from the horizon down */
-.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(10,14,20,0.62) 0%, rgba(10,14,20,0.3) 42%, transparent 62%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
+.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(8,18,19,0.5) 0%, rgba(8,18,19,0.25) 42%, transparent 62%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
 /* the sun's path is bright: a soft shadow keeps the copy readable over it */
 .voyage .sea-copy :is(h1, .hero-lead) { text-shadow: 0 1px 22px rgba(10, 14, 20, 0.45); }
 .voyage-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+/* film grain over the whole shot */
+.hero-wrap::before {
+  content: ''; position: absolute; inset: -110px; z-index: 1; pointer-events: none; opacity: 0.2; mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: no-preference) { .hero-wrap::before { animation: grain 700ms steps(1) infinite; } }
+@keyframes grain { 0% { transform: translate(0, 0); } 17% { transform: translate(-61px, 37px); } 33% { transform: translate(43px, -88px); } 50% { transform: translate(-97px, -29px); } 67% { transform: translate(79px, 71px); } 83% { transform: translate(-23px, 103px); } }
 .hero { position: relative; z-index: 2; }
 /* the planet, behind the scene; main.js sizes it and sinks it behind the horizon */
 .chart { position: absolute; z-index: 0; margin: 0; aspect-ratio: 1; width: 60vw; left: 40vw; top: 0; transform: translate3d(var(--px, 0), var(--py, 0), 0); transition: transform 900ms var(--ease-out); }
-.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(0.72) blur(0.5px); } /* far off, through the mist */
+.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(1.2px); } /* far off, through the mist */
 .chart.no-gl::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 65% 35%, #e08a3c, #7a2c1c 60%, #140a10); }
 /* the planet fades up */
 @media (prefers-reduced-motion: no-preference) {
@@ -346,17 +352,14 @@ svg { display: block; }
 @media (hover: none) { .ctl-switch, .ctl-note { display: none; } }   /* no cursor to follow */
 
 /* ---------- the ending: back under the sky the page opened with ---------- */
-.end { position: relative; min-height: calc(100svh - 74px); margin-top: clamp(60px, 10vw, 160px); overflow: hidden; align-items: center; }
-/* the photograph, its horizon three quarters down, and the same sky lying still on the water below it */
-.end-sky { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent, #000 42%, #000 76%, transparent); mask-image: linear-gradient(180deg, transparent, #000 42%, #000 76%, transparent); }
-.end-sky::before, .end-sky::after { content: ''; position: absolute; left: -24px; right: -24px; background: url('/sky/sunset.webp') 40% 100% / auto 118svh no-repeat; }
-.end-sky::before { z-index: 1; top: 0; height: 74%; }
-.end-sky::after { bottom: -24px; height: calc(26% + 36px); transform: scaleY(-1); filter: brightness(0.86) blur(4px); }
-.end-copy { position: relative; padding: 88px var(--gutter) 9svh; }
-.end h2 { font: 400 clamp(56px, min(8.6vw, 15svh), 148px)/0.9 var(--display); letter-spacing: -0.035em; }
+.end { position: relative; min-height: 100svh; margin-top: clamp(60px, 10vw, 160px); overflow: hidden; align-items: end; }
+/* the hero's own shot, a frame with the horizon high, so the words sit on the dark water (tools/end-shot.mjs) */
+.end-sky { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 18, 19, 0.45), transparent 60%), linear-gradient(0deg, var(--bg), transparent 22%), url('/sky/sea.webp') 50% 0 / cover no-repeat; }
+.end-copy { position: relative; padding: 40svh var(--gutter) 9svh; }
+.end h2 { font: 400 clamp(54px, min(7.6vw, 11.5svh), 132px)/0.9 var(--display); letter-spacing: -0.035em; }
 .end-copy p { margin-top: 28px; max-width: 36ch; text-wrap: balance; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; }
 .end-copy .end-todo { display: inline-block; padding: 14px 18px; border: 1.5px dashed currentColor; border-radius: 8px; background: rgba(20, 20, 20, 0.4); font-size: 16px; line-height: 1; }
-@media (max-width: 640px) { .end-copy { padding-bottom: 26svh; } }
+@media (max-width: 640px) { .end-sky { background-image: linear-gradient(0deg, var(--bg) 4%, rgba(8, 18, 19, 0.62) 40%, transparent 68%), url("/sky/sea.webp"); background-position: 0 0, 86% 0; background-size: auto, cover; } }
 .foot { justify-content: space-between; gap: 24px; padding: 24px var(--gutter) 32px; font-size: 14px; color: var(--faint); }
 .foot .credit { max-width: 70ch; text-align: right; }
 .foot summary { cursor: pointer; }

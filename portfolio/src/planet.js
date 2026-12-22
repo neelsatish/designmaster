@@ -1,8 +1,7 @@
 // The hero planet, rendered for real in a fragment shader (WebGL2): a rocky, cratered world in the stripe colours
-// (after Neel's Mars reference) on a tilted axis, lit by a sun to the upper right, with Saturn-like rings. Per pixel it traces the sphere and the
+// (after Neel's Mars reference) on a tilted axis, lit by a sun off to the right, with Saturn-like rings. Per pixel it traces the sphere and the
 // ring plane, so the lighting is physical: relief from the terrain, a soft terminator, limb darkening, a warm atmosphere rim, the rings'
-// shadow across the planet and the planet's shadow across the rings. The image is still (drawn on resize and
-// when a ring band is highlighted), so nothing can flicker and it costs nothing while you read.
+// shadow across the planet and the planet's shadow across the rings. The image is still (drawn on resize), so nothing can flicker and it costs nothing while you read.
 //
 // Geometry is shared with the scan overlay through `view()`: planet radius 1, y up, before the screen roll.
 
@@ -31,6 +30,7 @@ uniform vec2 uRes;      // canvas size in px
 uniform float uScale;   // planet radii per px
 uniform float uHi;      // highlighted ring band, -1 for none
 uniform float uRoll, uElev;
+uniform vec2 uAir;       // the horizon below the centre (planet radii), and a planet radius in screen heights
 
 float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x){
@@ -107,7 +107,7 @@ void main(){
   vec2 q = vec2(s.x * cr + s.y * sr, -s.x * sr + s.y * cr);  // un-rolled
   float ce = cos(uElev), se = sin(uElev);
   vec3 n = vec3(0.0, ce, se);                           // ring plane normal (the axis), un-rolled view frame
-  vec3 L = normalize(vec3(0.62, 0.38, 0.68));           // sunlight from the upper right, screen frame
+  vec3 L = normalize(vec3(0.86, 0.20, 0.36));           // low sunlight from the right, screen frame
   L.xy = vec2(L.x * cr + L.y * sr, -L.x * sr + L.y * cr);
   float px = uScale;
 
@@ -123,7 +123,7 @@ void main(){
     vec3 t1 = normalize(cross(P, vec3(0.0, 1.0, 0.0001))), t2 = cross(P, t1);
     float e = 0.004, h0 = height(P);
     float hx = height(normalize(P + t1 * e)), hy = height(normalize(P + t2 * e));
-    vec3 Np = normalize(P - (t1 * (hx - h0) + t2 * (hy - h0)) / e * 0.045);
+    vec3 Np = normalize(P - (t1 * (hx - h0) + t2 * (hy - h0)) / e * 0.022);
     vec3 Nv = vec3(Np.x, Np.y * ce - Np.z * se, Np.y * se + Np.z * ce);  // back to the view frame
     vec3 col = albedo(P, h0);
 
@@ -133,7 +133,7 @@ void main(){
     float limb = 0.6 + 0.4 * pow(N.z, 0.45);
     float t = -dot(n, vec3(q, zs)) / dot(n, L);
     float shadow = 1.0;
-    if (t > 0.0) { vec3 Rp = vec3(q, zs) + t * L; shadow = 1.0 - 0.85 * clamp(ringDen(length(Rp), 0.0) * 1.4, 0.0, 1.0); }
+    if (t > 0.0) { vec3 Rp = vec3(q, zs) + t * L; shadow = 1.0 - 0.4 * clamp(ringDen(length(Rp), 0.0) * 1.4, 0.0, 1.0); }
     vec3 lit = col * (0.015 + 1.35 * diff * limb * shadow);
     // atmosphere: a warm haze on the day-side rim
     float rim = pow(1.0 - N.z, 2.5) * smoothstep(-0.25, 0.45, ndl);
@@ -181,7 +181,16 @@ void main(){
   if (!front) { outc = vec4(ring.rgb * ring.a, ring.a) + outc * (1.0 - ring.a); }
   outc = vec4(planet.rgb * planet.a, planet.a) + outc * (1.0 - planet.a);
   if (front) { outc = vec4(ring.rgb * ring.a, ring.a) + outc * (1.0 - ring.a); }
-  o = outc;
+  // It stands far beyond the haze: nothing of it shows at the horizon, more of it the higher it reaches. Even there the
+  // haze lies over it, so the night side is only a shade darker than the sky and the colour is mostly gone.
+  float up = (s.y + uAir.x) * uAir.y;
+  float clear = smoothstep(0.03, 0.62, up) * 0.74;
+  vec3 c = outc.a > 0.0 ? outc.rgb / outc.a : vec3(0.0);
+  float l = dot(c, vec3(0.3, 0.55, 0.15));
+  c = mix(vec3(l), c, 0.5);
+  c = mix(vec3(0.43, 0.395, 0.39), vec3(0.90, 0.79, 0.72), smoothstep(0.0, 0.8, l)) * 0.78 + c * 0.22;
+  float a = clamp(outc.a, 0.0, 1.0) * clear;
+  o = vec4(c * a, a);
 }`;
 
 export function createPlanet(canvas) {
@@ -203,23 +212,23 @@ export function createPlanet(canvas) {
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const U = (n) => gl.getUniformLocation(prog, n);
-  const uRes = U('uRes'), uScale = U('uScale'), uHi = U('uHi');
+  const uRes = U('uRes'), uScale = U('uScale'), uHi = U('uHi'), uAir = U('uAir');
   gl.uniform1f(U('uRoll'), ROLL);
   gl.uniform1f(U('uElev'), ELEV);
   gl.uniform3f(U('uVolc'), ...toPlanet(...VOLC));
   let hi = -1;
   // `radiiAcross`: how many planet radii the canvas spans edge to edge
-  function draw(radiiAcross) {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+  function draw(radiiAcross, air = [0.2, 0.4]) {
+    const dpr = Math.min(devicePixelRatio || 1, 2, 2400 / canvas.clientWidth);   // it is seen through haze: no finer than that
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
     gl.uniform2f(uRes, w, h);
     gl.uniform1f(uScale, radiiAcross / w);
-    gl.uniform1f(uHi, hi);
+    gl.uniform1f(uHi, hi); gl.uniform2f(uAir, ...air);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  return { draw, highlight(i, radiiAcross) { hi = i; draw(radiiAcross); } };
+  return { draw };
 }
