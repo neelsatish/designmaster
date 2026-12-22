@@ -29,7 +29,7 @@ npm install
 python3 fetch_assets.py assets && python3 debrand.py assets   # models from Poly Haven, then paint out maker names
 pip install numpy scipy pillow
 ./sheet.sh 3,11,16.8,28          # contact sheet of stills at those seconds
-./chunks.sh                      # full 1080p60 picture; slow without a GPU
+./chunks.sh                      # full 1080p60 picture; about 45 minutes on 4 cores without a GPU
 ./chunks.sh 12-20                # redo only those seconds
 python3 audio.py out/mix.wav
 ./finish.sh                      # joins picture and sound into out/tagalong-launch.mp4

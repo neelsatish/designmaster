@@ -131,7 +131,7 @@ window.boot = async scale => {
   const camHome = V(SX, -.2, -.3);
 
   const tvTex = sheet(640, 540, (x, f) => { const g = [C.tang, C.butter, C.blush, C.mint, C.spruce]; g.forEach((c, i) => { x.fillStyle = c; x.fillRect(0, i * 108, 640, 108); }); x.fillStyle = C.ink; x.beginPath(); x.arc(320, 270, 150, 0, 7); x.fill(); x.fillStyle = C.paper; x.beginPath(); x.arc(265, 235, 20, 0, 7); x.arc(375, 235, 20, 0, 7); x.fill(); x.strokeStyle = C.paper; x.lineWidth = 18; x.lineCap = 'round'; x.beginPath(); x.arc(320, 270, 82, .5, Math.PI - .5); x.stroke(); x.globalAlpha = .1; x.fillStyle = '#000'; for (let y = f % 6; y < 540; y += 6) x.fillRect(0, y, 640, 2); }); tvTex.paint(0);
-  const tv = new THREE.Mesh(new THREE.PlaneGeometry(.93, .78), new THREE.MeshBasicMaterial({ map: tvTex })); tv.position.set(-.17, .575, .53); M.Television_01.add(tv);
+  const tv = new THREE.Mesh(new THREE.PlaneGeometry(.985, .83), new THREE.MeshBasicMaterial({ map: tvTex })); tv.position.set(-.17, .575, .6); M.Television_01.add(tv);
 
   // ---------- titles ----------
   const T = new Titles(camera, rig), lead = (rows, o) => rows.forEach((r, i) => T.add(r, { size: 124, color: C.ink, x: 120, ...o, y: o.y + i * (o.size || 124) * .98, t0: o.t0 + i * .18 }));
@@ -160,7 +160,7 @@ window.boot = async scale => {
   film.update = t => {
     for (const k in world) world[k].visible = false; storm.visible = portal.visible = line.visible = cur.visible = pill.visible = false; hero.visible = true; film.flash = 0; film.iris = 1; film.aperture = .035; hero.f.material.map = hHand; hero.b.material.map = hNum; film.lightRadius = 1.3;
     tv.visible = t > 28; if (minute) minute.rotation.z = -t * 1.2;
-    if (t < DROP) { world.A.visible = true; setBG(C.blush, .62, .45);
+    if (t < DROP) { world.A.visible = t < 9.5; /* fully covered by paper after that */  setBG(C.blush, .62, .45);
       const k = E.io(prog(t, 3.75, .9)), dr = prog(t, 0, 4), d2 = prog(t, 4.6, 5);
       const l = V(-.86 + dr * .05, 1.05, 0).lerp(V(0, 1.5, 0), k), p = V(-.62 + dr * .12, 1.45, 5.75 - dr * .35).lerp(V(0, 2.5 - d2 * .2, 9.3 - d2 * .5), k); aim(p, l); light(V(0, 1, 0), lerp(3.2, 6.5, k > 0 ? 1 : 0)); film.aperture = lerp(.028, .024, k); film.focus -= .55;   // focus on the tag, in front of the camera
       place('Camera_01', world.A, .05, 1.2, 0, .28).scale.setScalar(1.5);
@@ -197,13 +197,13 @@ window.boot = async scale => {
       aim(cp, cl); light(V(kin > .5 ? 1.2 : .8, 0, 0), 5.6, -3.4, 5.6, 7.5); film.aperture = dv > 0 ? .001 : lerp(.03, .05, kin); if (t < 10.4) film.focus = lerp(3, 9, prog(t, 10, .4));
       storm.visible = t < 10.8;
     } else if (t < 25.75) { world.C.visible = true; setBG(C.butter, .5, .5); aim(V(0, 0, 9 - .3 * prog(t, 20.5, 5)), V(0, 0, 0)); light(V(1, 0, 0), 4.6, -3.6, 5, 7.5);
-      const k = E.back(prog(t, 20.4, .85)), sp = prog(t, 24.95, .8), fl = E.io(clamp(sp / .62)); phone.visible = sp < .31; hero.visible = !phone.visible;
+      const k = E.back(prog(t, 20.5, .8)), sp = prog(t, 24.95, .8), fl = E.io(clamp(sp / .62)); phone.visible = sp < .31; hero.visible = !phone.visible;
       const press = clamp(1 - Math.abs(t - 23) / .14), P = t >= 23.2; const pop = a => clamp(E.back(prog(t, a, .3)), 0, 1.2); scr.paint({ m: +pop(21.5).toFixed(3), press: +press.toFixed(2), paid: P ? +E.back(prog(t, 23.2, .3)).toFixed(3) : 0, r: +pop(24).toFixed(3) });
       touch.visible = t > 22.7 && t < 23.3; touch.scale.setScalar(1.6 - .7 * clamp(press + .0)); touch.material.opacity = .55 * clamp(press * 1.4);
-      const px = 1.95, bz = .03 * Math.exp(-8 * (t - 21.5)) * Math.sin(60 * (t - 21.5)) * (t > 21.5); phone.position.set(px, lerp(-6, -.02, k) + .03 * Math.sin(t * 1.4), 0); phone.rotation.set(.02, lerp(-1.6, -.3, E.out(prog(t, 20.4, 1.1))) + .16 * prog(t, 21.4, 3.5) - fl * Math.PI, -.05 + .05 * k + bz); phone.scale.setScalar(.95);
+      const px = 1.95, bz = .03 * Math.exp(-8 * (t - 21.5)) * Math.sin(60 * (t - 21.5)) * (t > 21.5); phone.position.set(px, lerp(-6, -.02, k) + .03 * Math.sin(t * 1.4), 0); phone.rotation.set(.02, lerp(-1.6, -.3, E.out(prog(t, 20.5, 1.05))) + .16 * prog(t, 21.4, 3.5) - fl * Math.PI, -.05 + .05 * k + bz); phone.scale.setScalar(.95);
       if (hero.visible) { const g = E.in(prog(sp, .4, .6)); const z = lerp(0, 7.867, E.io(prog(sp, .35, .65))); setHero(pose(V(px * (1 - E.io(prog(sp, .3, .55))), lerp(1.6, .4833, E.io(prog(sp, .3, .6))), z), Q(0, -.14 * (1 - g) + Math.PI - fl * Math.PI, 0), lerp(2.4, 1.0, g))); hero.f.material.map = hUI; hUI.paint({ ready: 1 }); hero.b.material.map = hNum; }
     } else if (t < 31) { world.D.visible = true; setBG(C.blush, .6, .5);
-      const an = V(camHome.x + TX.Camera_01, -.2, .62), sg = swing(t, 26.6, .0) + .16 * Math.exp(-1.2 * Math.max(0, t - 26.2)) * Math.sin(5 * (t - 26.2)) * (t > 26.2); const hp = an.clone().add(V(Math.sin(sg) * .2, -Math.cos(sg) * .2, .02)); setHero(pose(hp, Q(0, 0, sg), .6)); hero.f.material.map = hUI; hUI.paint({ ready: 1 }); line.visible = true; line.set(V(an.x + .16, .2, -.1), V(an.x + .06, -.1, .45), an.clone().add(V(0, .02, 0)), hp.clone().add(V(0, 0, .02)));
+      const an = V(camHome.x + TX.Camera_01, -.2, .62), sg = swing(t, 26.6, .0) + .16 * Math.exp(-1.2 * Math.max(0, t - 26.2)) * Math.sin(5 * (t - 26.2)) * (t > 26.2); const hp = an.clone().add(V(Math.sin(sg) * .2, -Math.cos(sg) * .2, .02)); setHero(pose(hp, Q(0, 0, sg), .6)); hero.f.material.map = hUI; hUI.paint({ ready: 1 }); line.visible = true; line.set(V(an.x + .205, .17, -.1), V(an.x + .06, -.1, .45), an.clone().add(V(0, .02, 0)), hp.clone().add(V(0, 0, .02)));
       grid.forEach(([n, x, y], i) => { const b = 26.5 + ((i * 2) % 9) * .0; const hop = [27, 27.5, 28, 28.5, 29, 29.5].reduce((a, q, j) => a + ((i + j) % 3 === 0 && t > q && t < q + .26 ? Math.sin(Math.PI * (t - q) / .26) * .13 : 0), 0); const m = place(n, world.D, SX + x, y + hop, -.35, n === 'Camera_01' ? .12 : [.25, -.15, -.25][i % 3], 0, hop * .3 * (i % 2 ? 1 : -1)); if (n === 'Camera_01') { m.scale.setScalar(1.4); m.position.y = y; m.rotation.z = 0; } });
       tidy.forEach(o => { const f = E.io(prog(t, o.d, .45)), sw = .1 * Math.sin(3.4 * t + o.i * 1.7) * Math.exp(-.35 * (t - 26)) + .12 * Math.exp(-3 * Math.max(0, t - o.d - .4)) * Math.sin(9 * (t - o.d)) * (t > o.d + .4); const a = V(o.x, o.y, .62), p = a.clone().add(V(Math.sin(sw) * .17, -Math.cos(sw) * .17, .02)); o.t.position.copy(p); o.t.rotation.set(0, f * Math.PI, f > .5 ? -sw : sw); o.s.set(V(o.x, o.y + .06, .3), a.clone().add(V(0, .015, 0)), p); });
       const pk = E.io(prog(t, 25.75, 1.45)), h0 = V(hp.x, hp.y - .29, hp.z), end = V(0, -.1, 14.2 - .5 * prog(t, 27, 3)), c0 = V(h0.x, h0.y, h0.z + .5); const d = .5 * Math.pow(13 / .5, pk), q = (d - .5) / 12.5, p = c0.clone().lerp(end, q), l = h0.clone().lerp(V(0, -.1, 0), q);

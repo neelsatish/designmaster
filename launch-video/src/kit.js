@@ -55,7 +55,8 @@ export class Titles {
     const m = document.createElement('canvas').getContext('2d'); m.font = `${weight} ${size}px ${font}`; m.letterSpacing = track * size + 'px';
     const words = chars ? [...text] : text.split(' '), sp0 = m.measureText(' ').width * .92 + size * .02, sp = chars ? 0 : sp0, ws = words.map((w, i) => chars ? m.measureText(text.slice(0, i + 1)).width - m.measureText(text.slice(0, i)).width : m.measureText(w).width), tot = ws.reduce((a, b) => a + b + sp, -sp);
     let cx = align === 'center' ? x - tot / 2 : x;
-    words.forEach((w, i) => { const pw = Math.ceil(ws[i] + size * .2), ph = Math.ceil(size * 1.3), K = 1.5;
+    const x0 = cx; // letter by letter, kerning belongs before the letter, not after it
+    words.forEach((w, i) => { if (chars) { ws[i] = m.measureText(w).width; cx = x0 + m.measureText(text.slice(0, i + 1)).width - ws[i]; } const pw = Math.ceil(ws[i] + size * .2), ph = Math.ceil(size * 1.3), K = 1.5;
       const tex = sheet(Math.ceil(pw * K), Math.ceil(ph * K), (q, o) => { q.scale(K, K); q.font = `${weight} ${size}px ${font}`; q.letterSpacing = track * size + 'px'; q.fillStyle = '#fff'; q.textBaseline = 'alphabetic'; q.fillText(w, size * .1, size * .98 + o * size * 1.35); });
       tex.paint(0);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, map: tex, transparent: true, depthWrite: false })); mesh.renderOrder = 5; this.g.add(mesh);
