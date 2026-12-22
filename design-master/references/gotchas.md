@@ -23,3 +23,7 @@ Each of these cost a round on a real build in December 2026. Tools change, so if
 - Poly Haven models, textures and skies are CC0 and reachable from the cloud environment. Look at a model before using it; several were rejected.
 - UI Capsule components are React and Tailwind v4. In a plain Vite site they go in as React islands, sharing one version of three.js.
 - Credit CC BY work in the footer.
+- GLSL `acos` is too coarse near 0 for a small disc such as a sun: use `atan(length(cross(a, b)), dot(a, b))`.
+- Phones drop WebGL pictures when a page sits in the background. Copy anything drawn once to a 2D canvas, and handle `webglcontextrestored` for the rest.
+- Resizing a canvas empties it. Do it only right before drawing, or it flashes.
+- WebKit can be tested in the cloud: `apt-get install webkit2gtk-driver xvfb`, then drive MiniBrowser through WebKitWebDriver.

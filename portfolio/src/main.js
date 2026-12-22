@@ -86,6 +86,7 @@ yeah.addEventListener('click', async () => {
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
 if (!reduce) addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;                    // a finger scrolling must not drag the sky about
   const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5;
   wrap.style.setProperty('--px', `${(-x * 14).toFixed(1)}px`);
   wrap.style.setProperty('--py', `${(-y * 8).toFixed(1)}px`);

@@ -1,6 +1,7 @@
 // The hero voyage (three.js): one camera low over a big, dark, hazy sea, driven by the scroll.
 // - The water is real moving swell (ocean.js). It reflects the haze (sky.js) and fades into it. The haze itself and the
 //   planet are drawn behind (stars.js, chart.js) and shifted by main.js when the camera turns, so they keep their place.
+// - Banks of fog drift over the water, behind the boat and in front of it (fog.js).
 // - A small fishing boat floats far out under the sun, riding the swell. A laptop (laptop.js) sits on top of its funnel, its
 //   back to the sun. The boat is lit by the haze (image-based light) and the pale sun behind it.
 // - Light shafts: the glow round the sun, with the boat cut out, is smeared toward the sun (screen-space light scattering),
@@ -15,6 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { laptopSet } from './laptop.js';
 import { SKY } from './sky.js';
 import { createOcean } from './ocean.js';
+import { createFog } from './fog.js';
 
 const F = 1.1;            // focal length, in screen heights (the same as the old hero)
 const EYE = 4.0;          // the camera's height at rest (m)
@@ -62,7 +64,7 @@ out vec4 o;
 uniform vec2 uRes; uniform sampler2D tRays;
 void main(){
   vec3 r = texture(tRays, gl_FragCoord.xy / uRes).rgb;
-  r = r / (1.0 + r * 0.8) * vec3(1.0, 0.93, 0.86);           // a soft ceiling, so the glow never burns out the sky
+  r = r / (1.0 + r * 0.8) * vec3(0.93, 0.98, 1.0);           // a soft ceiling, so the glow never burns out the sky
   o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
 }`;
 
@@ -101,11 +103,12 @@ export async function createVoyage(canvas, { onView, onFramed } = {}) {
 
   // the world: the low sun behind the boat, the hazy sky all round (image-based light), haze toward the horizon
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(srgb(0.62, 0.59, 0.56), 0.0052);
-  scene.add(new THREE.HemisphereLight(srgb(0.86, 0.8, 0.78), srgb(0.07, 0.1, 0.1), 0.35));
-  const sun = new THREE.DirectionalLight(srgb(1.0, 0.92, 0.84), 1.5); scene.add(sun, sun.target);
-  const ocean = createOcean(renderer, uni, { phone: matchMedia('(max-width: 880px)').matches });
-  scene.add(ocean.mesh);
+  scene.fog = new THREE.FogExp2(srgb(0.47, 0.61, 0.69), 0.0040);
+  scene.add(new THREE.HemisphereLight(srgb(0.7, 0.84, 0.92), srgb(0.06, 0.09, 0.13), 0.4));
+  const sun = new THREE.DirectionalLight(srgb(1.0, 0.95, 0.88), 1.3); scene.add(sun, sun.target);
+  const phone = matchMedia('(max-width: 880px)').matches;
+  const ocean = createOcean(renderer, uni, { phone }), fog = createFog(renderer, uni, tri);
+  scene.add(ocean.mesh, ...fog.layers);
   // what the boat reflects and is lit by: the same haze all round, with dark sea below the horizon
   const envScene = new THREE.Scene();
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 24), new THREE.ShaderMaterial({
@@ -114,8 +117,8 @@ export async function createVoyage(canvas, { onView, onFramed } = {}) {
     fragmentShader: `uniform vec2 uSun; varying vec3 vd;
 ${SKY}
 void main(){
-  vec3 c = air(vd) + vec3(1.0, 0.94, 0.86) * 0.8 * exp(-sunAngle(vd) * 9.0);
-  c = vd.y > 0.0 ? c : mix(c * 0.45, vec3(0.08, 0.13, 0.13), smoothstep(0.0, -0.25, vd.y));
+  vec3 c = air(vd) + vec3(1.0, 0.97, 0.92) * 0.8 * exp(-sunAngle(vd) * 9.0);
+  c = vd.y > 0.0 ? c : mix(c * 0.45, vec3(0.08, 0.12, 0.17), 1.0 - smoothstep(-0.25, 0.0, vd.y));
   gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0);
 }`,
   })));
@@ -146,7 +149,7 @@ void main(){
     // the laptop on top of the funnel (a flat octagon 0.64 m across at model y 0.807); aimSun() turns it
     desk.group.scale.setScalar(1.2 / S); desk.group.position.set(0.4265, 0.807, -0.164);
     model.add(desk.group);
-    model.traverse((o) => { if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
+    model.traverse((o) => { if (o.isMesh) o.renderOrder ||= 2; if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
     boat.add(inner);
     faceAway();
   }).catch((e) => console.error('boat', e));
@@ -154,16 +157,19 @@ void main(){
   // ---- layout, camera, scroll
   const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 9000);
   let W = 1, H = 1, hz = 0.6, boatX = 0.7, progress = 0, target = 0, rest = { x: 0, z: BOAT_D };
-  // render at the screen's full sharpness (up to 2x); if frames run long, step down so the motion stays smooth
-  let quality = 2, slowFrames = 0, lastNow = 0;
+  // always drawn at the screen's full sharpness, up to 2x (Neel wants to be asked before any quality is given up for speed)
+  const measure = () => { W = canvas.clientWidth || W; H = canvas.clientHeight || H; };
+  let drawn = '';
+  // only ever called right before drawing: changing a canvas's size empties it
   function size() {
-    const dpr = Math.min(devicePixelRatio || 1, quality);
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (w === W && h === H && renderer.getPixelRatio() === dpr) return;
-    W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+    measure();
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = W, h = H, key = `${w} ${h} ${dpr}`;
+    if (key === drawn) return;
+    drawn = key; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     uni.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr));
     const hw = Math.max(1, Math.round(w * dpr / 2)), hh = Math.max(1, Math.round(h * dpr / 2));
     occRT.setSize(hw, hh); rayRT.setSize(hw, hh); half.value.set(hw, hh);
+    fog.size(uni.uRes.value.x, uni.uRes.value.y);
   }
   // an off-axis camera: the axis meets the screen at height pp (0..1 from the bottom), focal length F screen heights
   function project(pp) {
@@ -186,10 +192,10 @@ void main(){
   function placeCamera(time) {
     // the boat rides the swell, heavily
     const bx = rest.x, bz = rest.z, [h, sx, sz] = ocean.swell(bx, bz, time);
-    boat.position.set(bx, h * 0.7 - 0.35, bz);
+    boat.position.set(bx, h * 0.4 - 0.35, bz);
     const roll = 0.35 * (1 - 0.8 * smooth(0.45, 0.9, progress));   // it steadies as the laptop comes close, so the screen stays level
     boat.rotation.set(roll * (0.06 * Math.sin(time * 0.9 + 1.0) + sz), HEADING, roll * (0.06 * Math.sin(time * 0.7) - sx));
-    ocean.uniforms.uLean.value.set(h * 0.7, sx * roll, sz * roll);
+    ocean.uniforms.uLean.value.set(h * 0.4, sx * roll, sz * roll);
     uni.uBoat.value.set(bx, bz, HEADING, 9);
     scene.updateMatrixWorld(true);
     desk.screen.getWorldPosition(screenPos);
@@ -270,7 +276,7 @@ void main(){
     const z = -sv.z, asp = W / H;
     if (z <= 0.02) { rayUni.uAmt.value = 0; return; }
     rayUni.uLight.value.set((sv.x / z * F + asp * 0.5) / asp, sv.y / z * F + pp);
-    rayUni.uAmt.value = 0.3 * smooth(0.02, 0.4, z);
+    rayUni.uAmt.value = 0.16 * smooth(0.02, 0.4, z);
   }
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -278,26 +284,24 @@ void main(){
   function frame(now) {
     raf = 0;
     if (!canvas.clientWidth) return;                        // hidden (we're in the work); the observer restarts it
-    if (lastNow && now - lastNow < 100) {
-      slowFrames = now - lastNow > 28 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-      if (slowFrames > 45 && quality > 1) { quality = Math.max(1, quality - 0.5); slowFrames = 0; }
-    }
-    lastNow = now;
     size();
     const time = reduce ? 4 : (now - t0) / 1000;
     progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);
     uni.uTime.value = time;
     placeCamera(time);
     ocean.update(time);
+    fog.update(Math.hypot(cam.position.x - boat.position.x, cam.position.z - boat.position.z));
     renderer.clear();
     renderer.render(scene, cam);
     if (rayUni.uAmt.value > 0) {
       // shafts: the bright sky with the boat in black, smeared toward the sun, added on top
       renderer.setRenderTarget(occRT); renderer.setClearColor(0x000000, 1); renderer.clear();
       renderer.render(srcScene, flat);
-      ocean.mesh.visible = false; for (const o of occluders) o[0].material = o[2];
+      for (const m of [ocean.mesh, ...fog.layers]) m.visible = false;
+      for (const o of occluders) o[0].material = o[2];
       renderer.render(scene, cam);
-      ocean.mesh.visible = true; for (const o of occluders) o[0].material = o[1];
+      for (const m of [ocean.mesh, ...fog.layers]) m.visible = true;
+      for (const o of occluders) o[0].material = o[1];
       renderer.setRenderTarget(rayRT); renderer.render(blurScene, flat);
       renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0);
       renderer.render(addScene, flat);
@@ -309,13 +313,15 @@ void main(){
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); }).observe(canvas);
   document.addEventListener('visibilitychange', kick);
   addEventListener('resize', kick);
+  // phones drop a page's graphics when it sits in the background: three.js brings most of it back, the boat's light is ours
+  canvas.addEventListener('webglcontextrestored', () => { drawn = ''; buildEnv(); kick(); });
   loaded.then(kick);
   document.fonts?.ready.then(() => { desk.redraw(); kick(); });
   kick();
   return {
     loaded,
     // horizon (0..1 from the bottom), the boat's place across the screen (0..1), the sun's azimuth and elevation (rad)
-    place(h, bxs, sn) { hz = h; boatX = bxs; uni.uSun.value.set(...sn); size(); restBoat(); aimSun(); kick(); },
+    place(h, bxs, sn) { hz = h; boatX = bxs; uni.uSun.value.set(...sn); measure(); restBoat(); aimSun(); kick(); },
     // scroll progress through the voyage, 0..1
     scroll(p) { target = Math.min(1, Math.max(0, p)); kick(); },
     // "Yeah": fall into the screen (resolves when there); back() returns to the framed view

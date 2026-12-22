@@ -5,7 +5,7 @@
 //   the crests and flattens the troughs.
 // - The mesh is a fan of rings round the camera, fine near and coarse far, pushed up and sideways by those textures, so
 //   near swells hide the ones behind them.
-// - Each pixel reflects the haze (sky.js) by the water's own slope, over a dark teal body colour, with the sun glinting
+// - Each pixel reflects the haze (sky.js) by the water's own slope, over a dark navy body colour, with the sun glinting
 //   where a facet faces it. Detail too small to see becomes roughness, so the far water stays calm instead of sparkling.
 import * as THREE from 'three';
 import { SKY } from './sky.js';
@@ -13,8 +13,8 @@ import { SKY } from './sky.js';
 const N = 64, G = 9.81;
 // size of the square (m), its turn (rad), wavelengths (m), steepness, choppiness
 const BANDS = [
-  { L: 173, turn: 0.0, from: 13, to: 80, slope: 0.175, chop: 1.35, seed: 7 },
-  { L: 31, turn: 0.55, from: 1.7, to: 13, slope: 0.15, chop: 1.1, seed: 21 },
+  { L: 173, turn: 0.0, from: 13, to: 80, slope: 0.205, chop: 1.5, seed: 7 },
+  { L: 31, turn: 0.55, from: 1.7, to: 13, slope: 0.165, chop: 1.2, seed: 21 },
   { L: 5.3, turn: -0.75, from: 0.11, to: 1.7, slope: 0.2, chop: 0.7, seed: 40 },
 ];
 const WIND = -2.0;   // the swells roll in from the upper left, a little across the view
@@ -55,7 +55,7 @@ vec2 turn(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c * p.x + 
 const at = (i, p) => `turn(${p}, ${BANDS[i].turn.toFixed(3)}) / ${BANDS[i].L.toFixed(1)}`;
 const back = (i, v) => `turn(${v}, ${(-BANDS[i].turn).toFixed(3)})`;
 
-const VERT = `precision highp float;
+const VERT = `precision highp float; precision highp sampler2D;
 in vec3 position;           // x: across the fan (-1..1), y: 0 near .. 1 far
 uniform mat4 viewMatrix, projectionMatrix;
 uniform vec3 uCam; uniform float uFace, uHalf, uStep; uniform vec4 uBoat; uniform vec3 uLean;
@@ -68,6 +68,7 @@ void main(){
   vec4 d0 = textureLod(uD0, ${at(0, 'q')}, log2(max(gap * ${(256 / BANDS[0].L).toFixed(3)}, 1.0)));
   vec4 d1 = textureLod(uD1, ${at(1, 'q')}, log2(max(gap * ${(256 / BANDS[1].L).toFixed(3)}, 1.0)));
   vec4 d2 = textureLod(uD2, ${at(2, 'q')}, log2(max(gap * ${(256 / BANDS[2].L).toFixed(3)}, 1.0)));
+  d0 *= mix(0.4, 1.0, smoothstep(10.0, 55.0, length(q - uBoat.xy)));    // lower swells round the boat, so none hides it
   vec3 d = vec3(${back(0, 'd0.xz')}, 0.0).xzy + vec3(0.0, d0.y, 0.0);
   d += vec3(${back(1, 'd1.xz')}, 0.0).xzy + vec3(0.0, d1.y, 0.0);
   d += vec3(${back(2, 'd2.xz')}, 0.0).xzy + vec3(0.0, d2.y, 0.0);
@@ -79,7 +80,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
 }`;
 
-const FRAG = `precision highp float;
+const FRAG = `precision highp float; precision highp sampler2D;
 in vec2 vQ; in vec3 vP; in float vH; out vec4 o;
 uniform vec3 uCam; uniform vec2 uSun; uniform vec4 uBoat; uniform float uTime; uniform vec2 uRes; uniform float uBottom;
 ${COMMON}
@@ -100,13 +101,13 @@ void main(){
   vec3 r = reflect(-V, n); r.y = abs(r.y) + rough * 0.35; r = normalize(r);
   vec3 sky = lin(air(r));
   float hull = 1.0 - 0.75 * exp(-pow(length((vQ - uBoat.xy) - normalize(uCam.xz - uBoat.xy) * uBoat.w * 0.35) / (uBoat.w * 0.55), 2.0));
-  // dark teal water; a little light comes through the thin tops of the swells
-  vec3 body = vec3(0.0055, 0.0145, 0.0165) + vec3(0.010, 0.023, 0.0235) * smoothstep(-0.6, 2.2, vH) * (0.5 + 0.5 * max(dot(-V.xz, normalize(sunDir().xz)), 0.0));
-  vec3 c = body + sky * vec3(0.33, 0.43, 0.445) * fr * hull;
+  // dark navy water; a little light comes through the thin tops of the swells
+  vec3 body = vec3(0.0050, 0.0115, 0.0205) + vec3(0.009, 0.022, 0.034) * smoothstep(-0.6, 2.2, vH) * (0.5 + 0.5 * max(dot(-V.xz, normalize(sunDir().xz)), 0.0));
+  vec3 c = body + sky * vec3(0.35, 0.41, 0.47) * fr * hull;
   // the sun on the facets that face it
   vec3 h = normalize(V + sunDir()); float m2 = 0.0012 + var * 0.8, nh = max(dot(n, h), 0.02), t2 = (1.0 - nh * nh) / (nh * nh);
   float gl = exp(-t2 / m2) / (m2 * nh * nh * nh * nh);
-  c += vec3(1.0, 0.86, 0.72) * min(gl * 0.0045, 1.5) * hull * (0.35 + 0.65 * fr);
+  c += vec3(1.0, 0.86, 0.72) * min(gl * 0.0026, 1.1) * hull * (0.35 + 0.65 * fr);
   // haze: thin near, swallowing everything by the horizon; it drifts in banks
   float bank = 0.75 + 0.5 * airNoise(vP.xz * 0.0045 + uTime * 0.012);
   float fog = 1.0 - exp(-pow(dist * 0.0017 * bank, 1.25));

@@ -90,13 +90,17 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
    four stripes stack out behind it (navy, gold, orange, red), one letter after another; "Portfolio" turns gold. */
 .title { display: grid; justify-items: start; width: max-content; max-width: 100%; cursor: default; }
 .t-name { font: 600 clamp(36px, 6.6vw, 112px)/1 var(--name); letter-spacing: -0.045em; color: var(--ink); white-space: nowrap; }
-.t-port { margin: 0.12em 0 0 0.06em; font: italic 400 clamp(32px, 4.4vw, 70px)/1 var(--display); letter-spacing: -0.02em; color: #d8d2c2; transition: color 500ms var(--ease-out) 200ms; }
+.t-port { margin: 0.42em 0 0 0.09em; font: 300 clamp(22px, 2.9vw, 48px)/1 var(--name); letter-spacing: -0.035em; color: #d8d2c2; transition: color 500ms var(--ease-out) 200ms; }
 .title .ch { display: inline-block; transition: transform 420ms var(--ease-out), text-shadow 420ms var(--ease-out); transition-delay: calc(var(--i) * 28ms); }
-.title:hover .ch, .title.lit .ch {
+.title.lit .ch {
   transform: translate(-0.035em, -0.035em);
   text-shadow: 0.025em 0.025em 0 #2c4c7c, 0.05em 0.05em 0 #d4ac64, 0.075em 0.075em 0 #e46434, 0.1em 0.1em 0 #cc2434;
 }
-.title:hover .t-port, .title.lit .t-port { color: var(--gold); }
+.title.lit .t-port { color: var(--gold); }
+@media (hover: hover) {
+  .title:hover .ch { transform: translate(-0.035em, -0.035em); text-shadow: 0.025em 0.025em 0 #2c4c7c, 0.05em 0.05em 0 #d4ac64, 0.075em 0.075em 0 #e46434, 0.1em 0.1em 0 #cc2434; }
+  .title:hover .t-port { color: var(--gold); }
+}
 .hero-lead { margin-top: 18px; max-width: 40ch; text-wrap: balance; font-size: clamp(16px, 1.3vw, 19px); color: #d2cec2; }
 .hero-cue { margin-top: 24px; font: 500 15px/1 var(--sans); color: #cbc6b8; }
 .hero-cue::after { content: ''; display: inline-block; width: 1px; height: 22px; margin-left: 12px; vertical-align: middle; background: currentColor; }
@@ -104,7 +108,7 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 @keyframes cue { 0% { transform: scaleY(0); } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
 /* the answer to the laptop's "Ready?": it rises once the laptop is framed (main.js) */
 .yeah {
-  position: absolute; z-index: 4; left: 50%; bottom: clamp(28px, 7svh, 72px); transform: translate(-50%, 18px); opacity: 0;
+  position: absolute; z-index: 4; left: 50%; bottom: calc(100lvh - 100svh + clamp(28px, 7svh, 72px)); transform: translate(-50%, 18px); opacity: 0;
   display: inline-flex; align-items: center; gap: 14px; height: 60px; padding: 0 26px 0 30px; border: 0; border-radius: 10px;
   background: var(--ink); color: #141414; font: 700 20px/1 var(--sans); letter-spacing: -0.01em; cursor: pointer;
   box-shadow: 0 20px 50px -16px rgba(0, 0, 0, 0.6); transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out), background-color 200ms;
@@ -121,8 +125,8 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 .hero-wrap { position: relative; overflow: hidden; }
 /* the voyage: the hero stays pinned while the scroll flies the camera out to the boat and up to its laptop */
 .voyage { position: relative; height: 230svh; margin-top: -64px; }
-.voyage .hero-wrap { position: sticky; top: 0; height: 100svh; }
-.voyage .hero { height: 100%; min-height: 0; opacity: var(--copy, 1); }
+.voyage .hero-wrap { position: sticky; top: 0; height: 100svh; height: 100lvh; }   /* the tallest the screen gets, so no strip shows under the sea when a phone's address bar folds away */
+.voyage .hero { height: 100svh; min-height: 0; opacity: var(--copy, 1); }
 .voyage .hero[inert] { pointer-events: none; }
 .voyage-fade { position: absolute; inset: 0; z-index: 3; background: var(--bg); opacity: var(--end, 0); pointer-events: none; }
 /* the sky (photograph and planet) is wider and taller than the screen, so it can slide when the camera turns (it turns
@@ -130,7 +134,7 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 .sky { position: absolute; top: -20%; bottom: 0; left: -10%; right: -50%; z-index: 0; transform: translate3d(var(--sx, 0px), var(--sy, 0px), 0); }
 .starfield { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the water darkens a little behind the text, from the horizon down */
-.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(8,18,19,0.5) 0%, rgba(8,18,19,0.25) 42%, transparent 62%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
+.hero-wrap::after { content: ''; position: absolute; inset: var(--hz, 40%) 0 0 0; pointer-events: none; z-index: 1; opacity: var(--copy, 1); background: linear-gradient(90deg, rgba(7,14,24,0.5) 0%, rgba(7,14,24,0.25) 42%, transparent 62%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 56px); mask-image: linear-gradient(180deg, transparent, #000 56px); }
 /* the sun's path is bright: a soft shadow keeps the copy readable over it */
 .voyage .sea-copy :is(h1, .hero-lead) { text-shadow: 0 1px 22px rgba(10, 14, 20, 0.45); }
 .voyage-gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
@@ -140,11 +144,13 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: no-preference) { .hero-wrap::before { animation: grain 700ms steps(1) infinite; } }
+/* blending over moving 3D flickers in mobile Safari, so there the grain simply lies on top */
+@media (hover: none) { .hero-wrap::before { mix-blend-mode: normal; opacity: 0.05; animation: none; } .fm-stage::after { mix-blend-mode: normal; opacity: 0.03; } }
 @keyframes grain { 0% { transform: translate(0, 0); } 17% { transform: translate(-61px, 37px); } 33% { transform: translate(43px, -88px); } 50% { transform: translate(-97px, -29px); } 67% { transform: translate(79px, 71px); } 83% { transform: translate(-23px, 103px); } }
 .hero { position: relative; z-index: 2; }
 /* the planet, behind the scene; main.js sizes it and sinks it behind the horizon */
 .chart { position: absolute; z-index: 0; margin: 0; aspect-ratio: 1; width: 60vw; left: 40vw; top: 0; transform: translate3d(var(--px, 0), var(--py, 0), 0); transition: transform 900ms var(--ease-out); }
-.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(1.2px); } /* far off, through the mist */
+.planet-gl { position: absolute; inset: 0; width: 100%; height: 100%; } /* drawn a little coarse and scaled up, so it is soft (planet.js) */
 .chart.no-gl::before { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle at 65% 35%, #e08a3c, #7a2c1c 60%, #140a10); }
 /* the planet fades up */
 @media (prefers-reduced-motion: no-preference) {
@@ -353,12 +359,12 @@ body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; 
 /* ---------- the ending: back under the sky the page opened with ---------- */
 .end { position: relative; min-height: 100svh; margin-top: clamp(60px, 10vw, 160px); overflow: hidden; align-items: end; }
 /* the hero's own shot, a frame with the horizon high, so the words sit on the dark water (tools/end-shot.mjs) */
-.end-sky { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 18, 19, 0.45), transparent 60%), linear-gradient(0deg, var(--bg), transparent 22%), url('/sky/sea.webp') 50% 0 / cover no-repeat; }
+.end-sky { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(7, 14, 24, 0.45), transparent 60%), linear-gradient(0deg, var(--bg), transparent 22%), url('/sky/sea.webp') 50% 0 / cover no-repeat; }
 .end-copy { position: relative; padding: 40svh var(--gutter) 9svh; }
 .end h2 { font: 400 clamp(54px, min(7.6vw, 11.5svh), 132px)/0.9 var(--display); letter-spacing: -0.035em; }
 .end-copy p { margin-top: 28px; max-width: 36ch; text-wrap: balance; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.4; }
 .end-copy .end-todo { display: inline-block; padding: 14px 18px; border: 1.5px dashed currentColor; border-radius: 8px; background: rgba(20, 20, 20, 0.4); font-size: 16px; line-height: 1; }
-@media (max-width: 640px) { .end-sky { background-image: linear-gradient(0deg, var(--bg) 4%, rgba(8, 18, 19, 0.62) 40%, transparent 68%), url("/sky/sea.webp"); background-position: 0 0, 86% 0; background-size: auto, cover; } }
+@media (max-width: 640px) { .end-sky { background-image: linear-gradient(0deg, var(--bg) 4%, rgba(7, 14, 24, 0.62) 40%, transparent 68%), url("/sky/sea.webp"); background-position: 0 0, 86% 0; background-size: auto, cover; } }
 .foot { justify-content: space-between; gap: 24px; padding: 24px var(--gutter) 32px; font-size: 14px; color: var(--faint); }
 .foot .credit { max-width: 70ch; text-align: right; }
 .foot summary { cursor: pointer; }

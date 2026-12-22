@@ -3,6 +3,7 @@
 // The layer is wider than the screen and slides when the camera turns (main.js), so the sky keeps its place.
 
 import { SKY, SKY_PAD } from './sky.js';
+import { drawnOnce } from './drawn-once.js';
 
 const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
@@ -23,12 +24,15 @@ void main(){
   vec3 d = normalize(vec3(-(p.x - asp * 0.5) / F, (p.y - uHz) / F, 1.0));
   vec3 col = air(d);
   float a = sunAngle(d);
-  col = mix(col, vec3(1.0, 0.985, 0.95), (1.0 - smoothstep(0.0105, 0.0125, a)) + 0.22 * exp(-a * 45.0));   // the disc, small and pale
+  // its disc is measured on the screen, so it stays round off to the side
+  vec2 s = vec2(asp * 0.5 - tan(uSun.x) * F, uHz + tan(uSun.y) / cos(uSun.x) * F);
+  float disc = 1.0 - smoothstep(0.0085, 0.0102, length(p - s));
+  col = mix(col, vec3(1.0, 0.95, 0.87), min(1.0, disc + 0.34 * exp(-a * 34.0)));   // the disc, small and pale
   o = vec4(col + (h21(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);    // a touch of noise so the gradient does not band
 }`;
 
 export function createStars(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: false });
+  const made = drawnOnce(canvas, { antialias: false }), gl = made?.gl;
   if (!gl) return null;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); return x; };
   const prog = gl.createProgram();
@@ -45,11 +49,12 @@ export function createStars(canvas) {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
-    canvas.width = w; canvas.height = h;
+    made.size(w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform2f(uRes, w, h); gl.uniform1f(uDpr, dpr); gl.uniform1f(uHz, hz); gl.uniform2f(uView, canvas.clientWidth / (1 + SKY_PAD.l + SKY_PAD.r), canvas.clientHeight / (1 + SKY_PAD.t));
     gl.uniform2f(uSun, sun[0], sun[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    made.keep();
   }
   draw();
   new ResizeObserver(draw).observe(canvas);

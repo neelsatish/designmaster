@@ -3,11 +3,11 @@
 //   return, space and modifier keys) and inverted-T arrows, on dark keycaps with backlit legends.
 // - A glass trackpad, speaker grilles either side of the keys, a hinge barrel, and a thin lid with a black glass bezel,
 //   a camera and the display.
-// - The display shows the ring of work the page lands on, with "Ready?" in the middle (ring.js). The answer ("Yeah") is a button on the page's HUD (main.js).
+// - The display asks "Ready?" (ready.js). The answer ("Yeah") is a button on the page's HUD (main.js).
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { drawRing } from './ring.js';
+import { drawReady } from './ready.js';
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 
@@ -155,12 +155,15 @@ export function laptopSet() {
   const ctx = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   let queued = 0;
-  const draw = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { drawRing(ctx, SCR_W, SCR_H, draw); tex.needsUpdate = true; }); };
+  const draw = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { drawReady(ctx, SCR_W, SCR_H); tex.needsUpdate = true; }); };
   draw();
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  // the display gives off its own light, so the haze doesn't dull it; it is read a little sharper than usual, for the word's edges
+  const lit = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false });
+  lit.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vMapUv, -0.7);'); };
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), lit);
   screen.position.set(0, LH / 2 + 0.0055, 0.0004); hinge.add(screen);
   // a faint reflection of the sky on the glass, over the picture
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 1, roughness: 0.06, transparent: true, opacity: 0.16, envMapIntensity: 1.2 }));
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 1, roughness: 0.06, transparent: true, opacity: 0.07, envMapIntensity: 1 }));
   glass.position.set(0, LH / 2 + 0.0055, 0.0006); hinge.add(glass);
 
   return {

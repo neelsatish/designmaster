@@ -495,11 +495,15 @@ export function live(canvas, key, { text = true, band = false } = {}) {
     if (on && (!paused || over || settling)) raf = requestAnimationFrame(frame);
     else last = 0;
   }
-  const ready = prepare(gl, key).then((x) => {
+  const begin = () => prepare(gl, key).then((x) => {
     u = x; gl.uniform1f(u.text, text ? 1 : 0); gl.uniform1f(u.band, band ? 1 : 0);
     if (!stopped) raf = requestAnimationFrame(frame);
     return true;
   });
+  const ready = begin();
+  // a phone drops the graphics of a page left in the background: set the piece up again when they come back
+  canvas.addEventListener('webglcontextlost', (e) => { if (!stopped) { e.preventDefault(); u = null; } });
+  canvas.addEventListener('webglcontextrestored', () => { if (!stopped) begin(); });
   canvas.addEventListener('pointerenter', kick);
   return {
     ready,

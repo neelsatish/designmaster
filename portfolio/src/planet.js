@@ -5,6 +5,8 @@
 //
 // Geometry is shared with the scan overlay through `view()`: planet radius 1, y up, before the screen roll.
 
+import { drawnOnce } from './drawn-once.js';
+
 export const ROLL = (26.7 * Math.PI) / 180; // axial tilt on screen: the north pole leans left
 export const ELEV = (15 * Math.PI) / 180;   // how far we look down on the ring plane
 export const RING_OUT = 2.34;
@@ -138,7 +140,7 @@ void main(){
     // atmosphere: a warm haze on the day-side rim
     float rim = pow(1.0 - N.z, 2.5) * smoothstep(-0.25, 0.45, ndl);
     lit += vec3(1.0, 0.55, 0.28) * rim * 0.45;
-    float cov = smoothstep(1.0 + px, 1.0 - px, sqrt(rr));
+    float cov = 1.0 - smoothstep(1.0 - px, 1.0 + px, sqrt(rr));
     planet = vec4(lit, cov);
   }
   // atmosphere glow just outside the limb, sunward
@@ -188,13 +190,13 @@ void main(){
   vec3 c = outc.a > 0.0 ? outc.rgb / outc.a : vec3(0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(vec3(l), c, 0.5);
-  c = mix(vec3(0.43, 0.395, 0.39), vec3(0.90, 0.79, 0.72), smoothstep(0.0, 0.8, l)) * 0.78 + c * 0.22;
+  c = mix(vec3(0.42, 0.55, 0.64), vec3(0.80, 0.91, 0.96), smoothstep(0.0, 0.8, l)) * 0.9 + c * 0.1;
   float a = clamp(outc.a, 0.0, 1.0) * clear;
   o = vec4(c * a, a);
 }`;
 
 export function createPlanet(canvas) {
-  const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+  const made = drawnOnce(canvas, { premultipliedAlpha: true, alpha: true, antialias: false }), gl = made?.gl;
   if (!gl) return null;
   const src = FRAG.replace('RING_OUT_GLSL', RING_OUT.toFixed(3))
     .replace('BANDS_GLSL[i]', 'vec2[4](' + BANDS.map(([a, b]) => `vec2(${a.toFixed(3)}, ${b.toFixed(3)})`).join(', ') + ')[i]')
@@ -219,16 +221,17 @@ export function createPlanet(canvas) {
   let hi = -1;
   // `radiiAcross`: how many planet radii the canvas spans edge to edge
   function draw(radiiAcross, air = [0.2, 0.4]) {
-    const dpr = Math.min(devicePixelRatio || 1, 2, 2400 / canvas.clientWidth);   // it is seen through haze: no finer than that
+    const dpr = 1;                                       // seen through mist, so soft: scaling this up is the blur
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (!w || !h) return;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    made.size(w, h);
     gl.viewport(0, 0, w, h);
     gl.uniform2f(uRes, w, h);
     gl.uniform1f(uScale, radiiAcross / w);
     gl.uniform1f(uHi, hi); gl.uniform2f(uAir, ...air);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    made.keep();
   }
   return { draw };
 }

@@ -1,5 +1,5 @@
 // The sixteen cards of the ring, in order: three views of each real piece (moments.js) and one cover for each piece not
-// made yet, dealt so that no two views of one piece sit side by side. The laptop's screen shows the same ring (ring.js).
+// made yet, dealt so that no two views of one piece sit side by side. 
 import { MOMENTS } from './moments.js';
 
 export function deal(areas, projects) {
