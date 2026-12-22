@@ -1,16 +1,12 @@
-// The catalogue: where "Yeah" lands. A hairline bento grid in the manner of a component gallery (Neel's reference:
-// uicapsule). Every tile plays its piece: the live ones run their shader while on screen, the placeholders show their
-// wireframe under a slow scan. Captions are mono: the name on the left, the catalogue number on the right.
-// The page chrome is a mono metadata frame (a live clock, a piece counter); area chips filter the grid, and the ⌘K
-// palette filters by area, style, colour and technique, or jumps straight to a piece.
+// The catalogue: every piece, below the cards. The real pieces fill the width and run live while they are on screen; the
+// ones not made yet stand in a row under their covers. Area filters sit over the grid, and the search (also ⌘K) filters by
+// area, style, colour and technique, or jumps straight to a piece.
 import { live } from './pieces.js';
-import { artFor } from './art.js';
+import { coverHTML } from './covers.js';
 
 export const COLOURS = { navy: '#2c4c7c', gold: '#d4ac64', orange: '#e46434', red: '#cc2434' };
 export const COLOUR_NAMES = { navy: 'Navy', gold: 'Gold', orange: 'Orange', red: 'Red' };
-const pad = (n) => String(n).padStart(3, '0');
 const SEARCH = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.6 3.6"/></svg>';
-const BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5M9 5.5 4.5 10 9 14.5"/></svg>';
 
 export function createCatalogue(root, { areas, projects, esc, arrow }) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -24,35 +20,32 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
     { key: 'colours', name: 'Colour', opts: Object.keys(COLOURS).map((v) => ({ v, label: COLOUR_NAMES[v] })), swatch: true },
     { key: 'tech', name: 'Technique', opts: uniq('tech').map((v) => ({ v, label: v })) },
   ];
-  // the hero tiles: the live piece of each area takes a 2 x 2 cell
-  const live1 = projects.filter((p) => p.piece);
+  // the real pieces in this order (wide, two halves, wide), then the covers
+  const real = ['moss', 'glyphs', 'prism', 'horizon'];
+  const rank = (p) => (p.piece ? real.indexOf(p.piece) : 10 + projects.indexOf(p));
   const order = [...projects].sort((a, b) => rank(a) - rank(b));
-  // two heroes, a row of placeholders, then the other two heroes
-  function rank(p) { const k = live1.indexOf(p); return k < 0 ? 10 + projects.indexOf(p) : k < 2 ? k : 100 + k; }
+  const tile = (p) => `
+      <li class="tile ${p.piece ? `t-${p.piece}` : 't-cover'}" data-id="${p.id}">
+        <a class="tile-link" href="#${p.id}">
+          <span class="tile-art">${p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : coverHTML(p.art)}</span>
+          <span class="tile-cap"><span class="tile-name">${esc(p.title)}</span><span class="tile-kind">${p.piece ? `${esc(areaName(p.area))}, ${esc(p.kind.toLowerCase())}` : 'Not made yet'}</span></span>
+        </a>
+      </li>`;
 
   root.innerHTML = `
-    <div class="cat-top">
-      <button class="c-back" type="button">${BACK}<span>Back to the boat</span></button>
-      <button class="cat-search" type="button" data-palette aria-haspopup="dialog">${SEARCH}<span>Search the work</span><kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
-      <p class="cat-meta"><span>Neel Satish</span><span class="cat-clock" aria-hidden="true">--:--:--</span></p>
-    </div>
-    <div class="cat-bar"><div class="cat-bar-in">
-      <div class="cat-chips" role="group" aria-label="Show one area">
-        <button class="chip" type="button" data-area="" aria-pressed="true">All <span class="n">${pad(projects.length)}</span></button>
-        ${areas.map((a) => `<button class="chip" type="button" data-area="${a.id}" aria-pressed="false" style="--c:${a.accent}"><span class="dot" aria-hidden="true"></span>${esc(a.name)} <span class="n">${pad(count('area', a.id))}</span></button>`).join('')}
-        <button class="chip chip-clear" type="button" hidden>Clear filters</button>
+    <header class="cat-head">
+      <h2 id="work-h">Every piece</h2>
+      <div class="cat-bar">
+        <div class="cat-chips" role="group" aria-label="Show one area">
+          <button type="button" data-area="" aria-pressed="true">All</button>
+          ${areas.map((a) => `<button type="button" data-area="${a.id}" aria-pressed="false" style="--c:${a.accent}">${esc(a.name)}</button>`).join('')}
+          <button class="chip-clear" type="button" hidden>Clear filters</button>
+        </div>
+        <button class="cat-search" type="button" data-palette aria-haspopup="dialog">${SEARCH}<span>Search</span><kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd></button>
       </div>
-      <p class="cat-count" aria-live="polite"><b>${pad(projects.length)}</b> / ${pad(projects.length)} pieces</p>
-    </div></div>
-    <h2 id="work-h" class="sr-only">Catalogue of work</h2>
-    <ul class="cat-grid">${order.map((p) => `
-      <li class="tile${p.piece ? ' t-hero' : ''}" data-id="${p.id}">
-        <a class="tile-link" href="#${p.id}" aria-label="${esc(p.title)}, ${esc(areaName(p.area))}, ${esc(p.kind)}">
-          <span class="tile-art${p.piece ? '' : ' ph'}">${p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : artFor(p.art)}<span class="tile-wait" aria-hidden="true"></span></span>
-          <span class="tile-cap"><span class="tile-name">${esc(p.title)}${arrow}</span>${p.draft ? '<span class="badge">Placeholder</span>' : `<span class="tile-num">${p.num}</span>`}</span>
-        </a>
-        ${p.piece ? '<span class="tile-pill" aria-hidden="true"><i></i>Live</span>' : ''}
-      </li>`).join('')}
+      <p class="sr-only cat-count" aria-live="polite"></p>
+    </header>
+    <ul class="cat-grid">${order.map(tile).join('')}
     </ul>
     <p class="cat-empty" hidden>Nothing matches. <button class="linkish" type="button">Clear the filters</button></p>`;
 
@@ -68,13 +61,11 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
     runs.get(c)?.active(e.isIntersecting);
   }), { rootMargin: '200px 0px' });
   root.querySelectorAll('.tile canvas').forEach((c) => io.observe(c));
-  root.querySelectorAll('.tile-art.ph').forEach((a) => a.closest('.tile').classList.add('ready'));
-
-  // ---- the clock in the frame
-  const clock = root.querySelector('.cat-clock');
-  const fmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZoneName: 'short' });
-  const tick = () => { clock.textContent = fmt.format(new Date()); };
-  tick(); setInterval(tick, 1000);
+  // tiles rise into place the first time they come on screen
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const rise = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('below'); rise.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    root.querySelectorAll('.tile').forEach((t) => { t.classList.add('below'); rise.observe(t); });
+  }
 
   // ---- filters (shared by the area chips and the palette)
   const sel = { area: new Set(), style: new Set(), colours: new Set(), tech: new Set() };
@@ -88,7 +79,8 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
   function applyGrid() {
     let n = 0;
     root.querySelectorAll('.tile').forEach((t) => { const p = projects.find((x) => x.id === t.dataset.id), on = matches(p); t.hidden = !on; n += on; });
-    root.querySelector('.cat-count').innerHTML = `<b>${pad(n)}</b> / ${pad(projects.length)} pieces`;
+    root.querySelector('.cat-count').textContent = `${n} of ${projects.length} pieces shown`;
+    root.querySelector('.cat-grid').classList.toggle('filtered', n < projects.length);
     root.querySelector('.cat-empty').hidden = n > 0;
     root.querySelector('.chip-clear').hidden = !any();
     const only = sel.area.size === 1 ? [...sel.area][0] : sel.area.size ? null : '';
@@ -119,7 +111,7 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
           <section class="pal-group" data-g="results"><h3>Pieces <span class="pal-n"></span></h3><ul class="pal-results"></ul></section>
         </div>
       </div>
-      <div class="pal-foot"><span class="pal-hint">↵ opens the first piece</span><button class="btn pal-reset" type="button">Reset</button><button class="btn solid pal-apply" type="button">Show in the grid</button></div>
+      <div class="pal-foot"><span class="pal-hint">Enter opens the first piece</span><button class="btn pal-reset" type="button">Reset</button><button class="btn solid pal-apply" type="button">Show in the grid</button></div>
     </div>`;
   document.body.append(dlg);
   const input = dlg.querySelector('input');
@@ -130,7 +122,7 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
     const hits = projects.filter((p) => matches(p, draft, draftQ));
     dlg.querySelectorAll('[data-k]').forEach((b) => b.setAttribute('aria-pressed', String(draft[b.dataset.k].has(b.dataset.v))));
     dlg.querySelector('.pal-n').textContent = hits.length;
-    dlg.querySelector('.pal-results').innerHTML = hits.map((p) => `<li><a href="#${p.id}"><span class="pr-num">${p.num}</span><span class="pr-t">${esc(p.title)}<span>${esc(areaName(p.area))} · ${esc(p.kind)}</span></span><span class="pr-sw">${(p.colours || []).map((c) => `<i style="--c:${COLOURS[c]}"></i>`).join('')}</span></a></li>`).join('') || '<li class="pr-none">Nothing matches.</li>';
+    dlg.querySelector('.pal-results').innerHTML = hits.map((p) => `<li><a href="#${p.id}"><span class="pr-num">${p.num}</span><span class="pr-t">${esc(p.title)}<span>${esc(areaName(p.area))}, ${esc(p.kind.toLowerCase())}</span></span><span class="pr-sw">${(p.colours || []).map((c) => `<i style="--c:${COLOURS[c]}"></i>`).join('')}</span></a></li>`).join('') || '<li class="pr-none">Nothing matches.</li>';
     dlg.querySelector('.pal-apply').textContent = `Show ${hits.length} in the grid`;
   }
   let opener = null;

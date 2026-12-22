@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neel Satish, portfolio</title>
-<meta name="claude:search" content="Neel Satish's portfolio: a sunset sea under a ringed planet; scroll out to a fishing boat whose laptop asks Ready?, then warp into cards that regroup as you scroll, and a live catalogue of the work.">
+<meta name="claude:search" content="Neel Satish's portfolio: a sunset sea under a ringed planet; scroll out to a fishing boat whose laptop asks Ready?, then drop into cards that regroup as you scroll, and every piece running live.">
 <meta name="description" content="Neel Satish's portfolio: interfaces, brands, motion and games, designed with AI.">
 <meta name="theme-color" content="#141414">
 </head>
@@ -13,10 +13,9 @@
 
 <header class="bar">
   <a class="mark" href="#" data-home>Neel Satish</a>
-  <p class="bar-meta">Catalogue of designed work, 2026</p>
   <nav class="bar-nav" aria-label="Site">
     <a href="#work" class="navlink">Work</a>
-    <button class="btn all-btn" type="button" data-open-all aria-haspopup="dialog">All work <span class="num"></span></button>
+    <button class="navlink" type="button" data-open-all aria-haspopup="dialog">Index</button>
   </nav>
 </header>
 
@@ -37,20 +36,6 @@
 </div>
   </section>
 
-  <header class="sec-intro parked">
-    <p class="sec-eyebrow">Selected work</p>
-    <h2 tabindex="-1">Every piece, <em>on a spiral.</em></h2>
-    <p class="sec-lead">Scroll and the spiral turns; the pieces ride it past you. Click one to open it.</p>
-  </header>
-  <section class="helix-wrap parked" aria-label="Selected work, as a spiral">
-    <div class="helix-stage">
-      <div class="helix" aria-hidden="true"></div>
-      <div class="helix-caption" aria-live="polite"><span class="hc-code"></span><b class="hc-title"></b><span class="hc-kind"></span></div>
-    </div>
-  </section>
-
-  <nav class="bands parked" aria-label="Featured work"></nav>
-
   <!-- "Yeah" lands here: the pieces as cards that regroup as you scroll (src/formation), then the catalogue -->
   <section id="work" class="fm" data-mode="flat" aria-labelledby="fm-h" tabindex="-1">
     <div class="fm-stage">
@@ -58,23 +43,19 @@
       <div class="fm-mount"></div>
       <button class="c-back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H5M9 5.5 4.5 10 9 14.5"/></svg><span>Back to the boat</span></button>
       <div class="fm-foot">
-        <p class="fm-cap" aria-hidden="true"><span class="fm-num"></span><b class="fm-title"></b><span class="fm-kind"></span></p>
+        <p class="fm-cap" aria-hidden="true"><b class="fm-title"></b><span class="fm-kind"></span></p>
         <div class="fm-steps" aria-hidden="true"><i style="--s:var(--navy)"></i><i style="--s:var(--gold)"></i><i style="--s:var(--orange)"></i><i style="--s:var(--red)"></i></div>
-        <button class="btn fm-skip" type="button">Catalogue <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5.5 11 10 15.5 14.5 11"/></svg></button>
+        <button class="fm-skip" type="button">See every piece <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5.5 11 10 15.5 14.5 11"/></svg></button>
       </div>
     </div>
   </section>
   <section id="catalogue" class="cat" aria-labelledby="work-h" tabindex="-1"></section>
-  <section id="index" class="index parked" aria-label="Index of work" tabindex="-1"></section>
-
-  <section class="orb parked" aria-label="All the work, around you">
-    <div class="orb-stage" aria-hidden="true"><div class="orb-world"></div></div>
-    <div class="orb-cta">
-      <p class="orb-kicker">Eight pieces, four areas</p>
-      <button class="orb-btn" type="button" data-open-all aria-haspopup="dialog">
-        <span class="orb-dot" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="orb-txt"><b>See the whole catalogue</b><small>Interfaces, brands, motion, games</small></span>
-      </button>
+  <section class="end" aria-labelledby="end-h">
+    <div class="end-sky" aria-hidden="true"></div>
+    <div class="end-copy">
+      <h2 id="end-h">I’m Neel.<br>This is what<br>I can do.</h2>
+      <p>I design interfaces, brands, motion and games. If you’re making something, I’d like to help.</p>
+      <p class="end-todo">Contact link goes here</p>
     </div>
   </section>
   <!-- the castle: "Yeah" warps you here (castle.js). Scrolling walks the hall and the corridor; each door is a piece. -->
@@ -92,22 +73,14 @@
   </section>
 </main>
 
-<nav class="views parked" aria-label="Ways to see the work">
-  <ol>
-    <li><button type="button" style="--v:var(--navy-hi)"><span>Voyage</span><i></i></button></li>
-    <li><button type="button" style="--v:var(--gold)"><span>Spiral</span><i></i></button></li>
-    <li><button type="button" style="--v:var(--orange)"><span>Bands</span><i></i></button></li>
-    <li><button type="button" style="--v:var(--red-hi)"><span>Index</span><i></i></button></li>
-    <li><button type="button" style="--v:var(--ink)"><span>Orb</span><i></i></button></li>
-  </ol>
-</nav>
-
 <footer class="foot">
-  <div class="stripes small" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-  <p>Neel Satish, 2026. About and contact are on the way.</p>
-  <p class="credit">Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0. Castle props and textures: <a href="https://polyhaven.com/models" rel="noopener">Poly Haven</a>, CC0, cut down to PS1 size. Card motion: <a href="https://www.uicapsule.com/ui/formation" rel="noopener">Formation</a> by Kaiyu Hsu (UICapsule), MIT.</p>
+  <p>Neel Satish, 2026</p>
+  <details class="credit">
+    <summary>Credits</summary>
+    <p>Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Sky: <a href="https://polyhaven.com/a/belfast_sunset_puresky" rel="noopener">Belfast Sunset</a> from Poly Haven, CC0. Card motion: <a href="https://www.uicapsule.com/ui/formation" rel="noopener">Formation</a> by Kaiyu Hsu (UICapsule), MIT.</p>
+  </details>
 </footer>
-<canvas class="warp" aria-hidden="true"></canvas>
+<div class="warp" aria-hidden="true"></div>
 
 <div class="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
   <div class="detail-scrim"><canvas class="contours" aria-hidden="true"></canvas></div>
@@ -116,25 +89,26 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
     </button>
     <div class="panel-art"></div>
-    <aside class="panel-ctl" aria-label="Controls and details"></aside>
+    <header class="panel-bar">
+      <div><h2 id="d-title"></h2><p class="meta"></p></div>
+      <aside class="panel-ctl" aria-label="Controls"></aside>
+    </header>
     <div class="panel-body">
-      <p class="meta"></p>
-      <h2 id="d-title"></h2>
       <p class="lead"></p>
-      <h3>What I did</h3>
-      <ul class="did"></ul>
-      <h3>Built with</h3>
-      <ul class="stack"></ul>
-      <p class="draft-note">Placeholder copy. Real write-up and screenshots to come.</p>
-      <div class="panel-actions"></div>
+      <div class="story-made">
+        <ul class="did"></ul>
+        <p class="made">Made with <span class="stack"></span></p>
+        <div class="panel-actions"></div>
+      </div>
     </div>
+    <a class="panel-next" href="#"><span><small>Next</small><b></b></span><img alt=""></a>
   </article>
 </div>
 
 <div class="all" role="dialog" aria-modal="true" aria-labelledby="all-title" hidden>
   <div class="all-inner">
     <div class="all-head">
-      <h2 id="all-title">All work</h2>
+      <h2 id="all-title" class="sr-only">All work</h2>
       <button class="btn round close-all" type="button" aria-label="Close the list">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
       </button>

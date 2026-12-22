@@ -6,6 +6,7 @@
 // Each card is a small widget that runs its piece live while it is on screen; clicking it expands it into the
 // project page, which runs it full size. Reduced motion shows a still frame (it moves only under the cursor).
 
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import mossUrl from './pieces/moss.webp';
 
 const VERT = `#version 300 es
@@ -79,7 +80,7 @@ float shade(vec2 q, int k, float t){
 }
 void main(){
   vec2 fc = gl_FragCoord.xy;
-  float cs = max(4.0, floor(uRes.y / mix(52.0, 24.0, uBand)));  // glyph cell, in px (bigger inside a band)
+  float cs = max(4.0, floor(uRes.y / mix(64.0, 24.0, uBand)));  // glyph cell, in px (bigger inside a band)
   vec2 cid = floor(fc / cs), inC = fract(fc / cs);
   // now and then a row slips sideways, like a bad signal
   float slip = step(0.988, h21(vec2(cid.y, floor(uTime * 3.0)))) * (h21(cid.yy + floor(uTime * 3.0)) - 0.5) * 6.0;
@@ -91,6 +92,11 @@ void main(){
   int k = int(clamp(floor((cc.x - x0) / w4), 0.0, nI - 1.0));
   vec2 ic = vec2(x0 + (float(k) + 0.5) * w4, uRes.y * 0.5);
   float sc = min(w4 * 0.86, uRes.y * 0.62);
+  if (uBand < 0.5 && uRes.x / uRes.y < 1.45) {             // a squarer picture: two rows of two, larger
+    vec2 q = clamp(floor(cc / uRes * 2.0), 0.0, 1.0);
+    k = int(q.x + (1.0 - q.y) * 2.0);
+    ic = (q * 0.44 + 0.28) * uRes; sc = min(uRes.x * 0.4, uRes.y * 0.43);
+  }
   float spin = uTime * 0.7 + float(k) * 1.4 + (uMouse.x - 0.5) * 1.5 * uHover;
   float sh = clamp(shade((cc - ic) / sc, k, spin), 0.0, 1.0);
   float lum = sh > 0.001 ? pow(sh, 0.85) : 0.0;           // no pow(0): some GPUs return NaN
@@ -102,9 +108,11 @@ void main(){
   float fr = 0.0025 * (1.0 - uBand);                       // colour fringing (none inside a band: plain white)
   float mr = texture(uTex, vec2(gx + fr, inC.y)).r, mb = texture(uTex, vec2(gx - fr, inC.y)).r;
   float on = step(0.5, g);                                  // empty cells stay empty
-  vec3 col = vec3(mr, m, mb) * on * mix(tint, INK, smoothstep(0.65, 1.1, lum)) * (0.8 + 1.0 * lum);
+  vec3 col = vec3(mr, m, mb) * on * mix(tint, INK, smoothstep(0.65, 1.1, lum)) * (1.15 + 1.25 * lum);
   // a soft bloom behind the lit cells, so the icon reads from a distance
-  col += tint * lum * 0.12;
+  col += tint * lum * 0.34;
+  // and the light each icon throws on the tube behind it
+  col += tint * 0.13 * exp(-3.2 * dot(cc - ic, cc - ic) / (sc * sc)) * (1.0 - uBand);
   col *= 0.86 + 0.14 * sin(fc.y * 1.6);                   // scanlines
   vec2 uv = fc / uRes;
   col *= 1.0 - 0.45 * pow(length(uv - 0.5) * 1.25, 2.0);  // vignette
@@ -126,7 +134,8 @@ void main(){
   // the subject: fills the width, drifts a little against the cursor
   vec2 par = (uMouse - 0.5) * vec2(-0.012, -0.008);
   float s = 1.04;
-  vec2 tuv = vec2((uv.x - 0.5) / s + 0.5, (uv.y - 0.5) * (uImgAsp / asp) / s + 0.52) + par;
+  float k = asp / uImgAsp;                                 // the photograph covers the frame, whatever its shape
+  vec2 tuv = vec2((uv.x - 0.5) * min(k, 1.0) / s + 0.5, (uv.y - 0.5) / max(k, 1.0) / s + 0.52) + par;
   float inside = step(0.0, tuv.y) * step(tuv.y, 1.0) * step(0.0, tuv.x) * step(tuv.x, 1.0);
   // cast shadow, away from the light, soft
   vec2 away = normalize((uv - lp) * vec2(asp, 1.0) + 1e-4) * vec2(1.0 / asp, 1.0) * 0.05;
@@ -357,9 +366,9 @@ function prismText() {
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   x.textBaseline = 'alphabetic'; x.fillStyle = '#f00';
-  x.font = '800 104px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
+  x.font = '600 88px "Unbounded Variable", sans-serif';
   x.fillText('PRISM', 110, 820);
-  x.font = '500 22px "JetBrains Mono Variable", monospace'; x.letterSpacing = '4px'; x.fillStyle = '#0f0';
+  x.font = '600 23px "Manrope Variable", sans-serif'; x.letterSpacing = '4px'; x.fillStyle = '#0f0';
   x.fillText('A STUDY IN DIFFRACTION', 114, 880);
   return c;
 }
@@ -368,11 +377,11 @@ function horizonText() {
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
   x.textBaseline = 'alphabetic'; x.fillStyle = '#f00';
-  x.font = '800 104px "Archivo Variable", sans-serif'; x.fontStretch = 'expanded';
+  x.font = '600 88px "Unbounded Variable", sans-serif';
   x.fillText('EVENT', 110, 330); x.fillText('HORIZON', 110, 440);
-  x.font = '500 22px "JetBrains Mono Variable", monospace'; x.letterSpacing = '4px'; x.fillStyle = '#a00';
+  x.font = '600 23px "Manrope Variable", sans-serif'; x.letterSpacing = '4px'; x.fillStyle = '#a00';
   x.fillText('A GAME ABOUT FALLING SLOWLY', 114, 500);
-  x.fillStyle = '#0f0'; x.font = '600 26px "JetBrains Mono Variable", monospace'; x.letterSpacing = '6px';
+  x.fillStyle = '#0f0'; x.font = '700 26px "Manrope Variable", sans-serif'; x.letterSpacing = '6px';
   x.fillText('PRESS START', 114, 840);
   return c;
 }
@@ -380,11 +389,14 @@ const imgs = {};
 const load = (url) => imgs[url] ??= new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
 const loadMoss = () => load(mossUrl);
 
+// the pictures drawn with type wait for their fonts (a canvas doesn't)
+const fonts = (...f) => Promise.all(f.map((x) => document.fonts.load(x)));
+const titleFonts = () => fonts('600 88px "Unbounded Variable"', '600 23px "Manrope Variable"');
 const DEFS = {
-  glyphs: { frag: GLYPHS, tex: async () => glyphAtlas(), t: 2.2 },
+  glyphs: { frag: GLYPHS, tex: () => fonts('700 50px "JetBrains Mono Variable"').then(glyphAtlas), t: 2.2 },
   moss: { frag: MOSS, tex: loadMoss, t: 0, imgAsp: 1344 / 756 },
-  prism: { frag: PRISM, tex: async () => prismText(), t: 4.0 },
-  horizon: { frag: HORIZON, tex: async () => horizonText(), t: 5.5, res: 0.75 },
+  prism: { frag: PRISM, tex: () => titleFonts().then(prismText), t: 4.0 },
+  horizon: { frag: HORIZON, tex: () => titleFonts().then(horizonText), t: 5.5, res: 0.75 },
 };
 export const pieceKeys = Object.keys(DEFS);
 

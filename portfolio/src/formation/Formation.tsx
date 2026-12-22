@@ -2,11 +2,11 @@
 // - the page's own scroll turns the cards (it no longer takes over the wheel), so the page scrolls on to the catalogue;
 // - every card is a link to its piece, a drag never counts as a click, and faded-out cards can't be picked;
 // - onFocus reports the front card in place of the built-in counter;
+// - no entrance of its own: the stage fades up as you land (style.css);
 // - plain CSS classes (formation.css) in place of Tailwind, and the site's own background.
 
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
 
 import type { FmLayout, FormationMode, Pose, Work as BaseWork } from "./poses";
 import {
@@ -675,45 +675,7 @@ export const Formation = ({
       start();
     }
 
-    const inners = cards.map((c) => c.inner).filter((el): el is HTMLDivElement => el !== null);
-    let cancelled = false;
-    let tween: gsap.core.Tween | null = null;
-
-    if (st.reduced) {
-      gsap.set(inners, { filter: "none", opacity: 1, scale: 1, yPercent: 0 });
-    } else if (inners.length) {
-      gsap.set(inners, {
-        filter: "blur(10px)",
-        opacity: 0,
-        scale: 0.7,
-        yPercent: 8,
-      });
-
-      const playWhenReady = async () => {
-        await document.fonts.ready;
-
-        if (cancelled) {
-          return;
-        }
-
-        tween = gsap.to(inners, {
-          delay: 0.1,
-          duration: 1,
-          ease: "power4.out",
-          filter: "blur(0px)",
-          opacity: 1,
-          scale: 1,
-          stagger: { each: 0.035, from: "edges" },
-          yPercent: 0,
-        });
-      };
-
-      void playWhenReady();
-    }
-
     return () => {
-      cancelled = true;
-      tween?.kill();
       stop();
       io.disconnect();
       ro.disconnect();

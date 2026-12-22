@@ -22,7 +22,7 @@ export const SUN_EL = 0.055;                      // the sun's elevation (rad): 
 export const SKY = `
 const float SKY_LEFT = ${SKY_LEFT.toFixed(6)}, SKY_SPAN = ${SKY_SPAN.toFixed(6)}, SKY_LOW = ${SKY_LOW.toFixed(6)}, SKY_RANGE = ${(SKY_HIGH - SKY_LOW).toFixed(6)};
 vec3 photo(vec3 d, float lod){
-  float a = atan(abs(d.x) < 1e-6 ? 1e-6 : d.x, d.z) - uSun.x;   // (some GPUs get atan(0, z) wrong: a seam straight ahead)
+  float a = atan(d.x, d.z) - uSun.x;
   a = mod(a + 3.14159265, 6.2831853) - 3.14159265;        // azimuth from the sun, positive to the left
   float el = asin(clamp(d.y, -1.0, 1.0));
   vec2 uv = vec2((SKY_LEFT - a) / SKY_SPAN, (max(el, 0.0015) - SKY_LOW) / SKY_RANGE);

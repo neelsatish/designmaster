@@ -5,7 +5,6 @@
 // when a ring band is highlighted), so nothing can flicker and it costs nothing while you read.
 //
 // Geometry is shared with the scan overlay through `view()`: planet radius 1, y up, before the screen roll.
-import { PSX, psxScale, fitPixels } from './psx.js';
 
 export const ROLL = (26.7 * Math.PI) / 180; // axial tilt on screen: the north pole leans left
 export const ELEV = (15 * Math.PI) / 180;   // how far we look down on the ring plane
@@ -28,7 +27,6 @@ in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const FRAG = `#version 300 es
 precision highp float;
 out vec4 o;
-${PSX}
 uniform vec2 uRes;      // canvas size in px
 uniform float uScale;   // planet radii per px
 uniform float uHi;      // highlighted ring band, -1 for none
@@ -183,7 +181,7 @@ void main(){
   if (!front) { outc = vec4(ring.rgb * ring.a, ring.a) + outc * (1.0 - ring.a); }
   outc = vec4(planet.rgb * planet.a, planet.a) + outc * (1.0 - planet.a);
   if (front) { outc = vec4(ring.rgb * ring.a, ring.a) + outc * (1.0 - ring.a); }
-  o = vec4(psx(outc.rgb, gl_FragCoord.xy), outc.a);   // PS1: 15-bit colour, dithered
+  o = outc;
 }`;
 
 export function createPlanet(canvas) {
@@ -212,12 +210,13 @@ export function createPlanet(canvas) {
   let hi = -1;
   // `radiiAcross`: how many planet radii the canvas spans edge to edge
   function draw(radiiAcross) {
-    if (!canvas.parentElement.clientWidth) return;
-    const k = psxScale(), [w, h] = fitPixels(canvas, k);    // PS1 pixels (psx.js)
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+    if (!w || !h) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
     gl.uniform2f(uRes, w, h);
-    gl.uniform1f(uScale, radiiAcross / (canvas.parentElement.clientWidth / k));
+    gl.uniform1f(uScale, radiiAcross / w);
     gl.uniform1f(uHi, hi);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

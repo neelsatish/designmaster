@@ -1,5 +1,5 @@
-// Renders the sixteen portrait cards that Formation shows (public/formation/*.webp).
-// Real pieces give three views each (moments.js), drawn by their own shaders; placeholders give one stripe card each.
+// Renders the twelve portrait cards of finished pieces that Formation shows (public/formation/*.webp).
+// Three views of each (moments.js), drawn by its own shader. The four covers' cards come from tools/covers-web.py.
 // Run `npx vite --port 5199` in portfolio/, then `node tools/formation-cards.mjs [http://localhost:5199]`.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,18 +14,6 @@ await page.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: 
 await page.goto(`${base}/blank`);
 const files = await page.evaluate(async ([W, H]) => {
   const [{ still }, { projects }, { MOMENTS }] = await Promise.all(['pieces', 'data', 'formation/moments'].map((m) => import(`/src/${m}.js`)));
-  await Promise.all(['archivo/wdth.css', 'jetbrains-mono/index.css'].map((f) => import(`/node_modules/@fontsource-variable/${f}`)));
-  await Promise.all(['800 40px "Archivo Variable"', '500 20px "JetBrains Mono Variable"'].map((f) => document.fonts.load(f)));
-  const HEX = { interfaces: '#2c4c7c', brands: '#d4ac64', motion: '#e46434', games: '#cc2434' };
-  const placeholder = (p) => {
-    const c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d');
-    x.fillStyle = '#262626'; x.fillRect(0, 0, W, H);
-    Object.values(HEX).forEach((s, i) => { x.fillStyle = s; x.globalAlpha = s === HEX[p.area] ? 1 : 0.22; x.fillRect(0, H * 0.56 + i * H * 0.11, W, H * 0.11 + 1); });
-    x.globalAlpha = 1; x.fillStyle = '#e4e0d2'; x.font = '800 62px "Archivo Variable"';
-    p.title.split(' ').forEach((w, i) => x.fillText(w, 36, 100 + i * 64));
-    x.fillStyle = '#a9a59b'; x.font = '500 24px "JetBrains Mono Variable"'; x.fillText('Placeholder', 36, H * 0.5);
-    return c.toDataURL('image/webp', 0.9);
-  };
   const view = async (key, { crop: [cx, cy, ch], ...m }) => {
     const h = Math.round(H / ch), w = Math.round(h * 1.6), img = new Image();
     img.src = await still(key, w, h, { ...m, text: false }); await img.decode();
@@ -35,7 +23,7 @@ const files = await page.evaluate(async ([W, H]) => {
   };
   const res = [];
   for (const p of projects) {
-    if (!p.piece) { res.push([`${p.id}-1`, placeholder(p)]); continue; }
+    if (!p.piece) continue;   // its card is a render of its cover (tools/covers-web.py)
     for (const [i, m] of MOMENTS[p.piece].entries()) res.push([`${p.id}-${i + 1}`, await view(p.piece, m)]);
   }
   return res;

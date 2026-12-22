@@ -1,150 +1,171 @@
-// The laptop on the boat's funnel, built the way a PS1 game would have: a few chunky boxes in beige plastic, with the
-// keyboard, the trackpad and the vents painted into small textures instead of modelled. In metres; it sits on y = 0,
-// centred on its footprint, and faces +z.
-// - The display reads "Ready?" in gold pixel letters on navy, filling it, and nothing else. The answer ("Yeah") is a
-//   button on the page's HUD (main.js).
+// The laptop on the boat's funnel, built in three.js, in metres. It sits on y = 0, centred on its footprint, and faces +z.
+// - A near-black aluminium unibody base with a full keyboard: a function row, five rows in the usual layout (wide tab, caps, shift,
+//   return, space and modifier keys) and inverted-T arrows, on dark keycaps with backlit legends.
+// - A glass trackpad, speaker grilles either side of the keys, a hinge barrel, and a thin lid with a black glass bezel,
+//   a camera and the display.
+// - The display shows the ring of work the page lands on, with "Ready?" in the middle (ring.js). The answer ("Yeah") is a button on the page's HUD (main.js).
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { drawRing } from './ring.js';
 
 const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 
 // sizes (m)
-const BW = 0.312, BD = 0.221, BT = 0.024;            // base: thick, like a late-90s notebook
-const KW = 0.262, KD = 0.098, KZ = -0.052;           // keyboard: width, depth, centre (z)
-const LH = 0.214, LT = 0.014;                        // lid height and thickness
-const SW = 0.25, SH = 0.15625;                       // display (16:10), inside a wide bezel
-const OPEN = -0.3;                                   // the lid, tipped back from upright (rad)
+const BW = 0.312, BD = 0.221, BT = 0.0155;          // base
+const KW = 0.276;                                    // keyboard width
+const U = KW / 14.5, GAP = 0.0021;                    // key pitch and gap
+const KZ0 = -0.1;                                    // back edge of the keys
+const LH = 0.213, LT = 0.0055;                       // lid height and thickness
+const SW = 0.29, SH = 0.181;                         // display (16:10)
+const OPEN = -0.33;                                  // the lid, tipped back from upright (rad)
 
-// the layout, in key units: [label, width] per key, rows from the back
+// the layout, in key units: [label, width] per key; rows from the back. The function row is half height.
 const ROWS = [
   [['esc', 1.25], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, 1]), ['', 1.25]],
-  [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['del', 1.5]],
+  [['`', 1], ['1', 1], ['2', 1], ['3', 1], ['4', 1], ['5', 1], ['6', 1], ['7', 1], ['8', 1], ['9', 1], ['0', 1], ['-', 1], ['=', 1], ['delete', 1.5]],
   [['tab', 1.5], ...'QWERTYUIOP'.split('').map((k) => [k, 1]), ['[', 1], [']', 1], ['\\', 1]],
-  [['caps', 1.8], ...'ASDFGHJKL'.split('').map((k) => [k, 1]), [';', 1], ["'", 1], ['ret', 1.7]],
+  [['caps', 1.8], ...'ASDFGHJKL'.split('').map((k) => [k, 1]), [';', 1], ["'", 1], ['return', 1.7]],
   [['shift', 2.3], ...'ZXCVBNM'.split('').map((k) => [k, 1]), [',', 1], ['.', 1], ['/', 1], ['shift', 2.2]],
-  [['fn', 1], ['ctl', 1], ['alt', 1.25], ['', 6.25], ['alt', 1.25], ['ctl', 1], ['◄', 1], ['►', 1], ['▼', 1]],
+  [['fn', 1], ['ctrl', 1], ['opt', 1], ['cmd', 1.25], ['', 5], ['cmd', 1.25], ['opt', 1], ['ARROWS', 3]],
 ];
+const ROW_D = [0.55, 1, 1, 1, 1, 1];                 // row depth, in units
 
-const font = (px, w = 700) => `${w} ${px}px "JetBrains Mono Variable", "Archivo Variable", monospace`;
-// letters drawn small and snapped to whole pixels (no soft edges), like text baked into a PS1 texture
-function hardEdges(c) {
-  const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), a = d.data;
-  for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0;
-  x.putImageData(d, 0, 0);
-  return c;
+function roundRect(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return new THREE.ShapeGeometry(s, 6);
 }
-const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-const pixelTex = (c) => {
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
-  return t;
-};
 
-// ---- the deck: palm rest, keyboard and trackpad, painted into one small texture (8 px a key)
-const KPX = 8 / (KW / 15);                           // px per metre on the deck
-function drawDeck(c) {
-  c.width = Math.round(BW * KPX); c.height = Math.round(BD * KPX);
-  const x = c.getContext('2d'), W = c.width, H = c.height;
-  x.imageSmoothingEnabled = false;
-  // plastic, with a faint speckle
-  x.fillStyle = '#cfc6ae'; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < W * H * 0.08; i++) { x.fillStyle = Math.random() < 0.5 ? '#c4bba3' : '#d8d0b9'; x.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
-  const kx0 = Math.round((BW / 2 - KW / 2) * KPX), ky0 = Math.round((BD / 2 + KZ - KD / 2) * KPX);
-  const kw = Math.round(KW * KPX), kd = Math.round(KD * KPX), U = kw / 15, rh = kd / ROWS.length;
-  // the well, then the keys: a lighter top, a highlight on the upper left, a shadow lower right
-  x.fillStyle = '#2b2824'; x.fillRect(kx0 - 1, ky0 - 1, kw + 2, kd + 2);
-  const lc = layer(W, H), lx = lc.getContext('2d');          // the legends, drawn apart so their edges can be made hard
-  lx.fillStyle = '#ece4d0'; lx.textAlign = 'center'; lx.textBaseline = 'middle';
-  ROWS.forEach((row, r) => {
-    const total = row.reduce((s, [, w]) => s + w, 0);
-    let kxp = kx0;
+// every key's rectangle (x, z centre; w, d size; label), in metres
+function keys() {
+  const out = [];
+  let z = KZ0;
+  ROWS.forEach((row, ri) => {
+    const d = ROW_D[ri] * U;
+    let x = -KW / 2;
     for (const [label, w] of row) {
-      const ww = Math.round((w / total) * kw), y = Math.round(ky0 + r * rh), hh = Math.round(rh);
-      x.fillStyle = '#5b554c'; x.fillRect(kxp + 1, y + 1, ww - 1, hh - 1);
-      x.fillStyle = '#6f685d'; x.fillRect(kxp + 1, y + 1, ww - 2, hh - 2);
-      x.fillStyle = '#857d70'; x.fillRect(kxp + 1, y + 1, ww - 2, 1); x.fillRect(kxp + 1, y + 1, 1, hh - 2);
-      if (label) {
-        lx.font = font(label.length > 1 ? 3 : 5);
-        lx.fillText(label, kxp + ww / 2, y + hh / 2);
+      if (label === 'ARROWS') {
+        // inverted T: left, up over down, right; up and down are half height
+        const kw = U - GAP, hd = (d - GAP) / 2 - GAP / 4;
+        out.push({ x: x + U / 2, z: z + d / 2, w: kw, d: d - GAP, label: '◄' });
+        out.push({ x: x + U * 1.5, z: z + GAP / 2 + hd / 2, w: kw, d: hd, label: '▲' });
+        out.push({ x: x + U * 1.5, z: z + d - GAP / 2 - hd / 2, w: kw, d: hd, label: '▼' });
+        out.push({ x: x + U * 2.5, z: z + d / 2, w: kw, d: d - GAP, label: '►' });
+      } else {
+        out.push({ x: x + (w * U) / 2, z: z + d / 2, w: w * U - GAP, d: d - GAP, label, small: label.length > 1 });
       }
-      kxp += ww;
+      x += w * U;
     }
+    z += d;
   });
-  x.drawImage(hardEdges(lc), 0, 0);
-  // trackpad and its two buttons
-  const tw = Math.round(0.1 * KPX), th = Math.round(0.052 * KPX), tx = Math.round(W / 2 - tw / 2), ty = Math.round(ky0 + kd + (H - ky0 - kd - th) / 2 - 3);
-  x.fillStyle = '#a99f88'; x.fillRect(tx - 1, ty - 1, tw + 2, th + 2);
-  x.fillStyle = '#bdb39b'; x.fillRect(tx, ty, tw, th);
-  x.fillStyle = '#8e8573'; x.fillRect(tx, ty + th + 2, (tw >> 1) - 1, 3); x.fillRect(tx + (tw >> 1) + 1, ty + th + 2, (tw >> 1) - 1, 3);
-  // the four stripes, as a little badge on the palm rest
-  ['#2c4c7c', '#d4ac64', '#e46434', '#cc2434'].forEach((col, i) => { x.fillStyle = col; x.fillRect(W - 26, H - 12 + i * 2, 16, 2); });
+  return { list: out, back: KZ0, front: z };
 }
 
-// ---- the display: "Ready?" as big as it fits, gold on navy, at a PS1-sized 192 x 120
-const SCR_W = 192, SCR_H = 120;
-function drawScreen(c) {
-  c.width = SCR_W; c.height = SCR_H;
+// the legends, as one transparent texture laid over the key tops
+function legendTexture(ks) {
+  const PX = 9000;                                   // px per metre
+  const c = document.createElement('canvas');
+  c.width = Math.round(KW * PX); c.height = Math.round((ks.front - ks.back) * PX);
   const x = c.getContext('2d');
-  x.fillStyle = '#0f1d3a'; x.fillRect(0, 0, SCR_W, SCR_H);
-  const t = layer(SCR_W, SCR_H), y = t.getContext('2d');
-  y.fillStyle = '#d4ac64'; y.textAlign = 'center'; y.textBaseline = 'middle';
-  let size = 40;
-  y.font = `800 ${size}px "Archivo Variable", Arial, sans-serif`;
-  size *= Math.min(1.4, (SCR_W * 0.84) / y.measureText('Ready?').width);
-  y.font = `800 ${size}px "Archivo Variable", Arial, sans-serif`;
-  y.fillText('Ready?', SCR_W / 2, SCR_H / 2 + size * 0.04);
-  hardEdges(t);
-  // a drop shadow one pixel down and right, then the letters
-  const sh = layer(SCR_W, SCR_H), z = sh.getContext('2d');
-  z.drawImage(t, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = '#050a16'; z.fillRect(0, 0, SCR_W, SCR_H);
-  x.drawImage(sh, 1, 1); x.drawImage(t, 0, 0);
-  // faint scan lines
-  x.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  for (let r = 1; r < SCR_H; r += 2) x.fillRect(0, r, SCR_W, 1);
+  x.fillStyle = '#f3ecdc'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const k of ks.list) {
+    if (!k.label) continue;
+    const cx = (k.x + KW / 2) * PX, cy = (k.z - ks.back) * PX;
+    if (k.small) {
+      // modifiers and function keys: small text in the lower left (function keys centred)
+      const f = k.label[0] === 'F' && k.label.length <= 3;
+      x.font = `500 ${f ? 25 : 28}px "Manrope Variable", Arial, sans-serif`;
+      x.textAlign = f ? 'center' : 'left';
+      x.fillText(k.label, f ? cx : cx - (k.w * PX) / 2 + 15, f ? cy : cy + (k.d * PX) / 2 - 24);
+      x.textAlign = 'center';
+    } else {
+      x.font = `500 ${k.label.length === 1 && /[A-Z]/.test(k.label) ? 45 : 39}px "Manrope Variable", Arial, sans-serif`;
+      x.fillText(k.label, cx, cy + 1);
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
+  return t;
 }
+
+// a speaker grille: rows of tiny holes
+function grilleTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 512;
+  const x = c.getContext('2d'); x.fillStyle = '#000';
+  for (let r = 0; r < 64; r++) for (let q = 0; q < 8; q++) { x.beginPath(); x.arc(4 + q * 8 + (r % 2) * 4, 4 + r * 8, 1.7, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); return t;
+}
+
+const SCR_W = 2560, SCR_H = 1600;
 
 export function laptopSet() {
   const g = new THREE.Group(); g.name = 'laptop';
-  const plastic = new THREE.MeshStandardMaterial({ color: srgb(0.85, 0.81, 0.7), roughness: 0.85, metalness: 0 });
-  const darker = new THREE.MeshStandardMaterial({ color: srgb(0.6, 0.56, 0.48), roughness: 0.9, metalness: 0 });
-  const bezelM = new THREE.MeshStandardMaterial({ color: srgb(0.22, 0.21, 0.2), roughness: 0.8, metalness: 0 });
+  const alu = new THREE.MeshStandardMaterial({ color: srgb(0.235, 0.235, 0.245), metalness: 0.88, roughness: 0.36 });
+  const aluDark = new THREE.MeshStandardMaterial({ color: srgb(0.16, 0.16, 0.17), metalness: 0.9, roughness: 0.4 });
+  const black = new THREE.MeshStandardMaterial({ color: srgb(0.02, 0.02, 0.022), metalness: 0.2, roughness: 0.25 });
+  const cap = new THREE.MeshStandardMaterial({ color: srgb(0.075, 0.075, 0.08), roughness: 0.62, metalness: 0.05 });
 
-  // base, with the deck texture laid on its top
-  const base = new THREE.Mesh(new THREE.BoxGeometry(BW, BT, BD), plastic);
+  // base
+  const base = new THREE.Mesh(new RoundedBoxGeometry(BW, BT, BD, 4, 0.0055), alu);
   base.position.y = BT / 2; g.add(base);
-  const deckC = document.createElement('canvas'); drawDeck(deckC);
-  const deckT = pixelTex(deckC);
-  const deck = new THREE.Mesh(new THREE.PlaneGeometry(BW, BD), new THREE.MeshStandardMaterial({ map: deckT, roughness: 0.85, metalness: 0 }));
-  deck.rotation.x = -Math.PI / 2; deck.position.y = BT + 0.0003; g.add(deck);
-  // a darker band round the base's lower edge
-  const foot = new THREE.Mesh(new THREE.BoxGeometry(BW - 0.01, 0.006, BD - 0.01), darker);
-  foot.position.y = 0.003; g.add(foot);
-  // two chunky hinge blocks and the bar between them
-  const hz = -BD / 2 + 0.009;
+  // keyboard well (the dark gaps between keys) and the keys
+  const ks = keys(), kd = ks.front - ks.back;
+  const well = new THREE.Mesh(new RoundedBoxGeometry(KW + 0.003, 0.001, kd + 0.003, 2, 0.0004), black);
+  well.position.set(0, BT - 0.0002, (ks.back + ks.front) / 2); g.add(well);
+  const geoms = new Map(), KT = 0.0016, top = BT + KT;
+  for (const k of ks.list) {
+    const id = `${k.w.toFixed(4)}x${k.d.toFixed(4)}`;
+    if (!geoms.has(id)) geoms.set(id, new RoundedBoxGeometry(k.w, KT, k.d, 2, 0.0007));
+    const m = new THREE.Mesh(geoms.get(id), cap); m.position.set(k.x, BT + KT / 2, k.z); g.add(m);
+  }
+  // backlit legends on the key tops
+  const legends = new THREE.Mesh(new THREE.PlaneGeometry(KW, kd), new THREE.MeshBasicMaterial({ map: legendTexture(ks), transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
+  legends.rotation.x = -Math.PI / 2; legends.position.set(0, top + 0.00012, (ks.back + ks.front) / 2); legends.renderOrder = 2; g.add(legends);
+  // speaker grilles either side
+  const grille = grilleTexture();
   for (const sx of [-1, 1]) {
-    const blk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.016, 0.018), darker);
-    blk.position.set(sx * (BW / 2 - 0.05), BT + 0.006, hz); g.add(blk);
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(0.011, kd - 0.004), new THREE.MeshStandardMaterial({ color: 0x050505, alphaMap: grille, transparent: true, roughness: 0.8 }));
+    gm.rotation.x = -Math.PI / 2; gm.position.set(sx * (KW / 2 + 0.0105), BT + 0.0001, (ks.back + ks.front) / 2); g.add(gm);
   }
+  // trackpad, a faint glass panel in the palm rest
+  const padZ = (ks.front + BD / 2) / 2 + 0.002;
+  const pad = new THREE.Mesh(new RoundedBoxGeometry(0.128, 0.0006, 0.081, 2, 0.00025), new THREE.MeshStandardMaterial({ color: srgb(0.2, 0.2, 0.21), metalness: 0.88, roughness: 0.3 }));
+  pad.position.set(0, BT + 0.0001, padZ); g.add(pad);
+  // the thumb scoop at the front edge
+  const scoop = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.004, 0.006, 2, 0.0018), aluDark);
+  scoop.position.set(0, BT - 0.0012, BD / 2 - 0.0012); g.add(scoop);
+  // hinge barrel
+  const hz = -BD / 2 + 0.004;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.0046, 0.0046, BW - 0.06, 24), black);
+  barrel.rotation.z = Math.PI / 2; barrel.position.set(0, BT + 0.0006, hz); g.add(barrel);
 
-  // the lid, hinged at the back of the base
-  const hinge = new THREE.Group(); hinge.position.set(0, BT + 0.004, hz); hinge.rotation.x = OPEN; g.add(hinge);
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(BW, LH, LT), plastic);
-  lid.position.set(0, LH / 2, -LT / 2); hinge.add(lid);
-  // the screen sits in a dark inset frame, with four screw heads in the bezel
-  const inset = new THREE.Mesh(new THREE.PlaneGeometry(SW + 0.012, SH + 0.012), bezelM);
-  inset.position.set(0, LH / 2 + 0.006, 0.0003); hinge.add(inset);
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const scr = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.002), darker);
-    scr.position.set(sx * (BW / 2 - 0.011), LH / 2 + 0.006 + sy * (LH / 2 - 0.012), 0.001); hinge.add(scr);
-  }
-  const sc = document.createElement('canvas'); drawScreen(sc);
-  const tex = pixelTex(sc);
+  // the lid, hinged on the barrel
+  const hinge = new THREE.Group(); hinge.position.set(0, BT + 0.0006, hz); hinge.rotation.x = OPEN; g.add(hinge);
+  const lid = new THREE.Mesh(new RoundedBoxGeometry(BW, LH, LT, 4, 0.0025), alu);
+  lid.position.set(0, LH / 2 + 0.002, -LT / 2); hinge.add(lid);
+  const bezel = new THREE.Mesh(roundRect(BW - 0.004, LH - 0.004, 0.009), black);
+  bezel.position.set(0, LH / 2 + 0.002, 0.0002); hinge.add(bezel);
+  const camDot = new THREE.Mesh(new THREE.CircleGeometry(0.0012, 16), new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.1, metalness: 0.5 }));
+  camDot.position.set(0, LH - 0.0045, 0.0004); hinge.add(camDot);
+
+  const c = document.createElement('canvas'); c.width = SCR_W; c.height = SCR_H;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
+  let queued = 0;
+  const draw = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { drawRing(ctx, SCR_W, SCR_H, draw); tex.needsUpdate = true; }); };
+  draw();
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  screen.position.set(0, LH / 2 + 0.006, 0.0006); screen.userData.straight = true; hinge.add(screen);
+  screen.position.set(0, LH / 2 + 0.0055, 0.0004); hinge.add(screen);
+  // a faint reflection of the sky on the glass, over the picture
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 1, roughness: 0.06, transparent: true, opacity: 0.16, envMapIntensity: 1.2 }));
+  glass.position.set(0, LH / 2 + 0.0055, 0.0006); hinge.add(glass);
 
   return {
     group: g, screen,
     // fonts may arrive after the first drawing
-    redraw() { drawScreen(sc); tex.needsUpdate = true; drawDeck(deckC); deckT.needsUpdate = true; },
+    redraw() { draw(); const lg = legends.material.map; lg.image = legendTexture(ks).image; lg.needsUpdate = true; },
   };
 }

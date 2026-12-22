@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Formation } from "./Formation";
 import type { FormationMode } from "./poses";
-import { MOMENTS } from "./moments.js";
+import { deal } from "./deck.js";
 import "./formation.css";
 
-interface Piece { id: string; area: string; num: string; title: string; kind: string; piece?: keyof typeof MOMENTS }
+interface Piece { id: string; area: string; title: string; kind: string; draft: boolean; glow: string; piece?: string }
 interface Area { id: string; name: string }
 
 const MODES: FormationMode[] = ["flat", "tilt", "ring", "gallery"];
@@ -16,14 +16,7 @@ const MODES: FormationMode[] = ["flat", "tilt", "ring", "gallery"];
 const App = ({ section, areas, projects }: { section: HTMLElement; areas: Area[]; projects: Piece[] }) => {
   const [mode, setMode] = useState<FormationMode>("flat");
 
-  // each area has four cards (three views of its real piece, one placeholder); deal them so that no two views of one
-  // piece sit side by side
-  const cards = useMemo(() => {
-    const decks = areas.map((a) => projects.filter((p) => p.area === a.id)
-      .flatMap((p) => Array.from({ length: p.piece ? MOMENTS[p.piece].length : 1 }, (_, i) => ({ p, src: `./formation/${p.id}-${i + 1}.webp` }))));
-    const most = Math.max(...decks.map((d) => d.length));
-    return Array.from({ length: most }, (_, r) => decks.flatMap((d, i) => d[(r + i) % most] ?? [])).flat();
-  }, [areas, projects]);
+  const cards = useMemo<{ p: Piece; src: string }[]>(() => deal(areas, projects), [areas, projects]);
   const works = useMemo(() => cards.map(({ p, src }) => ({ title: p.title, image: src, href: `#${p.id}` })), [cards]);
 
   useEffect(() => {
@@ -47,12 +40,12 @@ const App = ({ section, areas, projects }: { section: HTMLElement; areas: Area[]
 
   const caption = (i: number) => {
     const { p } = cards[i];
-    section.querySelector(".fm-num")!.textContent = p.num;
+    section.style.setProperty("--glow", p.glow);              // the stage takes the light of the piece in front
     section.querySelector(".fm-title")!.textContent = p.title;
-    section.querySelector(".fm-kind")!.textContent = `${areas.find((a) => a.id === p.area)!.name}, ${p.kind.toLowerCase()}`;
+    section.querySelector(".fm-kind")!.textContent = p.draft ? "Not made yet" : `${areas.find((a) => a.id === p.area)!.name}, ${p.kind.toLowerCase()}`;
   };
 
-  return <Formation works={works} mode={mode} cornerRadius={8} onFocus={caption} />;
+  return <Formation works={works} mode={mode} cornerRadius={6} onFocus={caption} />;
 };
 
 export function mountFormation(section: HTMLElement, data: { areas: Area[]; projects: Piece[] }) {

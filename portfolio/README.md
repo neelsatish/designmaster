@@ -1,8 +1,6 @@
-# Portfolio (retro stripe, star catalogue)
+# Portfolio
 
-A near-black page whose one graphic is four stripes: navy, gold, orange and red. The hero is a rendered, ringed rocky planet in those colours, tilted and lit from the upper right, over a real star field. A game-style scan runs over it. Each of the four ring bands is one area of work.
-
-The earlier black hole version is saved at commit 255c113 on this branch.
+Neel's portfolio: a short trip over a sunset sea to a laptop on a boat, and through its screen into the work.
 
 ```bash
 npm install
@@ -10,32 +8,22 @@ npm run dev      # local preview
 npm run build    # static site in dist/, relative paths, host anywhere
 ```
 
-## What is where
-- `src/data.js`: the four areas (catalogue codes NS-01 to NS-04, stripe colour) and the pieces in each. All eight pieces are placeholders for now.
-- `src/art.js`: wireframe stand-ins for each piece, tinted per area. Replace them with real 16:10 images.
-- `src/planet.js`: the hero planet, ray-traced per pixel in a WebGL2 shader. A cratered terrain in the stripe colours, a shield volcano and a rift, relief lighting, a soft terminator, a warm atmosphere, and Saturn-like rings (C, B, A and F rings, the Cassini division, ringlets) with shadows both ways. It is drawn once per resize, so it never flickers.
-- `src/chart.js`: holds the planet canvas. main.js sizes it and places it so the planet sinks behind the horizon. The four ring bands light up from the legend.
-- `src/stars.js`: the star field (WebGL2, drawn once): three layers of temperature-coloured stars with glow and spikes on the bright ones, a Milky Way band with dust lanes, a warm bulge and faint gas, and a few small distant galaxies.
-- `src/pieces.js`: the four real pieces, each a WebGL shader: Glyph icons (ASCII icon set), Moss and driftwood (organic style study, image in src/pieces/moss.webp, generated with Unicorn Studio's image tool), Prism (light study with diffraction) and Event Horizon (black hole title screen). Under the hero, the four stripes are rounded bands, each running one piece live across the coloured band, blended into its colour, with a light label box on the left (brighter on hover); clicking a band or a card grows it into the project page. Index cards show still frames.
-- `src/scene.js`: the animated layer over the planet (WebGL2, half resolution): a sea with waves and the planet's glitter path, fog on the horizon, a twisting ribbon of the four stripes falling into the sea with its reflection and ripples, glass that cracks around a moving cursor, and an ordered dither. The horizon sits where the title ends (main.js measures it); the title has a mirrored reflection in the water. Pauses off screen; one still frame under reduced motion.
-- `src/contours.js`: animated gold contour lines behind an open piece. It is rebuilt from Neel's Unicorn Studio scene "Topographic Contour Map" and runs only while a piece is open.
-- `src/formation/`: where "Yeah" lands. UICapsule's Formation (MIT, see LICENSE.md there) as a React island: sixteen cards regroup from a ring to an arc, a tilted ring and a gallery as you scroll, then the catalogue follows. `Formation.tsx` is the component with our changes listed at the top, `index.tsx` deals the cards and ties the formation to the scroll, `moments.js` picks the three crops of each real piece. The card images are in public/formation/; redraw them with tools/formation-cards.mjs after changing a piece.
-- `src/catalogue.js`: the bento grid of live tiles under it, with the area chips and the search palette.
-- `src/main.js`: the legend, the index, the piece dialog, the list, hash routes and the keyboard.
-- `src/style.css`: tokens at the top (contrast is written beside them), then the components.
+## The page, top to bottom
+1. **The voyage** (`src/voyage.js`, three.js): scrolling flies the camera from the sea to the boat, then to the laptop on its funnel (`src/laptop.js`). The screen (`src/ring.js`) shows the same ring of cards the page lands on, laid out by the same code, so "Yeah" falls through it. Sky and planet sit behind on their own canvases (`stars.js`, `sky.js`, `planet.js`, `chart.js`).
+2. **The cards** (`src/formation/`): UICapsule's Formation (MIT, see LICENSE.md there) as a React island. Sixteen cards regroup through four layouts as you scroll. `deck.js` deals them, `moments.js` picks three crops of each finished piece. The stage takes the light of the piece in front (`glow` in data.js).
+3. **Every piece** (`src/catalogue.js`): large live tiles, area filters, and the Ctrl/Cmd K search.
+4. **The ending**: who Neel is and how to reach them, under the same sky. The contact link is still a stand-in.
 
-## Type
-- **Display:** Archivo, stretched to 112–125% width.
-- **Body:** Archivo at normal width.
-- **Catalogue data:** JetBrains Mono.
+An open piece fills the screen, with its story under it (`fillDetail` in `src/main.js`).
 
-## Routes
-- `#brands` scrolls to an area.
-- `#brands-2` opens a piece.
-- No hash shows the top of the page.
+## Adding a piece
+- Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.
+- A piece not made yet shows a cloth cover (`src/covers.js`). Those are Blender renders: `tools/covers.py`, then `tools/covers-web.py`.
 
-## Motion
-- **Entrance (once):** the stripes wipe in, the planet fades up, and the copy rises.
-- **Signature:** the scan. Brackets close in, a line sweeps the planet, and callouts draw out one by one. Hovering an area in the legend lights its ring band.
-- **Hover:** a card shows its area's stripe along the top.
-- **Reduced motion:** the entrance and the scan are off.
+## Type and colour
+- Unbounded for the name only, Newsreader for titles, Manrope for text and controls.
+- Colour comes from the work: near-black and linen everywhere else. Tokens and their contrast are at the top of `src/style.css`.
+
+## Parked
+- The PS1 castle (`src/castle.js`, `psx.js`, `psx3.js`): set `CASTLE` in main.js to bring it back.
+- The helix and orb mocks (`mocks.html`, `showcase.js`).

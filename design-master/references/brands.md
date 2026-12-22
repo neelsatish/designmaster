@@ -41,5 +41,5 @@ In `portfolio/`, for a design-with-AI program application. It shows things Neel 
 
 - Stripes: navy `#2c4c7c`, gold `#d4ac64`, orange `#e46434`, red `#cc2434`.
 - Neutrals: background `#141414`, surface `#1c1c1c`, ink `#e4e0d2`, linen `#d1cfc0`.
-- Type: Archivo stretched for display, Playfair italic as an accent, JetBrains Mono.
-- All the 3D is PS1 style: low resolution, 15-bit colour with dither, vertex snap, crunched photo textures. Page type and controls stay modern.
+- Type: Unbounded for the name only, Newsreader for titles, Manrope for text and controls. Neel suggested these three on 2026-12-22.
+- The opening is smooth and realistic. The PS1 look was dropped on 2026-12-22, when Neel asked for it to "match the premium minimalistic cool look of the rest of the website". Only the parked castle still has it.

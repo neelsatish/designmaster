@@ -1,20 +1,19 @@
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource-variable/jetbrains-mono';
-import '@fontsource-variable/playfair-display/wght-italic.css';
+import '@fontsource-variable/unbounded/wght.css';
+import '@fontsource-variable/newsreader/opsz.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
+import '@fontsource-variable/manrope/wght.css';
 import './style.css';
-import './showcase.css';
 import './catalogue.css';
-import { createCatalogue, COLOURS, COLOUR_NAMES } from './catalogue.js';
-import { helix, orb, tiles } from './showcase.js';
+import { createCatalogue } from './catalogue.js';
+import { coverHTML } from './covers.js';
 import { areas, projects, byArea } from './data.js';
-import { artFor } from './art.js';
-import { live, still } from './pieces.js';
+import { live } from './pieces.js';
+import { smoothScroll } from './scroll.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
 import { SUN_EL, SKY_PAD } from './sky.js';
 import { createContours } from './contours.js';
 import { warp } from './warp.js';
-import { psxScale } from './psx.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -22,6 +21,7 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const arrow = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg>';
 const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
+const lenis = smoothScroll(reduce);                          // eases the wheel, in the work only
 const announce = (t) => { $('#announce').textContent = t; };
 const areaOf = (p) => areas.find((a) => a.id === p.area);
 
@@ -65,25 +65,23 @@ function onScroll() {
 }
 let framed = false; // whether the laptop is framed (voyage.js)
 addEventListener('scroll', onScroll, { passive: true });
-// the laptop's screen asks "Ready?"; the answer, "Yeah", rises on the HUD once the laptop is framed, and warps to the work
-// (for now the plain index: the castle is parked while the second part is reworked; set CASTLE to bring it back)
+// the laptop's screen asks "Ready?"; the answer, "Yeah", rises once the laptop is framed, and falls through the screen to
+// the work. The PS1 castle that used to follow is parked; set CASTLE to bring it back.
 const CASTLE = false;
 const yeah = $('.yeah');
 let warping = false;
 const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
 showYeah(false);
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
-  // the sky moves in whole PS1 pixels, so its pixels stay on the sea's grid
-  onView({ dx, dy }) { const k = psxScale(); sky.style.setProperty('--sx', `${Math.round(dx / k) * k}px`); sky.style.setProperty('--sy', `${Math.round(dy / k) * k}px`); },
+  onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
   onFramed(on) { framed = on; if (on) loadFormation(); showYeah(on && !warping); },
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
   warping = true; showYeah(false);
   const land = () => go('work');
-  if (!reduce) voyage.dive(900 * (window.__WARP_SLOW || 1));
-  const r = wrap.getBoundingClientRect();
-  await warp($('.warp'), { from: [0.5, (r.top + r.height * 0.45) / innerHeight], land, reduce });
+  if (!reduce) voyage.dive(1100);
+  await warp($('.warp'), { land, wait: reduce ? 0 : 760 });
   warping = false;
 });
 new ResizeObserver(placeScene).observe(wrap);
@@ -100,74 +98,27 @@ for (const el of $$('.title > span')) {
 $$('.title .ch').forEach((c, i) => c.style.setProperty('--i', i));
 // show the effect once after the entrance, so people find it
 if (!reduce) setTimeout(() => { $('.title').classList.add('lit'); setTimeout(() => $('.title').classList.remove('lit'), 1500); }, 1300);
-$('.all-btn .num').textContent = projects.length;
-
-/* ---------------- the index: one section per area, every piece one click away ---------------- */
-$('#index').innerHTML = areas.map((a) => `
-  <section class="area" id="${a.id}" style="--c:${a.accent}" aria-labelledby="h-${a.id}">
-    <header class="area-head">
-      <p class="code">${a.code}<span> · ${plural(byArea(a.id).length)}</span></p>
-      <h2 id="h-${a.id}">${esc(a.name)}</h2>
-      <p class="area-line">${esc(a.line)}</p>
-    </header>
-    <ul class="cards">${byArea(a.id).map((p) => `
-      <li><a class="card" href="#${p.id}">
-        <span class="card-art">${p.piece ? `<img alt="" data-piece="${p.piece}">` : artFor(p.art)}</span>
-        <span class="card-meta"><span class="code">${p.code}</span><span class="kind">${esc(p.kind)}</span></span>
-        <span class="card-title">${esc(p.title)} ${arrow}</span>
-      </a></li>`).join('')}
-    </ul>
-  </section>`).join('');
 
 /* ---------------- the catalogue: where "Yeah" lands (catalogue.js) ---------------- */
-createCatalogue($('#catalogue'), { areas, projects, esc, arrow });
+createCatalogue($('#catalogue'), { areas, projects, esc });
 
 /* ---------------- Formation: the cards above the catalogue (src/formation, a React island) ---------------- */
 // fetched once the laptop is framed, so it is ready behind the warp; mounted on the first landing
 let formationUp = false, formationLoad = null;
 const loadFormation = () => (formationLoad ||= import('./formation/index.tsx'));
 $('.fm-skip').addEventListener('click', () => {
-  $('#catalogue').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  const y = $('#catalogue').getBoundingClientRect().top + scrollY - 64;
+  if (lenis) lenis.scrollTo(y, { duration: 1.4 }); else scrollTo(0, y);
   $('#catalogue').focus({ preventScroll: true });
 });
 
-/* ---------------- the bands: the four stripes, each holding one real piece ---------------- */
-// Each band is a widget: the piece runs live across the whole coloured band (only while on screen), blended
-// with the band's colour; a light label box sits on the left. The band brightens on hover, and a click grows it
-// into the project page. The bands leave out the titles drawn into Prism and Event Horizon; the moss keeps 16:10.
-const BAND = { interfaces: 'var(--navy)', brands: 'var(--gold)', motion: 'var(--orange)', games: 'var(--red)' };
-$('.bands').innerHTML = areas.map((a) => {
-  const p = byArea(a.id).find((x) => x.piece);
-  return p ? `
-  <a class="band band-${a.id}" href="#${p.id}" style="--b:${BAND[a.id]}">
-    <span class="band-art"><canvas class="fit-${p.piece}" data-piece="${p.piece}" aria-hidden="true"></canvas></span>
-    <span class="band-label"><span class="code">${p.code} · ${esc(a.name)}</span><b>${esc(p.title)}</b><span class="kind">${esc(p.kind)} ${arrow}</span></span>
-  </a>` : '';
-}).join('');
-// (the bands, the index, the spiral and the orb are parked for now: the castle shows the work. Parked parts start nothing.)
-const parked = (sel) => !!$(sel)?.classList.contains('parked');
-const minis = new Map();
-const seen = new IntersectionObserver((es) => es.forEach((e) => minis.get(e.target)?.active(e.isIntersecting)));
-if (!parked('.bands')) $$('.band-art canvas').forEach((c) => { minis.set(c, live(c, c.dataset.piece, { text: false, band: true })); seen.observe(c); });
-// the index cards show a still frame of the same piece (one shared canvas, so the page stays light)
-// (drawn once the index is on screen, so each still is cut to its card's real size)
-let stillsDone = false;
-async function drawStills() {
-  if (stillsDone || parked('#index')) return;
-  stillsDone = true;
-  for (const img of $$('.card-art img[data-piece]')) {
-    const r = img.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-    const url = await still(img.dataset.piece, Math.round(r.width * dpr) || 640, Math.round(r.height * dpr) || 400);
-    if (url) img.src = url;
-  }
-}
-// clicking a band or a card grows its picture into the project page: remember where it was
-// The helix cards and orb tiles are built later, so one listener on the document catches them all.
+// clicking a card or a tile grows its picture into the project page: remember where it was
+// (the cards are built later, so one listener on the document catches them all)
 // origin = the card a piece was picked out of: closing flies the page back into it, at the same scroll spot.
 let fromRect = null, origin = null;
-const artOf = (el) => $('.card-art, .band-art, .tile-art', el) || el;
+const artOf = (el) => $('.tile-art', el) || el;
 document.addEventListener('click', (e) => {
-  const el = e.target.closest?.('.card, .band, .h-card, .o-tile, .tile-link, .fm-card');
+  const el = e.target.closest?.('.tile-link, .fm-card');
   if (!el || openId) return;
   fromRect = artOf(el).getBoundingClientRect();
   origin = { el, id: (el.getAttribute('href') || '').slice(1), y: scrollY };
@@ -179,59 +130,34 @@ const contours = createContours($('.contours'));
 let openId = null, lastFocus = null, running = null, openY = 0; // openY: where the page was when the piece opened
 
 function fillDetail(p) {
-  const a = areaOf(p), sib = byArea(p.area), next = sib[(sib.indexOf(p) + 1) % sib.length];
+  const a = areaOf(p), next = projects[(projects.indexOf(p) + 1) % projects.length];
   panel.style.setProperty('--c', a.accent);
   running?.stop(); running = null;
   if (p.piece) {
     $('.panel-art').innerHTML = '<canvas class="piece-live" aria-hidden="true"></canvas>';
     running = live($('.piece-live'), p.piece);
-  } else $('.panel-art').innerHTML = artFor(p.art);
-  fillControls(p, a);
-  $('.panel .meta').textContent = `${p.code} · ${a.name} · ${p.kind}`;
+  } else $('.panel-art').innerHTML = coverHTML(p.art);
+  fillControls(p);
+  $('.panel .meta').textContent = p.draft ? a.name : `${a.name}, ${p.kind.toLowerCase()}`;
   $('#d-title').textContent = p.title;
   $('.panel .lead').textContent = p.line;
+  $('.story-made').hidden = p.draft;
   $('.did').innerHTML = p.did.map((d) => `<li>${esc(d)}</li>`).join('');
-  $('.stack').innerHTML = p.stack.map((d) => `<li>${esc(d)}</li>`).join('');
-  $('.draft-note').hidden = !p.draft;
-  $('.panel-actions').innerHTML =
-    (p.repo ? `<a class="btn solid" href="${esc(p.repo)}" target="_blank" rel="noopener">View code on GitHub</a>` : '') +
-    (next !== p ? `<a class="btn link" href="#${next.id}">Next: ${esc(next.title)} ${arrow}</a>` : '');
+  $('.stack').textContent = p.stack.join(', ');
+  $('.panel-actions').innerHTML = (p.repo ? `<a class="btn solid" href="${esc(p.repo)}" target="_blank" rel="noopener">View code on GitHub</a>` : '');
+  $('.panel-next').href = `#${next.id}`;
+  $('.panel-next b').textContent = next.title;
+  $('.panel-next img').src = `./formation/${next.id}-1.webp`;
 }
-// the right-hand column: live controls for the piece (speed, pause, whether the light follows the cursor,
-// reset), then its specs. Placeholders get the specs only.
-const SPEEDS = [0.25, 0.5, 1, 2];
-function fillControls(p, a) {
-  const spec = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  $('.panel-ctl').innerHTML = (p.piece ? `
-    <section class="ctl-group" aria-labelledby="ctl-play">
-      <h3 id="ctl-play">Playback</h3>
-      <div class="ctl-row">
-        <button class="ctl-btn" type="button" data-ctl="pause" aria-pressed="${!!running?.get().paused}">${running?.get().paused ? 'Play' : 'Pause'}</button>
-        <button class="ctl-btn" type="button" data-ctl="reset">Reset</button>
-      </div>
-    </section>
-    <section class="ctl-group" aria-labelledby="ctl-speed">
-      <h3 id="ctl-speed">Speed</h3>
-      <div class="ctl-seg" role="group" aria-labelledby="ctl-speed">${SPEEDS.map((v) => `<button type="button" data-speed="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('')}</div>
-    </section>
-    <section class="ctl-group" aria-labelledby="ctl-light">
-      <h3 id="ctl-light">Cursor</h3>
-      <button class="ctl-switch" type="button" role="switch" aria-checked="true" data-ctl="follow"><span>Steers the light</span><i aria-hidden="true"></i></button>
-      <p class="ctl-note">Move over the piece. Off, it runs on its own.</p>
-    </section>` : `
-    <section class="ctl-group">
-      <h3>Playback</h3>
-      <p class="ctl-note">A still for now. The live piece comes with the real project.</p>
-    </section>`) + `
-    <section class="ctl-group" aria-labelledby="ctl-spec">
-      <h3 id="ctl-spec">Specs</h3>
-      <dl class="ctl-spec">
-        ${spec('No.', p.num)}${spec('Area', esc(a.name))}${spec('Kind', esc(p.kind))}
-        ${spec('Colour', (p.colours || []).map((c) => `<i class="sw" style="--c:${COLOURS[c]}" title="${COLOUR_NAMES[c]}"></i>`).join('') + `<span class="sr-only">${(p.colours || []).map((c) => COLOUR_NAMES[c]).join(', ')}</span>`)}
-        ${(p.tech || []).length ? spec('Technique', p.tech.map(esc).join(', ')) : ''}
-        ${spec('Style', (p.style || []).map(esc).join(', '))}
-      </dl>
-    </section>`;
+// the controls beside the title: pause, speed, and whether the light follows the cursor
+const SPEEDS = [0.5, 1, 2];
+function fillControls(p) {
+  const paused = !!running?.get().paused;
+  $('.panel-ctl').innerHTML = p.piece ? `
+    <button class="ctl-btn" type="button" data-ctl="pause" aria-pressed="${paused}">${paused ? 'Play' : 'Pause'}</button>
+    <div class="ctl-seg" role="group" aria-label="Speed">${SPEEDS.map((v) => `<button type="button" data-speed="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('')}</div>
+    <button class="ctl-switch" type="button" role="switch" aria-checked="true" data-ctl="follow"><i aria-hidden="true"></i><span>Follow the cursor</span></button>` : `
+    <p class="ctl-note">Move across the cloth to shift the light.</p>`;
 }
 $('.panel-ctl').addEventListener('click', (e) => {
   if (!running) return;
@@ -242,8 +168,7 @@ $('.panel-ctl').addEventListener('click', (e) => {
   } else if (b.dataset.ctl === 'pause') {
     const on = b.getAttribute('aria-pressed') !== 'true';
     running.set({ paused: on }); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Play' : 'Pause';
-  } else if (b.dataset.ctl === 'reset') running.set({ reset: true });
-  else if (b.dataset.ctl === 'follow') {
+  } else if (b.dataset.ctl === 'follow') {
     const on = b.getAttribute('aria-checked') !== 'true';
     running.set({ follow: on }); b.setAttribute('aria-checked', String(on));
   }
@@ -271,8 +196,8 @@ function openDetail(p) {
     detail.classList.add('grow');
     panel.animate([
       { transform: t, borderRadius: `${10 / s}px` },
-      { transform: 'none', borderRadius: '14px' },
-    ], { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      { transform: 'none', borderRadius: '0px' },
+    ], { duration: 760, easing: 'cubic-bezier(0.3, 0.9, 0.2, 1)' });
   } else detail.classList.add('in');
   fromRect = null;
   $('.close', panel).focus({ preventScroll: true });
@@ -292,7 +217,7 @@ function closeDetail() {
     document.body.classList.remove('locked');
     contours.stop();
     running?.stop(); running = null;
-    const back = o && document.contains(o.el) && o.el.offsetParent ? o.el : $(`.tile-link[href="#${p.id}"]`) || $(`.card[href="#${p.id}"]`);
+    const back = o && document.contains(o.el) && o.el.offsetParent ? o.el : $(`.tile-link[href="#${p.id}"]`) ;
     (back || lastFocus)?.focus({ preventScroll: true });
     if (inCastle) castle?.shut();                            // step back from the door, and it swings shut
     announce(`${p.title} closed.`);
@@ -305,10 +230,10 @@ function closeDetail() {
   detail.classList.remove('in', 'grow');
   detail.classList.add('out');
   closing = panel.animate([
-    { transform: 'none', borderRadius: '14px', opacity: 1 },
+    { transform: 'none', borderRadius: '0px', opacity: 1 },
     { transform: t, borderRadius: `${10 / s}px`, opacity: 1, offset: 0.82 },
     { transform: t, borderRadius: `${10 / s}px`, opacity: 0 },
-  ], { duration: 480, easing: 'cubic-bezier(0.55, 0, 0.2, 1)', fill: 'forwards' });
+  ], { duration: 560, easing: 'cubic-bezier(0.55, 0, 0.15, 1)', fill: 'forwards' });
   const a = closing;
   a.finished.then(() => { if (closing === a) { done(); a.cancel(); } }, () => {});
 }
@@ -322,13 +247,13 @@ $('.detail-scrim').addEventListener('click', closeTo);
 
 /* ---------------- all work list ---------------- */
 const allDlg = $('.all');
-$('.all-groups').innerHTML = areas.map((a) => `
-  <section class="group" style="--c:${a.accent}">
-    <h3><span class="code">${a.code}</span> ${esc(a.name)}</h3>
-    <ul>${byArea(a.id).map((p) => `
-      <li><a class="row" href="#${p.id}"><b>${esc(p.title)}</b><span>${esc(p.line)}</span><em>${p.code}</em></a></li>`).join('')}
-    </ul>
-  </section>`).join('');
+$('.all-groups').innerHTML = `<ul>${projects.map((p) => `
+  <li><a class="row" href="#${p.id}" data-id="${p.id}"><b>${esc(p.title)}</b><span>${p.draft ? 'Not made yet' : `${esc(areaOf(p).name)}, ${esc(p.kind.toLowerCase())}`}</span></a></li>`).join('')}</ul>
+  <div class="all-pic" aria-hidden="true">${projects.map((p) => `<img alt="" src="./formation/${p.id}-1.webp" loading="lazy" data-id="${p.id}">`).join('')}</div>`;
+// the picture beside the list follows the title under the cursor
+const showPic = (id) => $$('.all-pic img').forEach((i) => i.classList.toggle('on', i.dataset.id === id));
+showPic(projects[0].id);
+for (const ev of ['pointerover', 'focusin']) $('.all-groups').addEventListener(ev, (e) => { const x = e.target.closest('.row'); if (x) showPic(x.dataset.id); });
 let allReturn = null;
 function openAll() {
   allReturn = document.activeElement;
@@ -347,7 +272,7 @@ $('.close-all').addEventListener('click', () => closeAll());
 allDlg.addEventListener('click', (e) => { if (e.target.closest('.row')) closeAll(false); else if (e.target === allDlg) closeAll(); });
 
 /* ---------------- routing ----------------
-   #interfaces       → scroll to that area
+   #work             → the cards and the catalogue
    #interfaces-1     → that piece open
    (no hash)         → the top                                            */
 function go(id) {
@@ -364,8 +289,6 @@ function route() {
   if (p) return openDetail(p);
   closeDetail();
   if (inCastle && !id) { leaveCastle(backToLaptop); backToLaptop = false; return; }
-  const target = areas.some((x) => x.id === id) || id === 'index' ? document.getElementById(id) : null;
-  target?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
 }
 addEventListener('hashchange', route);
 $('[data-home]').addEventListener('click', (e) => {
@@ -421,10 +344,10 @@ function enterCastle() {
   if (inCastle) return;
   inCastle = true;
   document.body.classList.add('in-castle');
+  lenis?.start();
   scrollTo({ top: 0, behavior: 'instant' });
   $(CASTLE ? '#castle-h' : '.fm').focus({ preventScroll: true });
   if (!CASTLE) loadFormation().then((m) => { if (!formationUp) { formationUp = true; m.mountFormation($('.fm'), { areas, projects }); } });
-  if (!CASTLE && !parked('#index')) requestAnimationFrame(drawStills);
   if (CASTLE) castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
     doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),
     onSecret: secretFound,
@@ -434,6 +357,7 @@ function enterCastle() {
 function leaveCastle(toLaptop) {
   inCastle = false;
   document.body.classList.remove('in-castle');
+  lenis?.stop();
   castle?.shut();
   voyage?.back();
   placeScene();
@@ -443,7 +367,7 @@ function leaveCastle(toLaptop) {
 $$('.c-back').forEach((b) => b.addEventListener('click', async () => {
   if (warping) return;
   warping = true;
-  await warp($('.warp'), { from: [0.5, 0.5], land: () => { backToLaptop = true; go(''); }, reduce });
+  await warp($('.warp'), { land: () => { backToLaptop = true; go(''); } });
   warping = false;
 }));
 
@@ -463,36 +387,6 @@ function trapFocus(e, box) {
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
 
-/* ---------------- view rail ----------------
-   The voyage, the spiral, the bands, the index and the orb are five arrangements of the same pieces.
-   The rail names the one you are in and jumps between them.                                         */
-{
-  const rail = $('.views'), btns = $$('button', rail);
-  const stops = [$('.voyage'), $('.sec-intro'), $('.bands'), $('#index'), $('.orb')];
-  const top = (el, i) => (i ? el.getBoundingClientRect().top + scrollY - 64 : 0);
-  let cur = -1;
-  const mark = () => {
-    const y = scrollY + innerHeight * 0.45;
-    let i = 0;
-    stops.forEach((el, k) => { if (k && top(el, k) + 64 <= y) i = k; });
-    if (i === cur) return;
-    cur = i;
-    btns.forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
-    // out on the water the HUD belongs to the voyage; the rail shows once you are among the work
-    rail.classList.toggle('on', i > 0);
-    rail.toggleAttribute('inert', i === 0);
-  };
-  btns.forEach((b, k) => b.addEventListener('click', () => {
-    scrollTo({ top: top(stops[k], k), behavior: reduce ? 'auto' : 'smooth' });
-    if (k === 1) $('.sec-intro h2').focus({ preventScroll: true });
-  }));
-  addEventListener('scroll', mark, { passive: true });
-  addEventListener('resize', mark);
-  mark();
-}
-
 document.documentElement.classList.add('ready'); // starts the hero entrance (CSS)
 route();
 
-// the helix (selected work) and the orb (closing scene): the same pieces, shown two more ways
-tiles().then((list) => { helix($('.helix-wrap'), list); orb($('.orb'), list); });
