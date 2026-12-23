@@ -15,6 +15,7 @@ import { createFog } from './fog.js';
 import { createSpill } from './spill.js';
 import { loadPart } from './part.js';
 import { RAY_SRC, RAY_BLUR, RAY_ADD } from './shafts.js';
+import { AIR_FRAG, AIR_ADD, DUSK_VERT, DUSK_FRAG } from './room-air.js';
 
 const F = 1.1;            // focal length, in screen heights
 const EYE = 4.0;          // the camera's height at rest (m)
@@ -39,10 +40,11 @@ in vec3 position; in vec2 uv; uniform mat4 modelMatrix, viewMatrix, projectionMa
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const PART_FRAG = `precision highp float;
 in vec2 vUv; in vec3 vP; out vec4 o;
-uniform sampler2D tMap; uniform vec3 cameraPosition; uniform vec2 uSun; uniform float uTime, uLight, uHaze, uLinear, uShown;
+uniform sampler2D tMap; uniform vec3 cameraPosition; uniform vec2 uSun; uniform float uTime, uLight, uHaze, uLinear, uShown; uniform vec4 uSweep; uniform mat4 uToRoom;
 ${SKY}
 void main(){
   vec3 c = texture(tMap, vUv).rgb * uLight, V = vP - cameraPosition; float d = length(V); V /= d;
+  if (uSweep.w > 0.5) { vec3 q = (uToRoom * vec4(vP, 1.0)).xyz; vec3 e = c * vec3(0.95, 1.0, 1.0) * uSweep.z * 0.9 * pow(max(dot(normalize(q.xz + 1e-4), uSweep.xy), 0.0), 3.0) * smoothstep(0.6, 2.2, length(q.xz)); c += e * (1.0 - c); }      // the light overhead, coming round
   float bank = 0.75 + 0.5 * airNoise(vP.xz * 0.0045 + uTime * 0.012);
   float fog = mix(uHaze * (1.0 - exp(-pow(d * 0.0017 * bank, 1.25))), 1.0, 1.0 - uShown);      // it comes out of the haze once it has loaded
   c = mix(c, air(normalize(vec3(V.x, 0.002 + max(V.y, 0.0), V.z))), fog);
@@ -118,7 +120,7 @@ export async function createLighthouse(canvas, { onView, onFramed, pour = null }
   tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const flat = new THREE.Camera(), ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const raw = (vertexShader, fragmentShader, uniforms, extra = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, ...extra });
-  const occRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true }), rayRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
+  const occRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: true, depthTexture: new THREE.DepthTexture(2, 2, THREE.UnsignedIntType) }), rayRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
   const half = { value: new THREE.Vector2(1, 1) };
   const pass = (frag, u, extra = {}) => { const sc = new THREE.Scene(), m = new THREE.Mesh(tri, raw(VERT, frag, u, { depthTest: false, depthWrite: false, ...extra })); m.frustumCulled = false; sc.add(m); return sc; };
   const srcScene = pass(RAY_SRC, { ...uni, uRes: half });
@@ -134,16 +136,22 @@ export async function createLighthouse(canvas, { onView, onFramed, pour = null }
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; ok(t);
   }, undefined, () => ok(null)));
   const black = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, side: THREE.DoubleSide }), occluders = [], inside = { value: 1 }, one = { value: 1 }, linear = { value: 0 };
-  const indoors = [], shownU = { value: 0 };
+  const indoors = [], shownU = { value: 0 }, sweep = { value: new THREE.Vector4(0, -1, 0, 1) }, toRoom = { value: new THREE.Matrix4() };
   async function part(name, haze, light) {
     const [{ geos, lo, size }, map] = await Promise.all([loadPart(name), tex(SMALL.includes(name) ? `${name}-2048` : name)]);
-    const mt = raw(PART_VERT, PART_FRAG, { tMap: { value: map }, uSun: uni.uSun, uTime: uni.uTime, uLight: light, uHaze: { value: haze }, uLinear: linear, uShown: haze ? shownU : one }, { side: THREE.DoubleSide });
+    const mt = raw(PART_VERT, PART_FRAG, { tMap: { value: map }, uSun: uni.uSun, uTime: uni.uTime, uLight: light, uHaze: { value: haze }, uLinear: linear, uShown: haze ? shownU : one, uSweep: haze ? { value: new THREE.Vector4() } : sweep, uToRoom: toRoom }, { side: THREE.DoubleSide });
     for (const g of geos) {
       const m = new THREE.Mesh(g, mt); m.renderOrder = 2; m.scale.set(...size); m.position.set(lo[0] + 5, lo[1], lo[2] + 1);   // (Blender's tower stands at -5, 1)
       m.frustumCulled = false; isle.add(m); occluders.push([m, mt, black]); if (haze === 0) indoors.push(m);
     }
     await renderer.compileAsync?.(scene, cam); if (map) renderer.initTexture(map);
   }
+
+  // ---- the room's air, and dusk outside it
+  const airRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false }), airUni = { uRes: half, uCam: uni.uCam, tDepth: { value: occRT.depthTexture }, tN: { value: fog.noise }, uUnproject: { value: new THREE.Matrix4() }, uToRoom: toRoom, uTime: uni.uTime, uSun: { value: 0 }, uLamp: { value: 0 }, uSweep: sweep };
+  const airScene = pass(AIR_FRAG(FLOOR, BULB), airUni), airAdd = pass(AIR_ADD, { uRes: uni.uRes, uPx: { value: new THREE.Vector2() }, tAir: { value: airRT.texture } }, ADD), airPx = airAdd.children[0].material.uniforms.uPx.value;
+  const veil = (order, depthTest) => { const u = { uRes: uni.uRes, uLight: rayUni.uLight, uAmt: { value: 0 }, uRim: { value: 0 }, uZ: { value: 0 } }, m = new THREE.Mesh(tri, raw(DUSK_VERT, DUSK_FRAG, u, { transparent: true, premultipliedAlpha: true, depthTest, depthWrite: false })); m.frustumCulled = false; m.renderOrder = order; m.visible = false; scene.add(m); return { m, u }; };
+  const dusk = veil(3, true), rim = veil(20, false);      // (dusk falls only on what lies farther off than the tower's top)
 
   // ---- the lantern's light
   const beamGeo = new THREE.BufferGeometry(), bp = [], bi = [], BN = 40;
@@ -204,7 +212,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     drawn = key; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     uni.uRes.value.set(Math.round(w * dpr), Math.round(h * dpr)); dustU.uPx.value = h * dpr;
     const hw = Math.max(1, Math.round(w * dpr / 2)), hh = Math.max(1, Math.round(h * dpr / 2));
-    occRT.setSize(hw, hh); rayRT.setSize(hw, hh); half.value.set(hw, hh); fog.size(uni.uRes.value.x, uni.uRes.value.y);
+    occRT.setSize(hw, hh); rayRT.setSize(hw, hh); airRT.setSize(hw, hh); airPx.set(1 / hw, 1 / hh); half.value.set(hw, hh); fog.size(uni.uRes.value.x, uni.uRes.value.y);
   }
   function project(pp) {
     const asp = W / H, n = cam.near, k = n / F;
@@ -282,11 +290,16 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     halo.m.visible = shown > 0 && t < 0.8; halo.u.uSize.value = 7 + far * 0.075; halo.u.uAmt.value = shown * out * (0.55 + 3.4 * flash); halo.u.uFlare.value = shown * out * Math.pow(faces, 500) * 0.9;
     const roomLit = ready;
     window_.m.visible = roomLit && t < 0.8; window_.u.uSize.value = 2.6 + near * 0.02; window_.u.uAmt.value = 0.5 * smooth(8, 45, near);
-    bulb.m.visible = roomLit && t > 0.5; bulb.u.uAmt.value = 0.62 * smooth(0.5, 0.8, t); dust.visible = roomLit && t > 0.7; dustU.uAmt.value = 0.5 * smooth(0.7, 0.95, t);
-    inside.value = mix(0.62, 1, smooth(0.6, 0.76, t)) + 0.4 * smooth(0.755, 0.81, t) * (1 - smooth(0.82, 0.94, t));      // eyes get used to the room, then to the window's light behind the desk
+    bulb.m.visible = roomLit && t > 0.5; bulb.u.uAmt.value = 2.2 * smooth(0.5, 0.8, t); dust.visible = roomLit && t > 0.7; dustU.uAmt.value = 0.5 * smooth(0.7, 0.95, t);
+    // the room: the day outside sinks to dusk as you come in, the shafts stand in its air, and the light overhead washes through
+    const inn = roomLit ? smooth(0.62, 0.80, t) : 0; toRoom.value.copy(isle.matrixWorld).invert();
+    inside.value = mix(0.8, 1, inn);
+    dusk.u.uAmt.value = 0.46 * inn; dusk.m.visible = inn > 0; { const P = cam.projectionMatrix.elements, D = near + 9; dusk.u.uZ.value = P[14] / D - P[10]; } rim.u.uRim.value = 0.6 * inn * (1 - smooth(0.4, 0.95, poured)); rim.m.visible = inn > 0;
+    airUni.uSun.value = inn; airUni.uLamp.value = inn * (1 - smooth(0.05, 0.5, poured)); airUni.uUnproject.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
+    const la = ang - isle.rotation.y, sx = Math.sin(la), sz = Math.cos(la), side = sz < 0 ? 1 : -1; sweep.value.set(sx * side, sz * side, inn * smooth(0.15, 0.75, Math.abs(sz)), 1);      // (of the two beams, the one out over the back window)
 
     const f = new THREE.Vector3(-e[8], -e[9], -e[10]), pitch = Math.asin(Math.max(-1, Math.min(1, -f.y))), yaw = Math.atan2(-f.x, f.z);
-    onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, dark: t > 0.775 && t < 0.875 });      // (dark: the ceiling is behind the header)
+    onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, dark: t > 0.71 });      // (dark: the room is behind the header)
     const isFramed = ready && t > 0.985 && dive === 0 && poured < 0.02;
     if (isFramed !== framed) { framed = isFramed; onFramed?.(framed); }
     return near;
@@ -325,8 +338,9 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     const near = placeCamera(time);
     ocean.update(time); fog.update(Math.max(near - 12, 0.1));
     renderer.clear(); renderer.render(scene, cam);
-    if (rayUni.uAmt.value > 0) {
-      const hide = [ocean.mesh, ...fog.layers, ...beams, halo.m, bulb.m, window_.m, dust, shade, spill?.mesh].filter((m) => m?.visible);
+    const air = airUni.uSun.value > 0;
+    if (rayUni.uAmt.value > 0 || air) {
+      const hide = [ocean.mesh, ...fog.layers, ...beams, halo.m, bulb.m, window_.m, dusk.m, rim.m, dust, shade, spill?.mesh].filter((m) => m?.visible);
       renderer.setRenderTarget(occRT); renderer.setClearColor(0x000000, 1); renderer.clear(); renderer.render(srcScene, flat);
       for (const m of hide) m.visible = false;
       for (const o of occluders) o[0].material = o[2];
@@ -334,7 +348,8 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
       for (const m of hide) m.visible = true;
       for (const o of occluders) o[0].material = o[1];
       renderer.setRenderTarget(rayRT); renderer.render(blurScene, flat);
-      renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0); renderer.render(addScene, flat);
+      if (air) { renderer.setRenderTarget(airRT); renderer.render(airScene, flat); }
+      renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0); renderer.render(addScene, flat); if (air) renderer.render(airAdd, flat);
     }
     const moving = Math.abs(goal - progress) > 1e-4 || poured !== pourTo || (came && now - came < 3000);
     if (visible && !document.hidden && (!reduce || moving) && !window.__STOP) raf = requestAnimationFrame(frame);

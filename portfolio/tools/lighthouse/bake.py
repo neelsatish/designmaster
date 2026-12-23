@@ -183,7 +183,10 @@ elif what == 'relay':                                     # lays the island's or
 elif what in PARTS:
     px, spp = int(sys.argv[2]), int(sys.argv[3]); py = px // 2 if what == 'slab' else px
     bpy.ops.wm.open_mainfile(filepath='/tmp/lh/split.blend'); S = bpy.context.scene; F = S['hill'] - .5 + 21.0
-    sky(.32, dome=2.0); bpy.ops.mesh.primitive_plane_add(size=3000); bpy.context.object.data.materials.append(plain('sea', (.01, .02, .03), .2))
+    if what in ('room', 'desk', 'slab'):                 # inside it is dusk: hard pale shafts from high on the right, one warm lamp, the rest let go dark
+        sun = sky(.5, .72, 8.0, .6); sun.data.angle = math.radians(1.6); sun.data.color = (.82, .93, 1); L_ = bpy.data.lights; L_['bulb'].energy = 14; L_['bulb'].color = (1, .54, .22); L_['above'].energy = 4
+    else: sky(.32, dome=2.0)
+    bpy.ops.mesh.primitive_plane_add(size=3000); bpy.context.object.data.materials.append(plain('sea', (.01, .02, .03), .2))
     bpy.context.object.location.z = -1.3 if what == 'isl' else 0      # the page's swell drops below the calm line and bares the rock there
     c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); S.collection.objects.link(co); co.location = (TX, TY + .88, F + 1.03) if what in ('room', 'desk', 'slab') else (TX + 15, TY - 45, F + 2.4); S.camera = co
     o = bpy.data.objects[what]; im = bpy.data.images.new('bake', px, py, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)

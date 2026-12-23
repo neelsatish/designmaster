@@ -32,6 +32,8 @@ Its light is path-traced once in Blender and saved into its textures, so the pag
 - `bake.py relay <isl|tower>` lays that part's patches out again without cutting anything. Bake it and write its mesh again afterwards, always both.
 - `bake.py <isl|tower|room|desk|slab> 4096 <samples>` saves the light, one part at a time (up to 15 minutes each on 4 cores; run nothing else that needs much memory beside it); `tone.py` takes out the grain and writes the picture; `bake.py glb` and `pack.py` write the meshes; `shore.py` the map the surf follows.
 
+The room is lit differently from the outside, like a film set at dusk: `bake.py` gives it a hard pale sun from high on the right and one warm lamp. `src/room-air.js` adds the shafts in its air, live; its `SUN` and window angles repeat the ones in `bake.py` and `lighthouse.py`, so change them together.
+
 ## Adding a piece
 - Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.
 - A piece not made yet shows a cloth cover (`src/covers.js`). Those are Blender renders: `tools/covers.py`, then `tools/covers-web.py`.
