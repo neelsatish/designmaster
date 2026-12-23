@@ -27,9 +27,13 @@ Ask for what you want: "build a site for ...", "make this feel alive", "this loo
 
 Say **"make me a design rule"** to turn your taste into a named rule through a quiz, references and a six-screen preview, then **"use \<name\>"** in any later request.
 
+## Dashboards have their own skill
+
+`dashboard-master/` covers dashboards, app screens and desktop tools. It was split out in December 2026, after the website skill was used on a RAM optimiser and the result was poor. It starts from what the screen must answer and applies the style last. `scripts/shoot-window.mjs` captures a screen at real window sizes and finds text that doesn't fit.
+
 ## Install
 
-Copy `design-master` into `~/.claude/skills/` (on Windows `%USERPROFILE%\.claude\skills\`). Delete the old copy first, or its files stay behind. The Python scripts need Python 3 and nothing else. The two `.mjs` scripts need Node and Playwright.
+Copy `design-master` and `dashboard-master` into `~/.claude/skills/` (on Windows `%USERPROFILE%\.claude\skills\`). Delete the old copies first, or their files stay behind. The Python scripts need Python 3 and nothing else. The `.mjs` scripts need Node and Playwright.
 
 ## The first version
 
