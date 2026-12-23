@@ -6,9 +6,10 @@ import { coverHTML } from './covers.js';
 
 export const COLOURS = { navy: '#2c4c7c', gold: '#d4ac64', orange: '#e46434', red: '#cc2434' };
 export const COLOUR_NAMES = { navy: 'Navy', gold: 'Gold', orange: 'Orange', red: 'Red' };
+const PAUSE = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4h3.6v12H5zM11.4 4H15v12h-3.6z"/></svg>', PLAY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.6 16.4 10 6 16.4z"/></svg>';
 const SEARCH = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.6 3.6"/></svg>';
 
-export function createCatalogue(root, { areas, projects, esc, arrow }) {
+export function createCatalogue(root, { areas, projects, esc, widgets = false }) {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const areaName = (id) => areas.find((a) => a.id === id)?.name || id;
   const count = (key, v) => projects.filter((p) => (key === 'area' ? [p.area] : p[key] || []).includes(v)).length;
@@ -32,9 +33,22 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
         </a>
       </li>`;
 
+  // table.html's version: a running piece in a wide card, with its controls framed over the picture, next to a narrow picture of
+  // one that isn't made yet, melting into its own colour where the words sit. The pairs swap sides row by row.
+  const MELT = { interfaces: '#223a60', brands: '#86632a', motion: '#a8421c', games: '#8c1723' };
+  const widget = (p) => p.piece ? `
+      <li class="tile wd wd-live" data-id="${p.id}" style="--c:${areas.find((a) => a.id === p.area).accent}">
+        <a class="tile-link" href="#${p.id}"><span class="wd-text"><b>${esc(p.title)}</b><i>${esc(p.line)}</i></span><span class="tile-art"><canvas data-piece="${p.piece}" aria-hidden="true"></canvas></span></a>
+        <div class="wd-ui"><button type="button" data-play aria-label="Pause ${esc(p.title)}">${PAUSE}</button><label>Speed <input type="range" min="0.25" max="3" step="0.05" value="1" aria-label="Speed of ${esc(p.title)}"></label></div>
+      </li>` : `
+      <li class="tile wd wd-soon" data-id="${p.id}" style="--melt:${MELT[p.area]}">
+        <a class="tile-link" href="#${p.id}"><span class="tile-art">${coverHTML(p.art)}</span><span class="wd-text"><b>${esc(p.title)}</b><i>Not made yet.</i></span></a>
+      </li>`;
+  const pairs = ['moss', 'glyphs', 'prism', 'horizon'].flatMap((k, i) => { const a = projects.find((p) => p.piece === k), b = projects.filter((p) => !p.piece)[[2, 1, 0, 3][i]]; return i % 2 ? [b, a] : [a, b]; });
+
   root.innerHTML = `
     <header class="cat-head">
-      <h2 id="work-h">Every piece</h2>
+      <h2 id="work-h">Every piece</h2>${widgets ? '\n      <p class="cat-sub">Four are finished and running below. Four are still under wraps.</p>' : ''}
       <div class="cat-bar">
         <div class="cat-chips" role="group" aria-label="Show one area">
           <button type="button" data-area="" aria-pressed="true">All</button>
@@ -45,7 +59,7 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
       </div>
       <p class="sr-only cat-count" aria-live="polite"></p>
     </header>
-    <ul class="cat-grid">${order.map(tile).join('')}
+    <ul class="cat-grid">${(widgets ? pairs.map(widget) : order.map(tile)).join('')}
     </ul>
     <p class="cat-empty" hidden>Nothing matches. <button class="linkish" type="button">Clear the filters</button></p>`;
 
@@ -61,6 +75,16 @@ export function createCatalogue(root, { areas, projects, esc, arrow }) {
     runs.get(c)?.active(e.isIntersecting);
   }), { rootMargin: '200px 0px' });
   root.querySelectorAll('.tile canvas').forEach((c) => io.observe(c));
+  // the controls on the wide cards
+  if (widgets) {
+    const of = (el) => runs.get(el.closest('.wd').querySelector('canvas'));
+    root.querySelector('.cat-grid').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-play]'), r = b && of(b); if (!r) return;
+      const stop = !r.get().paused; r.set({ paused: stop });
+      b.innerHTML = stop ? PLAY : PAUSE; b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^\w+/, stop ? 'Play' : 'Pause'));
+    });
+    root.querySelector('.cat-grid').addEventListener('input', (e) => of(e.target)?.set({ speed: +e.target.value }));
+  }
   // tiles rise into place the first time they come on screen
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const rise = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.remove('below'); rise.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });

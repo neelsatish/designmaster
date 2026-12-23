@@ -23,6 +23,8 @@ const arrow = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 
 const plural = (n) => `${n} piece${n === 1 ? '' : 's'}`;
 const lenis = smoothScroll(reduce);                          // eases the wheel, in the work only
 const announce = (t) => { $('#announce').textContent = t; };
+// table.html is the same site with one long scroll: the pieces pour out of the laptop onto the deck (deck.js) instead of a cut
+const DECK = $('#deck');
 const areaOf = (p) => areas.find((a) => a.id === p.area);
 
 /* ---------------- hero: the title, the sky and the voyage ---------------- */
@@ -56,11 +58,27 @@ const copy = $('.hero');
 function onScroll() {
   const r = voyageEl.getBoundingClientRect(), travel = r.height - wrap.offsetHeight;
   const p = Math.min(1, Math.max(0, -r.top / Math.max(1, travel)));
+  if (DECK) return onDeckScroll(-r.top / wrap.offsetHeight);
   voyage?.scroll(p);
+  fadeCopy(p);
+  showYeah(framed && !warping);
+}
+function fadeCopy(p) {
   const c = 1 - Math.min(1, Math.max(0, (p - 0.02) / 0.16));
   wrap.style.setProperty('--copy', c.toFixed(3));
   copy.toggleAttribute('inert', c < 0.5);
-  showYeah(framed && !warping);
+}
+// one long scroll (table.html), in screen heights: 0-1.3 sail to the laptop, a pause on "Ready?", 1.7-4.5 the pour,
+// and from 4 the deck fades up behind the last prints passing the lens. The prints land from 4.05 to 5.3.
+let deck = null, sea = 0;
+function onDeckScroll(s) {
+  sea = s;
+  const p = Math.min(1, Math.max(0, s / 1.3)), k = Math.min(1, Math.max(0, (s - 4) / 0.24)), past = $('#work').getBoundingClientRect().top < 80;
+  voyage?.scroll(p); voyage?.pour((s - 1.7) / 2.8); voyage?.rest(k >= 1);
+  fadeCopy(p); showYeah(framed && s < 1.75);
+  DECK.style.opacity = k; DECK.style.visibility = k ? 'visible' : 'hidden';
+  deck?.update((s - 4.05) / 1.25, k > 0 && !past);
+  document.body.classList.toggle('on-deck', s > 4.1 && !past); document.body.classList.toggle('past-deck', past);
 }
 let framed = false; // whether the laptop is framed (voyage.js)
 addEventListener('scroll', onScroll, { passive: true });
@@ -71,18 +89,29 @@ const yeah = $('.yeah');
 let warping = false;
 const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute('inert', !on); };
 showYeah(false);
+// what pours out: the cards' own pictures
+const pourPics = projects.flatMap((p) => (p.draft ? [1] : [1, 2, 3]).map((n) => `./formation/${p.id}-${n}.webp`));
 import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
   onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
   onFramed(on) { framed = on; if (on) loadFormation(); showYeah(on && !warping); },
+  pour: DECK && pourPics,
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });
 yeah.addEventListener('click', async () => {
   if (warping || !voyage) return;
+  if (DECK) return toDeck();
   warping = true; showYeah(false);
   const land = () => go('work');
   if (!reduce) voyage.dive(1100);
   await warp($('.warp'), { land, wait: reduce ? 0 : 760 });
   warping = false;
 });
+// "Yeah" on the one long scroll: the page scrolls itself through the pour, and any scroll of yours takes over
+function toDeck() {
+  const y = scrollY + voyageEl.getBoundingClientRect().top + wrap.offsetHeight * (reduce ? 4.8 : 5.35);
+  if (!lenis || sea > 4) { if (lenis) lenis.scrollTo(y); else scrollTo(0, y); return; }
+  lenis.scrollTo(y, { duration: 7, easing: (t) => (t < 0.12 ? t * t * 4.4 : 1 - (1 - t) ** 1.12 * 1.0801) });
+  DECK.focus({ preventScroll: true });
+}
 new ResizeObserver(placeScene).observe(wrap);
 document.fonts?.ready.then(placeScene);
 if (!reduce) addEventListener('pointermove', (e) => {
@@ -100,12 +129,19 @@ $$('.title .ch').forEach((c, i) => c.style.setProperty('--i', i));
 if (!reduce) setTimeout(() => { $('.title').classList.add('lit'); setTimeout(() => $('.title').classList.remove('lit'), 1500); }, 1300);
 
 /* ---------------- the catalogue: where "Yeah" lands (catalogue.js) ---------------- */
-createCatalogue($('#catalogue'), { areas, projects, esc });
+createCatalogue($('#catalogue'), { areas, projects, esc, widgets: !!DECK });
+if (DECK) {
+  import('./deck.js').then(({ createDeck }) => { deck = createDeck(DECK, { projects, esc, reduce }); onScroll(); });
+  lenis?.start();
+  new IntersectionObserver(([e], me) => { if (e.isIntersecting) { me.disconnect(); mountCards(); } }, { rootMargin: '150% 0px' }).observe($('#work'));
+  $$('[data-to="deck"]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); toDeck(); }));
+}
 
 /* ---------------- Formation: the cards above the catalogue (src/formation, a React island) ---------------- */
 // fetched once the laptop is framed, so it is ready behind the warp; mounted on the first landing
 let formationUp = false, formationLoad = null;
 const loadFormation = () => (formationLoad ||= import('./formation/index.tsx'));
+function mountCards() { loadFormation().then((m) => { if (!formationUp) { formationUp = true; m.mountFormation($('.fm'), { areas, projects }); } }); }
 $('.fm-skip').addEventListener('click', () => {
   const y = $('#catalogue').getBoundingClientRect().top + scrollY - 64;
   if (lenis) lenis.scrollTo(y, { duration: 1.4 }); else scrollTo(0, y);
@@ -118,7 +154,7 @@ $('.fm-skip').addEventListener('click', () => {
 let fromRect = null, origin = null;
 const artOf = (el) => $('.tile-art', el) || el;
 document.addEventListener('click', (e) => {
-  const el = e.target.closest?.('.tile-link, .fm-card');
+  const el = e.target.closest?.('.tile-link, .fm-card, .pr');
   if (!el || openId) return;
   fromRect = artOf(el).getBoundingClientRect();
   origin = { el, id: (el.getAttribute('href') || '').slice(1), y: scrollY };
@@ -284,6 +320,7 @@ function go(id) {
 }
 function route() {
   const id = location.hash.slice(1);
+  if (DECK && (id === 'work' || id === 'deck')) { closeDetail(); return; }
   if (id === 'work' || id === 'castle') { closeDetail(); return enterCastle(); }
   const p = projects.find((x) => x.id === id);
   if (p) return openDetail(p);
@@ -298,7 +335,7 @@ $('[data-home]').addEventListener('click', (e) => {
 /* ---------------- the castle ----------------
    "Yeah" (or #castle) swaps the voyage for the castle; scrolling walks it. Each door is a real link laid over the door
    in the picture: picking it walks up to the door, opens it, and grows the piece's page out of the doorway.        */
-const castleEl = $('.castle'), doorBox = $('.castle-doors'), toast = $('.c-toast');
+const castleEl = $('.castle') || document.createElement('div'), doorBox = $('.castle-doors') || castleEl, toast = $('.c-toast');
 let castle = null, castleLoading = null, inCastle = false, backToLaptop = false, entering = false;
 const doorEls = new Map(projects.map((p) => {
   const a = document.createElement('a');
@@ -347,7 +384,7 @@ function enterCastle() {
   lenis?.start();
   scrollTo({ top: 0, behavior: 'instant' });
   $(CASTLE ? '#castle-h' : '.fm').focus({ preventScroll: true });
-  if (!CASTLE) loadFormation().then((m) => { if (!formationUp) { formationUp = true; m.mountFormation($('.fm'), { areas, projects }); } });
+  if (!CASTLE) mountCards();
   if (CASTLE) castleLoading ||= import('./castle.js').then(({ createCastle }) => createCastle($('.castle-gl'), {
     doors: projects.map((p) => ({ id: p.id, area: p.area, title: p.title, code: p.code })),
     onSecret: secretFound,

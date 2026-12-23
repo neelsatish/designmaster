@@ -16,6 +16,14 @@ npm run build    # static site in dist/, relative paths, host anywhere
 
 An open piece fills the screen, with its story under it (`fillDetail` in `src/main.js`).
 
+## The other version: table.html
+Neel is comparing it with the page above, so both are kept. The sea, boat and laptop are the same, then:
+1. **The pour** (`src/spill.js`): no cut. The laptop lifts off the boat and the pieces fly out of its screen, past the lens. It follows the scroll; "Yeah" scrolls it for you. The scroll positions of every step are in `onDeckScroll` in `src/main.js`.
+2. **The deck** (`src/deck.js`, `deck.css`): the pieces land on the boat's planks, seen from above, and four go on as things to use: a print you light, a contact sheet under a magnifying glass, a handheld, a tablet. `src/deck-light.js` lays the rigging's shadows and the time of day over it, from dawn to night.
+3. **The cards**, then **every piece as widgets** (the `widgets` option in `src/catalogue.js`).
+
+The things on the deck are Poly Haven scans rendered by `tools/deck-objects.py`, the two devices are modelled in `tools/deck-devices.py`, and `tools/deck-prints.mjs` draws the prints and the contact sheet. What it takes from Neel's five favourite sites is in `design-master/references/neel.md`.
+
 ## Adding a piece
 - Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.
 - A piece not made yet shows a cloth cover (`src/covers.js`). Those are Blender renders: `tools/covers.py`, then `tools/covers-web.py`.

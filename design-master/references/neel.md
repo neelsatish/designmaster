@@ -24,6 +24,18 @@ His quality bar is the moss and driftwood band on the portfolio site.
 - Hard, sharp horizons, choppy water and flickering lines in 3D scenes.
 - Too much 3D, and too little. On 2026-12-22 he compared three versions of one page for a record café, without knowing how each was made. The one with a 3D café behind every section was "too much 3d". The one built from ordinary stacked sections, mostly flat colour with a few rendered pictures, was "a little too boring". The one he picked "by far" kept a single lit surface from top to bottom, with a few real objects on it that you can play with.
 
+## His five favourite websites
+
+He looked for these for a long time and wants them learned from: "I spent a while finding these good websites. So we need to learn a lot from them." In his words he likes "Polly's transitions, co-founder's layouts, Origins design, and I like Daylight as well". What he cares about most is their openings, and the mix: "half minimalism, half the cool shit".
+
+- **Poly** (poly.app), his favourite: transitions. A real desk; the laptop lifts off, turns side-on, and files pour out and past the lens, so close and blurred that they hide the cut to a table seen from above. The demos then happen on that table. One world, and every change of scene has a cause in it.
+- **Cofounder** (cofounder.co): layout. A calm centred heading, then widgets in pairs, one wide and one narrow, that swap sides row by row. Each has a short title, a sentence, and a framed piece of interface lying over a picture.
+- **Origin** (useorigin.com): design. Calm dark tiles next to rich photos. The photo isn't blurred: soft shapes in its own colour lie over the lower half and the words sit there.
+- **Daylight** (daylightcomputer.com): light tells the story. Shadows drift over the page, and it goes from pale to amber to dark as you scroll.
+- **General Intelligence** (generalintelligencecompany.com): pixel flowers in a painted park. He wants that look for a game, not for the portfolio.
+
+Learned from building with them (portfolio, `table.html`): take the move, not the picture. Poly's table became the boat's own deck, because the page already had a boat, and Daylight's blinds became the shadow of its rigging.
+
 ## Working with him
 
 - He wants blunt notes on what is weak, in his ideas as well as your work. Say it in a line, suggest the better option, then build what he picks.

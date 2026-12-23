@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neel Satish, portfolio</title>
+<meta name="claude:search" content="Neel Satish's portfolio: a cold, foggy sea and a fishing boat whose laptop asks Ready?; then the pieces pour out of it onto the deck, where you can light, magnify and play them.">
+<meta name="description" content="Neel Satish's portfolio: interfaces, brands, motion and games, designed with AI.">
+<meta name="theme-color" content="#141414">
+</head>
+<body class="one-page">
+<a class="skip" href="#deck">Skip to the work</a>
+
+<header class="bar">
+  <a class="mark" href="#" data-home>Neel Satish</a>
+  <nav class="bar-nav" aria-label="Site">
+    <a href="#work" class="navlink" data-to="deck">Work</a>
+    <button class="navlink" type="button" data-open-all aria-haspopup="dialog">Index</button>
+  </nav>
+</header>
+
+<main>
+  <section class="voyage" aria-label="Out on the water: scroll to sail out to the boat and its laptop">
+  <div class="hero-wrap">
+<div class="sky" aria-hidden="true"><canvas class="starfield"></canvas><figure class="chart"></figure></div>
+<canvas class="voyage-gl" aria-hidden="true"></canvas>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="sea-copy">
+    <h1 id="hero-title" class="title" aria-label="Neel Satish Portfolio"><span class="t-name">Neel Satish</span><span class="t-port">Portfolio</span></h1>
+    <p class="hero-lead">Interfaces, brands, motion and games, designed with AI.</p>
+    <p class="hero-cue">Scroll to sail out</p>
+  </div>
+</section>
+<button class="yeah" type="button" aria-label="Yeah, take me to the work"><span>Yeah</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></button>
+<div class="voyage-fade" aria-hidden="true"></div>
+</div>
+  </section>
+
+  <!-- the pieces pour out of the laptop (src/spill.js) and land here: the boat's deck from above (src/deck.js) -->
+  <section id="deck" class="deck" aria-labelledby="dk-h" tabindex="-1">
+    <canvas class="dk-light" aria-hidden="true"></canvas>
+    <div class="dk-pin">
+      <div class="dk-land">
+      </div>
+      <div class="dk-over"><div>
+        <div class="dk-hi">
+          <h2 id="dk-h">It all fell out.</h2>
+          <p>These are pieces I’ve designed.<span class="for-mouse"> Move them around, or open one.</span><span class="for-touch"> Tap one to open it.</span></p>
+        </div>
+      </div></div>
+    </div>
+    <div class="dk-rest">
+      <article class="demo demo-moss">
+        <div class="demo-copy">
+          <h3>Move the light.</h3>
+          <p>Moss and driftwood on warm paper. The light is live, and it follows <span class="for-mouse">your cursor</span><span class="for-touch">your finger</span>.</p>
+          <a class="demo-open" href="#brands-1">Open Moss and driftwood <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+        </div>
+        <div class="lit"><canvas data-piece="moss" aria-hidden="true"></canvas></div>
+        <img class="thing" alt="" src="./deck/torch.webp" style="--x:35;--y:86;--w:23;--r:58deg;--mx:84;--my:97;--mw:46">
+        <img class="thing wide-only" alt="" src="./deck/hat.webp" style="--x:4;--y:4;--w:25;--r:-20deg">
+      </article>
+      <article class="demo demo-prism">
+        <div class="lit sheet">
+          <img class="sheet-pic" alt="A contact sheet: twelve moments of a glass prism splitting a white beam" src="./deck/sheet.webp">
+          <div class="loupe" role="group" tabindex="0" aria-label="Magnifying glass. Drag it, or use the arrow keys, to look at the sheet up close"><span class="loupe-lens"></span><img alt="" src="./deck/glass.webp"><span class="loupe-hit"></span></div>
+        </div>
+        <div class="demo-copy">
+          <h3>Look closer.</h3>
+          <p>Twelve moments of Prism, a study of light through glass. Drag the magnifying glass over them.</p>
+          <a class="demo-open" href="#motion-1">Open Prism <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+        </div>
+        <img class="thing wide-only" alt="" src="./deck/spectacles.webp" style="--x:93;--y:92;--w:19;--r:24deg">
+      </article>
+      <article class="demo demo-game">
+        <div class="demo-copy">
+          <h3>Press start.</h3>
+          <p>Event Horizon, the title screen for a game about falling slowly into a black hole. The pad steers, the round buttons change the light, and Start drops you in.</p>
+          <a class="demo-open" href="#games-1">Open Event Horizon <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+        </div>
+        <div class="hand">
+          <img alt="" src="./deck/handheld.webp">
+          <div class="scr"><canvas data-piece="horizon" aria-hidden="true"></canvas><p class="hand-says" role="status"></p></div>
+          <button type="button" aria-label="Up" data-pad="0,1" style="left:14.13%;top:27.86%;width:4.35%;height:8.57%"></button>
+          <button type="button" aria-label="Down" data-pad="0,-1" style="left:14.13%;top:43.57%;width:4.35%;height:8.57%"></button>
+          <button type="button" aria-label="Left" data-pad="-1,0" style="left:10.14%;top:35.71%;width:4.35%;height:8.57%"></button>
+          <button type="button" aria-label="Right" data-pad="1,0" style="left:18.12%;top:35.71%;width:4.35%;height:8.57%"></button>
+          <button type="button" aria-label="Navy light" data-tint="#5f8fd8" style="left:81.52%;top:25.71%;width:4.71%;height:9.29%"></button>
+          <button type="button" aria-label="Gold light" data-tint="#ffcf7a" style="left:76.81%;top:35.00%;width:4.71%;height:9.29%"></button>
+          <button type="button" aria-label="Orange light" data-tint="#ff8448" style="left:86.23%;top:35.00%;width:4.71%;height:9.29%"></button>
+          <button type="button" aria-label="Red light" data-tint="#ff4a58" style="left:81.52%;top:44.29%;width:4.71%;height:9.29%"></button>
+          <button type="button" aria-label="Start" data-start style="left:14.13%;top:60.00%;width:6.16%;height:7.14%"></button>
+          <button type="button" aria-label="Start" data-start style="left:81.52%;top:60.00%;width:6.16%;height:7.14%"></button>
+        </div>
+        <img class="thing wide-only" alt="" src="./deck/binocular.webp" style="--x:8;--y:99;--w:26;--r:-34deg">
+      </article>
+      <article class="demo demo-glyphs">
+        <div class="tab">
+          <img alt="" src="./deck/tablet.webp">
+          <div class="scr"><canvas data-piece="glyphs" aria-hidden="true"></canvas></div>
+        </div>
+        <div class="demo-copy">
+          <h3>Look, it’s all text.</h3>
+          <p>Four icons drawn entirely in letters and signs. They turn to face <span class="for-mouse">your cursor</span><span class="for-touch">your finger</span>.</p>
+          <a class="demo-open" href="#interfaces-1">Open Glyph icons <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></a>
+        </div>
+        <img class="thing wide-only" alt="" src="./deck/cassette.webp" style="--x:88;--y:88;--w:17;--r:16deg">
+      </article>
+    </div>
+  </section>
+
+  <!-- the pieces as cards that regroup as you scroll (src/formation), then every piece as widgets -->
+  <section id="work" class="fm" data-mode="flat" aria-labelledby="fm-h" tabindex="-1">
+    <div class="fm-stage">
+      <h2 id="fm-h" class="fm-head">Selected work</h2>
+      <div class="fm-mount"></div>
+      <div class="fm-foot">
+        <p class="fm-cap" aria-hidden="true"><b class="fm-title"></b><span class="fm-kind"></span></p>
+        <div class="fm-steps" aria-hidden="true"><i style="--s:var(--navy)"></i><i style="--s:var(--gold)"></i><i style="--s:var(--orange)"></i><i style="--s:var(--red)"></i></div>
+        <button class="fm-skip" type="button">See every piece <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5.5 11 10 15.5 14.5 11"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section id="catalogue" class="cat" aria-labelledby="work-h" tabindex="-1"></section>
+  <section class="end" aria-labelledby="end-h">
+    <div class="end-sky" aria-hidden="true"></div>
+    <div class="end-copy">
+      <h2 id="end-h">I’m Neel.<br>This is what<br>I can do.</h2>
+      <p>I design interfaces, brands, motion and games. If you’re making something, I’d like to help.</p>
+      <p class="end-todo">Contact link goes here</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Neel Satish, 2026</p>
+  <details class="credit">
+    <summary>Credits</summary>
+    <p>Boat: <a href="https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef" rel="noopener">Stylized fishing boat</a> by trivial.cat, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, trimmed and compressed. Card motion: <a href="https://www.uicapsule.com/ui/formation" rel="noopener">Formation</a> by Kaiyu Hsu (UICapsule), MIT. Wood and the things on the deck: <a href="https://polyhaven.com" rel="noopener">Poly Haven</a>, CC0.</p>
+  </details>
+</footer>
+<div class="warp" aria-hidden="true"></div>
+
+<div class="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="detail-scrim"><canvas class="contours" aria-hidden="true"></canvas></div>
+  <article class="panel">
+    <button class="btn round close" type="button" aria-label="Close">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+    </button>
+    <div class="panel-art"></div>
+    <header class="panel-bar">
+      <div><h2 id="d-title"></h2><p class="meta"></p></div>
+      <aside class="panel-ctl" aria-label="Controls"></aside>
+    </header>
+    <div class="panel-body">
+      <p class="lead"></p>
+      <div class="story-made">
+        <ul class="did"></ul>
+        <p class="made">Made with <span class="stack"></span></p>
+        <div class="panel-actions"></div>
+      </div>
+    </div>
+    <a class="panel-next" href="#"><span><small>Next</small><b></b></span><img alt=""></a>
+  </article>
+</div>
+
+<div class="all" role="dialog" aria-modal="true" aria-labelledby="all-title" hidden>
+  <div class="all-inner">
+    <div class="all-head">
+      <h2 id="all-title" class="sr-only">All work</h2>
+      <button class="btn round close-all" type="button" aria-label="Close the list">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+      </button>
+    </div>
+    <div class="all-groups"></div>
+  </div>
+</div>
+
+<p class="sr-only" aria-live="polite" id="announce"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -460,7 +460,7 @@ export async function still(key, w, h, { t = DEFS[key].t, mouse = rest(key, t), 
 /* ---------- live, on the project page ---------- */
 export function live(canvas, key, { text = true, band = false } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) return { stop() {}, active() {}, ready: Promise.resolve(false), set() {}, get: () => ({}) };
+  if (!gl) return { stop() {}, active() {}, ready: Promise.resolve(false), set() {}, point() {}, get: () => ({}) };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let u = null, raf = 0, stopped = false, last = 0, hover = 0, over = false, on = true;
   // time runs as clock x speed so the piece page can slow, pause or reset it
@@ -517,6 +517,8 @@ export function live(canvas, key, { text = true, band = false } = {}) {
       if (o.reset) { clock = DEFS[key].t; over = false; mouse.splice(0, 2, ...rest(key, clock)); }
       kick();
     },
+    // look at a spot (0..1, y up), as if the cursor were there
+    point(x, y) { target[0] = x; target[1] = y; over = true; kick(); },
     get: () => ({ speed, paused, follow }),
     stop() {
       stopped = true; cancelAnimationFrame(raf);
