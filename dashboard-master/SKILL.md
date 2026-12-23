@@ -38,6 +38,12 @@ If two words in a request fight each other, say so in a line and choose. Clay is
 
 Colour carries meaning here: a state, or the one part he can act on. Black, white and greys do the rest. Say what each colour means before using it, and use it for nothing else. For Megaladon he chose dark "but I want the slight color variation as well" (2026-12-23): greys far enough apart that panels separate from the background, plus one accent.
 
+## Borrowing from a reference
+
+Take a reference's spacing, type and contrast, and use its signature device once, where the data suits it. Megaladon's second version (2026-12-23) put Aurex's thin stripes in four cards and its pill-ended bars in a fifth. Neel called it "a lot better" but "something is off".
+
+A mark that shows an amount is drawn to scale from zero. In that version every bar had room for its label added to its length, so 212 MB looked like a quarter of 2.8 GB; labels go beside the bar. A row of stripes also reads as history, so don't use one for a single reading.
+
 ## Check what the toolkit can draw
 
 Look at how the app draws before promising a look. The four references lean on photographs, wide blurs and a good typeface. Megaladon paints its own window on the processor and can't blur, so each effect there is hand-made and has to be worth it. If the look and the toolkit don't fit, tell Neel before building, with the cost of each way out.
@@ -46,7 +52,7 @@ For a native app, agree one screen as an HTML mock at the real window size, usin
 
 ## Looking at it
 
-`node <skill>/scripts/shoot-window.mjs <file or URL> <out folder> --sizes 1104x721,1440x900` captures the window at each size and reports text that is cut off, text under 11px and sideways overflow. For a native app, use its own screenshot or check mode.
+`node <skill>/scripts/shoot-window.mjs <file or URL> <out folder> --sizes 1104x721,1440x900` captures the window at each size and reports text that is cut off, text under 11px and sideways overflow. For a native app, use its own screenshot or check mode, on the system it ships on. A picture made elsewhere can swap the font and roughen the curves, so check that the typeface in the picture is the one the code asks for, and say so when you show him one that isn't.
 
 Open the pictures, then:
 

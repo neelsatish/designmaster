@@ -40,6 +40,6 @@ What he likes: "the simple type, the slight color variations", "how the pictures
 
 These are presentation pictures and have never been used with real data.
 
-- Aurex's "$ 276,88.39" isn't a number, its four bars all say $2750.00, and two different cards show the same small chart. Each chart needs its own data or shouldn't be there, and parts of a bar are drawn at their true width even when a label no longer fits.
+- Aurex's "$ 276,88.39" isn't a number, its four bars all say $2750.00, and two different cards show the same small chart. Each chart needs its own data or shouldn't be there, and a bar keeps its true width even when a label no longer fits.
 - Some of the text is 7 or 8px. Nothing under 11px in a real window.
 - Much of the charm of Aurex and CityCare is one big photograph. Without a picture that belongs to the subject, the figure bar has to do that work. Don't fill the gap with decoration: a large shark logo tried on the Megaladon mock looked stuck on and came out.
