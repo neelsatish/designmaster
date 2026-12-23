@@ -301,9 +301,12 @@ void main(){
     if (!canvas.clientWidth || resting) return;                        // hidden (we're in the work); the observer restarts it
     size();
     const time = reduce ? 4 : (now - t0) / 1000;
-    progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);
-    poured += (pourTo - poured) * (reduce || SNAP ? 1 : 0.2);
-    if (Math.abs(pourTo - poured) < 5e-4) poured = pourTo;
+    // one after the other, however fast the scroll: the pour waits for the camera to arrive, and pours back in before it leaves
+    const goal = poured > 0.01 ? 1 : target;
+    progress += (goal - progress) * (reduce || SNAP ? 1 : 0.12);
+    const pourGoal = progress > 0.985 ? pourTo : 0;
+    poured += (pourGoal - poured) * (reduce || SNAP ? 1 : 0.2);
+    if (Math.abs(pourGoal - poured) < 5e-4) poured = pourGoal;
     uni.uTime.value = time;
     placeCamera(time);
     ocean.update(time);
