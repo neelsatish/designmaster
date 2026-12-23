@@ -1,4 +1,4 @@
-// The spill (three.js, inside the voyage's scene): the laptop lifts off the boat, turns side-on, and the pieces pour out of its
+// The spill (three.js, inside the voyage's scene): the laptop lifts off the desk, turns side-on, and the pieces pour out of its
 // screen as prints, swirl through the air and pass so close to the camera that they hide the cut to the deck (deck.js).
 // Everything here follows one number, p (0..1), so scrolling back pours it all back in.
 import * as THREE from 'three';
@@ -81,7 +81,7 @@ export function createSpill(scene, { urls, F }) {
   return {
     ready, mesh,
     sun(v) { uni.uSun.value.copy(v); },
-    // the laptop leaves its place: matrix is where the boat holds it now, pivot is its screen's middle
+    // the laptop leaves its place: matrix is where the desk holds it now, pivot is its screen's middle
     lift(p, time, cam, asp, matrix, pivot, reach) {
       if (p <= 0) return matrix;
       axes(cam); c0.copy(pivot);

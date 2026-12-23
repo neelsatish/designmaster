@@ -1,4 +1,4 @@
-// The boat's deck, seen from above (table.html): where the pieces land when they pour out of the laptop (spill.js), and where
+// The lighthouse table, seen from above (table.html): where the pieces land when they pour out of the laptop (spill.js), and where
 // four of them carry on as things you can use: a print you light, a contact sheet under a magnifying glass, a handheld that
 // plays Event Horizon, and a tablet. The light over it all is deck-light.js. The page scrolls the wood like any page; only the
 // landing is pinned, so the prints can settle before it moves.
@@ -26,7 +26,7 @@ const PRINTS = [
   ['brands-1', D + 'moss-a', [17, 63], 20, 9, null, 0],
   ['games-1', D + 'horizon-b', [84, 62], 19, 5, null, 0],
 ];
-// what was already lying on the deck: [picture, place, width, turn, phone place or null, phone width]
+// what was already lying on the table: [picture, place, width, turn, phone place or null, phone width]
 const THINGS = {
   land: [['camera', [16, 36], 25, 14, null, 0], ['watch', [83, 37], 11, 18, [16, 27], 27], ['compass', [57, 88], 14, -24, [51, 82], 32], ['cassette', [69, 5], 15, -12, null, 0]],
 };

@@ -5,8 +5,9 @@
 // Directions are in the world of the hero: the camera at rest looks along +z, screen right is -x, y is up.
 // The sun's azimuth (uSun.x, radians, positive to the left) is set by the page so the sun sits beside the planet.
 
-// how far the sky layer reaches past the screen (fractions of its width and height), as in style.css .sky
-export const SKY_PAD = { l: 0.1, r: 0.5, t: 0.2 };
+// how far the sky layer reaches past the screen (fractions of its width and height); main.js sizes .sky by it.
+// The way in to the lighthouse (table.html) turns left as well as right, and a phone's screen is narrow for the same turn
+export const SKY_PAD = { l: document.body.classList.contains('one-page') ? (matchMedia('(max-width: 880px)').matches ? 0.9 : 0.35) : 0.1, r: 0.5, t: 0.2 };
 export const SUN_EL = 0.15;                       // the sun's elevation (rad)
 
 // [height above the horizon in screen heights, colour]

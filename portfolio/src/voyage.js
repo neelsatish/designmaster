@@ -8,7 +8,6 @@
 //   so the funnel, mast and rigging cut faint beams through the haze.
 // - Scrolling flies the camera out to the boat, against the light, and up to the laptop, whose screen asks "Ready?". Its "Yeah"
 //   button (a real button laid over it by main.js) makes the camera fall into the screen while warp.js jumps to the work.
-// - With `pour` (the pictures' addresses; table.html), the laptop instead lifts off the boat and the pieces pour out (spill.js).
 // Boat model: "Stylized fishing boat" by trivial.cat (https://sketchfab.com/3d-models/stylized-fishing-boat-eb459efb50d643a2b5112806e5530bef),
 // CC-BY 4.0; its water was removed and it was compressed for the web (portfolio/public/models/fishing-boat.json: the GLB, base64-encoded).
 
@@ -18,7 +17,7 @@ import { laptopSet } from './laptop.js';
 import { SKY } from './sky.js';
 import { createOcean } from './ocean.js';
 import { createFog } from './fog.js';
-import { createSpill } from './spill.js';
+import { RAY_SRC, RAY_BLUR, RAY_ADD } from './shafts.js';
 
 const F = 1.1;            // focal length, in screen heights (the same as the old hero)
 const EYE = 4.0;          // the camera's height at rest (m)
@@ -33,44 +32,7 @@ const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-// ---- volumetric light: the bright sky round the sun, with the boat cut out of it, smeared toward the
-// sun (screen-space light scattering, after GPU Gems 3, ch. 13), so the mast, the rigging and the laptop cast shafts
-const RAY_SRC = `precision highp float;
-out vec4 o;
-uniform vec2 uRes; uniform float uPP; uniform vec3 uRight, uUp, uBack; uniform vec2 uSun;
-const float F = 1.1;
-${SKY}
-void main(){
-  vec2 uv = gl_FragCoord.xy / uRes; float asp = uRes.x / uRes.y;
-  vec3 cd = vec3((uv.x * asp - asp * 0.5) / F, (uv.y - uPP) / F, 1.0);
-  vec3 rd = normalize(uRight * cd.x + uUp * cd.y - uBack * cd.z);
-  float a = sunAngle(rd);
-  float src = 0.9 * exp(-a * 26.0) + 0.16 * exp(-a * 6.0);
-  src *= smoothstep(-0.004, 0.012, rd.y);                                        // the sea hides the lower glow
-  o = vec4(vec3(src), 1.0);
-}`;
-const RAY_BLUR = `precision highp float;
-out vec4 o;
-uniform vec2 uRes; uniform sampler2D tSrc; uniform vec2 uLight; uniform float uAmt;
-float h21(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
-void main(){
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 d = (uv - uLight) * (0.92 / 64.0);
-  vec2 c = uv - d * h21(gl_FragCoord.xy);
-  vec3 acc = vec3(0.0); float w = 1.0;
-  for (int i = 0; i < 64; i++) { acc += texture(tSrc, c).rgb * w; w *= 0.975; c -= d; }
-  o = vec4(acc * (uAmt / 64.0), 1.0);
-}`;
-const RAY_ADD = `precision highp float;
-out vec4 o;
-uniform vec2 uRes; uniform sampler2D tRays;
-void main(){
-  vec3 r = texture(tRays, gl_FragCoord.xy / uRes).rgb;
-  r = r / (1.0 + r * 0.8) * vec3(0.93, 0.98, 1.0);           // a soft ceiling, so the glow never burns out the sky
-  o = vec4(r, clamp(max(r.r, max(r.g, r.b)), 0.0, 1.0));
-}`;
-
-export async function createVoyage(canvas, { onView, onFramed, pour = null } = {}) {
+export async function createVoyage(canvas, { onView, onFramed } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true }); } catch { return null; }
   renderer.setClearColor(0x000000, 0);
@@ -129,12 +91,7 @@ void main(){
   buildEnv();
   // the boat
   const boat = new THREE.Group(); scene.add(boat);
-  // the laptop lives in the scene and copies its place on the funnel (anchor) every frame, so the spill can lift it off
-  const desk = laptopSet(), anchor = new THREE.Group(), base = new THREE.Matrix4();
-  desk.group.matrixAutoUpdate = false; desk.group.visible = false; scene.add(desk.group);
-  const seat = () => { desk.group.matrix.copy(anchor.matrixWorld); desk.group.updateMatrixWorld(true); };
-  const spill = pour && createSpill(scene, { urls: pour, F });
-  let poured = 0, pourTo = 0, resting = false;
+  const desk = laptopSet();
   let model = null;
   // The model is a GLB, base64-encoded inside a .json file: the artifact host serves .json but not .glb, and its page
   // policy blocks fetching data: URLs and WebAssembly decoders. So the GLB is decoded here and parsed whole (its
@@ -154,9 +111,9 @@ void main(){
     });
     const inner = new THREE.Group(); inner.scale.setScalar(S); inner.position.y = -WATERLINE * S; inner.add(model);
     // the laptop on top of the funnel (a flat octagon 0.64 m across at model y 0.807); aimSun() turns it
-    anchor.scale.setScalar(1.2 / S); anchor.position.set(0.4265, 0.807, -0.164);
-    model.add(anchor); desk.group.visible = true;
-    for (const part of [model, desk.group]) part.traverse((o) => { if (o.isMesh) o.renderOrder ||= 2; if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
+    desk.group.scale.setScalar(1.2 / S); desk.group.position.set(0.4265, 0.807, -0.164);
+    model.add(desk.group);
+    model.traverse((o) => { if (o.isMesh) o.renderOrder ||= 2; if (o.isMesh) occluders.push([o, o.material, shadowOf(o.material)]); });
     boat.add(inner);
     faceAway();
   }).catch((e) => console.error('boat', e));
@@ -204,7 +161,7 @@ void main(){
     boat.rotation.set(roll * (0.06 * Math.sin(time * 0.9 + 1.0) + sz), HEADING, roll * (0.06 * Math.sin(time * 0.7) - sx));
     ocean.uniforms.uLean.value.set(h * 0.4, sx * roll, sz * roll);
     uni.uBoat.value.set(bx, bz, HEADING, 9);
-    scene.updateMatrixWorld(true); seat();
+    scene.updateMatrixWorld(true);
     desk.screen.getWorldPosition(screenPos);
     screenN.set(0, 0, 1).transformDirection(desk.screen.matrixWorld);
 
@@ -236,18 +193,10 @@ void main(){
       cam.quaternion.copy(qA).slerp(qB, smooth(0.0, 0.5, b));
       pp = mix(hz, 0.5, smooth(0.0, 0.6, b));
     }
-    if (poured > 0) cam.position.y += 1.5 * smooth(0, 0.55, poured);      // up with the laptop, away from the boat
     // never under a passing crest
     cam.position.y = Math.max(cam.position.y, ocean.swell(cam.position.x, cam.position.z, time)[0] + 1.6);
     project(pp);
     cam.updateMatrixWorld(true);
-    if (spill && poured > 0) {
-      const asp = W / H, up = 1.5 * smooth(0, 0.55, poured);
-      const reach = Math.hypot(cam.position.x - screenPos.x, cam.position.y - up - screenPos.y, cam.position.z - screenPos.z);
-      base.makeTranslation(0, up, 0).multiply(anchor.matrixWorld); v.copy(screenPos); v.y += up;
-      desk.group.matrix.copy(spill.lift(poured, time, cam, asp, base, v, reach)); desk.group.updateMatrixWorld(true);
-      spill.update(poured, time, cam, asp, desk.screen, [0.29, 0.181], reach);
-    } else if (spill) spill.mesh.visible = false;
     const e = cam.matrixWorld.elements;
     uni.uRight.value.set(e[0], e[1], e[2]); uni.uUp.value.set(e[4], e[5], e[6]); uni.uBack.value.set(e[8], e[9], e[10]);
     ocean.uniforms.uFace.value = Math.atan2(-e[8], -e[10]); ocean.uniforms.uHalf.value = Math.min(1.5, Math.atan(W / H / 2 / F) + 0.45);
@@ -261,7 +210,7 @@ void main(){
     const yaw = Math.atan2(-f.x, f.z);
     onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, progress: t });
     // the laptop is framed and its screen asks "Ready?": the page shows its HUD answer
-    const isFramed = !!model && b > 0.97 && dive === 0 && poured < 0.02;
+    const isFramed = !!model && b > 0.97 && dive === 0;
     if (isFramed !== framed) { framed = isFramed; onFramed?.(framed); }
   }
 
@@ -273,16 +222,16 @@ void main(){
     const d = new THREE.Vector3(sunD.x, Math.max(sunD.y, 0.12), sunD.z).normalize();
     sun.position.copy(d).multiplyScalar(100).add(new THREE.Vector3(rest.x, 0, rest.z)); sun.target.position.set(rest.x, 0, rest.z);
     buildEnv();
-    faceAway(); spill?.sun(d);
+    faceAway();
   }
   // the laptop turns its back to the sun, so the camera flies in against the light and the boat cuts shafts from it
   const nW = new THREE.Vector3();
   function faceAway() {
     if (!model) return;
     boat.rotation.set(0, HEADING, 0); scene.updateMatrixWorld(true);
-    nW.set(0, 0, 1).transformDirection(anchor.matrixWorld);
+    nW.set(0, 0, 1).transformDirection(desk.screen.matrixWorld);
     const want = Math.atan2(-sunD.x, -sunD.z), have = Math.atan2(nW.x, nW.z);
-    anchor.rotation.y += Math.atan2(Math.sin(want - have), Math.cos(want - have));
+    desk.group.rotation.y += Math.atan2(Math.sin(want - have), Math.cos(want - have));
   }
   // where the sun is on screen now (0..1, y up), and how much it faces us
   const sv = new THREE.Vector3();
@@ -298,15 +247,10 @@ void main(){
   let raf = 0, t0 = performance.now(), visible = true;
   function frame(now) {
     raf = 0;
-    if (!canvas.clientWidth || resting) return;                        // hidden (we're in the work); the observer restarts it
+    if (!canvas.clientWidth) return;                        // hidden (we're in the work); the observer restarts it
     size();
     const time = reduce ? 4 : (now - t0) / 1000;
-    // one after the other, however fast the scroll: the pour waits for the camera to arrive, and pours back in before it leaves
-    const goal = poured > 0.01 ? 1 : target;
-    progress += (goal - progress) * (reduce || SNAP ? 1 : 0.12);
-    const pourGoal = progress > 0.985 ? pourTo : 0;
-    poured += (pourGoal - poured) * (reduce || SNAP ? 1 : 0.2);
-    if (Math.abs(pourGoal - poured) < 5e-4) poured = pourGoal;
+    progress += (target - progress) * (reduce || SNAP ? 1 : 0.12);
     uni.uTime.value = time;
     placeCamera(time);
     ocean.update(time);
@@ -317,19 +261,16 @@ void main(){
       // shafts: the bright sky with the boat in black, smeared toward the sun, added on top
       renderer.setRenderTarget(occRT); renderer.setClearColor(0x000000, 1); renderer.clear();
       renderer.render(srcScene, flat);
-      const air = spill?.mesh.visible;
       for (const m of [ocean.mesh, ...fog.layers]) m.visible = false;
-      if (air) spill.mesh.visible = false;
       for (const o of occluders) o[0].material = o[2];
       renderer.render(scene, cam);
       for (const m of [ocean.mesh, ...fog.layers]) m.visible = true;
-      if (air) spill.mesh.visible = true;
       for (const o of occluders) o[0].material = o[1];
       renderer.setRenderTarget(rayRT); renderer.render(blurScene, flat);
       renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0);
       renderer.render(addScene, flat);
     }
-    const moving = Math.abs(target - progress) > 1e-4 || poured !== pourTo;
+    const moving = Math.abs(target - progress) > 1e-4;
     if (visible && !document.hidden && (!reduce || moving)) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -347,9 +288,6 @@ void main(){
     place(h, bxs, sn) { hz = h; boatX = bxs; uni.uSun.value.set(...sn); measure(); restBoat(); aimSun(); kick(); },
     // scroll progress through the voyage, 0..1
     scroll(p) { target = Math.min(1, Math.max(0, p)); kick(); },
-    // the spill, 0..1; and rest(true) while something else covers the sea
-    pour(p) { pourTo = Math.min(1, Math.max(0, p)); kick(); },
-    rest(on) { if (on !== resting) { resting = on; if (!on) kick(); } },
     // "Yeah": fall into the screen (resolves when there); back() returns to the framed view
     dive(ms = 900) {
       return new Promise((done) => {

@@ -32,6 +32,7 @@ const stars = createStars($('.starfield'));
 const chart = buildChart($('.chart'));
 // the scene: the horizon sits a little above the title, and the planet glows in the sky above it
 const wrap = $('.hero-wrap'), voyageEl = $('.voyage'), sky = $('.sky');
+sky.style.left = `${-SKY_PAD.l * 100}%`;
 let voyage = null;
 const fig = $('.chart'), wide = matchMedia('(min-width: 881px)');
 let placed = null;
@@ -46,11 +47,11 @@ function placeScene() {
   // the sky layer reaches past the screen (SKY_PAD)
   fig.style.width = `${size}px`; fig.style.left = `${cx - size / 2 + w.width * SKY_PAD.l}px`; fig.style.top = `${cy - size / 2 + w.height * SKY_PAD.t}px`;
   wrap.style.setProperty('--hz', `${hy}px`);
-  // the pale sun hangs just off the side it lights; the boat floats out under it
+  // the pale sun hangs just off the side it lights; the boat floats out under it (or the lighthouse stands before the planet)
   const sx = Math.min(cx + r * 1.12, w.width * (wide.matches ? 0.9 : 0.84)) / w.width;
   const asp = w.width / w.height, sun = [Math.atan(-(sx * asp - asp / 2) / 1.1), SUN_EL];
   stars?.place(1 - hy / w.height, sun);
-  placed = [1 - hy / w.height, sx - 0.015, sun];
+  placed = [1 - hy / w.height, DECK ? cx / w.width + (wide.matches ? 0.08 : -0.02) : sx - 0.015, sun];
   voyage?.place(...placed);
 }
 // scrolling through the voyage section flies the camera; the copy fades as it leaves, and the end fades into the page
@@ -68,7 +69,7 @@ function fadeCopy(p) {
   wrap.style.setProperty('--copy', c.toFixed(3));
   copy.toggleAttribute('inert', c < 0.5);
 }
-// one long scroll (table.html), in screen heights: 0-1.3 sail to the laptop, a pause on "Ready?", 1.7-4.5 the pour,
+// one long scroll (table.html), in screen heights: 0-1.3 fly in to the laptop, a pause on "Ready?", 1.7-4.5 the pour,
 // and from 4 the deck fades up behind the last prints passing the lens. The prints land from 4.05 to 5.3.
 let deck = null, sea = 0;
 function onDeckScroll(s) {
@@ -91,7 +92,7 @@ const showYeah = (on) => { yeah.classList.toggle('on', on); yeah.toggleAttribute
 showYeah(false);
 // what pours out: the cards' own pictures
 const pourPics = projects.flatMap((p) => (p.draft ? [1] : [1, 2, 3]).map((n) => `./formation/${p.id}-${n}.webp`));
-import('./voyage.js').then(({ createVoyage }) => createVoyage($('.voyage-gl'), {
+(DECK ? import('./lighthouse.js').then((m) => m.createLighthouse) : import('./voyage.js').then((m) => m.createVoyage)).then((create) => create($('.voyage-gl'), {
   onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
   onFramed(on) { framed = on; if (on) loadFormation(); showYeah(on && !warping); },
   pour: DECK && pourPics,

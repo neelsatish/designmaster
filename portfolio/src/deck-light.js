@@ -1,6 +1,7 @@
-// The light on the deck: a sheet of light and shadow laid over everything that lies there (table and prints alike). The mast,
-// a shroud with its rungs and the edge of a sail throw soft shadows that swing as the boat rolls, and the day passes with the
-// scroll: cold dawn, clear morning, amber evening, night. At night the two screens light the wood round them.
+// The light on the lighthouse table: a sheet of light and shadow laid over everything that lies there (table and prints alike).
+// The sun comes in at the round room's tall windows and their bars fall across the wood, and the day passes with the scroll:
+// cold dawn, clear morning, amber evening, night. At night the two screens light the wood round them, and every few seconds
+// the lamp overhead swings its beam past the windows.
 // It is drawn small and stretched: a shadow is soft anyway. Colours are premultiplied: rgb adds light, alpha takes it away.
 const FRAG = `#version 300 es
 precision highp float;
@@ -15,22 +16,14 @@ void main(){
   float unit = max(uSize.x, 720.0);
   vec2 p = (px + vec2(0.0, uTop)) / unit;
   float d = uDay;
-  float roll = 0.022 * sin(uTime * 0.55) + 0.010 * sin(uTime * 0.83 + 1.3);
-  float low = smoothstep(0.35, 0.8, d), soft = 1.0 + 1.6 * abs(d - 0.38);    // the lower the sun, the softer the edge
-  vec2 q = rot(-0.62 - 0.45 * d + roll) * (p + vec2(roll * 1.6, roll * 0.7));
-  q.x += 0.35 * d;
-  float k = floor(q.x / 1.7 + 0.5); q.x -= k * 1.7;                          // the same rigging again further along
-  float sh = 0.0;
-  sh = max(sh, 0.95 * band(q.x + 0.18, 0.034, 0.010 * soft));                // the mast
-  sh = max(sh, 0.62 * band(q.x + 0.18 + 0.12 * sin(q.y * 1.7), 0.004, 0.0045 * soft));
-  float fan = q.x - 0.16, across = 0.0;                                       // the shroud: ropes that close up, with rungs between
-  float yy = fract(q.y / 2.6 + 0.2) * 2.6, spread = 0.045 + 0.05 * yy;
-  for (int i = 0; i < 4; i++) across = max(across, band(fan - (float(i) - 1.5) * spread * 0.9, 0.0042, 0.0040 * soft));
-  float inside = 1.0 - smoothstep(spread * 1.36, spread * 1.36 + 0.004, abs(fan));
-  float rung = band(fract(q.y / 0.085 + 0.12 * sin(fan * 24.0)) - 0.5, 0.034, 0.05 * soft) * inside;
-  sh = max(sh, 0.66 * max(across, rung));
-  float sail = smoothstep(-0.05 * soft, 0.05 * soft, q.x - 0.44 - 0.05 * sin(q.y * 2.3 + uTime * 0.4) - 0.02 * sin(uTime * 0.7)) * (1.0 - smoothstep(0.66, 0.84, q.x));
-  sh = max(sh, 0.8 * sail);
+  float low = smoothstep(0.35, 0.8, d), soft = 0.010 * (1.0 + 1.8 * abs(d - 0.38));   // the lower the sun, the softer the edge
+  // tall windows, three panes wide and two high, leaning with the sun's height; between them, wall
+  vec2 q = rot(-0.36 - 0.34 * d) * p; q.x += 0.30 * q.y + 0.55 * d - 0.10; q.y = q.y * mix(1.0, 0.72, low) + 0.12;
+  vec2 cell = floor(q / vec2(1.62, 1.95)), w = q - cell * vec2(1.62, 1.95);
+  float in_ = smoothstep(0.10 - soft, 0.10 + soft, w.x) * smoothstep(1.36 + soft, 1.36 - soft, w.x) * smoothstep(0.10 - soft, 0.10 + soft, w.y) * smoothstep(1.62 + soft, 1.62 - soft, w.y);
+  float bars = max(max(band(w.x - 0.52, 0.010, soft), band(w.x - 0.94, 0.010, soft)), band(w.y - 0.58, 0.012, soft));
+  float sh = max(0.70 * (1.0 - in_), 0.92 * bars * in_);
+  sh *= 0.93 + 0.07 * sin(uTime * 0.31 + p.y * 2.0);                          // fog drifting past the sun
   // the day: how dark, what colour the shade is, and what the sun adds
   float dawn = 1.0 - smoothstep(0.05, 0.34, d), eve = smoothstep(0.40, 0.60, d), night = smoothstep(0.76, 0.95, d);
   float shade = mix(mix(0.50, 0.62, smoothstep(0.0, 0.3, d)), 0.66, eve) * sh * (1.0 - night);
@@ -48,6 +41,8 @@ void main(){
     float f = exp(-max(e, 0.0) / (0.11 * unit)) * uGlow[i].a * night; g += uGlow[i].rgb * f; dark *= 1.0 - 0.42 * f;
   }
   a = 1.0 - (1.0 - a) * (1.0 - dark); c = c * (1.0 - dark) + vec3(0.035, 0.05, 0.085) * dark + g * 0.11;
+  float pass_ = fract(uTime / 5.5) * 5.0 - 1.4, by = p.x - 0.25 * (p.y - uTop / unit) - pass_;
+  float beam = exp(-by * by * 9.0) * night * (0.35 + 0.65 * (1.0 - sh)); a *= 1.0 - 0.34 * beam; c += vec3(0.115, 0.105, 0.085) * beam;
   a *= keep; c *= keep;                                                       // a lit screen is not in the shade
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   o = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));

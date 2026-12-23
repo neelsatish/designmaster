@@ -17,12 +17,19 @@ npm run build    # static site in dist/, relative paths, host anywhere
 An open piece fills the screen, with its story under it (`fillDetail` in `src/main.js`).
 
 ## The other version: table.html
-Neel is comparing it with the page above, so both are kept. The sea, boat and laptop are the same, then:
-1. **The pour** (`src/spill.js`): no cut. The laptop lifts off the boat and the pieces fly out of its screen, past the lens. It follows the scroll; "Yeah" scrolls it for you. The scroll positions of every step are in `onDeckScroll` in `src/main.js`.
-2. **The deck** (`src/deck.js`, `deck.css`): the pieces land on the boat's planks, seen from above, and four go on as things to use: a print you light, a contact sheet under a magnifying glass, a handheld, a tablet. `src/deck-light.js` lays the rigging's shadows and the time of day over it, from dawn to night.
-3. **The cards**, then **every piece as widgets** (the `widgets` option in `src/catalogue.js`).
+Neel is comparing it with the page above, so both are kept. The sea, sky and planet are the same, then:
+1. **The lighthouse** (`src/lighthouse.js`): an island far out, its beam turning while nobody scrolls. The scroll flies in at the window of the round room under the lamp, to a desk where the laptop asks "Ready?". The way in is the `WAY` list at the top of the file.
+2. **The pour** (`src/spill.js`): no cut. The laptop lifts off the desk and the pieces fly out of its screen, past the lens. "Yeah" scrolls it for you. The scroll positions of every step are in `onDeckScroll` in `src/main.js`.
+3. **The table** (`src/deck.js`, `deck.css`): the pieces land on the table, seen from above, and four go on as things to use: a print you light, a contact sheet under a magnifying glass, a handheld, a tablet. `src/deck-light.js` lays the windows' light and the time of day over it, from dawn to night.
+4. **The cards**, then **every piece as widgets** (the `widgets` option in `src/catalogue.js`).
 
-The things on the deck are Poly Haven scans rendered by `tools/deck-objects.py`, the two devices are modelled in `tools/deck-devices.py`, and `tools/deck-prints.mjs` draws the prints and the contact sheet. What it takes from Neel's five favourite sites is in `design-master/references/neel.md`.
+The things on the table are Poly Haven scans rendered by `tools/deck-objects.py`, the two devices are modelled in `tools/deck-devices.py`, and `tools/deck-prints.mjs` draws the prints and the contact sheet. What it takes from Neel's five favourite sites is in `design-master/references/neel.md`.
+
+### Making the lighthouse
+Its light is path-traced once in Blender and saved into its textures, so the page only draws it. Scripts are in `tools/lighthouse/`, run in this order with Blender's Python (`pip install bpy`), with the scans and textures they name fetched into `/tmp/ph`:
+- `island.py` bends three scanned cliffs round into an island; `lighthouse.py` adds the tower, cottage and room (`room.py`).
+- `bake.py split` throws away whatever the page's camera never sees and unwraps the rest, by the way in listed in its `path()`. **Keep that in step with `WAY`**: a new route shows holes.
+- `bake.py <isl|tower|room|desk|slab> 4096 <samples>` saves the light, one part at a time (up to 15 minutes each on 4 cores); `tone.py` takes out the grain and writes the picture; `bake.py glb` and `pack.py` write the meshes; `shore.py` the map the surf follows.
 
 ## Adding a piece
 - Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.

@@ -84,6 +84,8 @@ const FRAG = `precision highp float; precision highp sampler2D;
 in vec2 vQ; in vec3 vP; in float vH; out vec4 o;
 uniform vec3 uCam; uniform vec2 uSun; uniform vec4 uBoat; uniform float uTime; uniform vec2 uRes; uniform float uBottom;
 ${COMMON}
+//ISLE
+
 ${SKY}
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
 void main(){
@@ -108,6 +110,7 @@ void main(){
   vec3 h = normalize(V + sunDir()); float m2 = 0.0012 + var * 0.8, nh = max(dot(n, h), 0.02), t2 = (1.0 - nh * nh) / (nh * nh);
   float gl = exp(-t2 / m2) / (m2 * nh * nh * nh * nh);
   c += vec3(1.0, 0.86, 0.72) * min(gl * 0.0026, 1.1) * hull * (0.35 + 0.65 * fr);
+  //SHORE
   // haze: thin near, swallowing everything by the horizon; it drifts in banks
   float bank = 0.75 + 0.5 * airNoise(vP.xz * 0.0045 + uTime * 0.012);
   float fog = 1.0 - exp(-pow(dist * 0.0017 * bank, 1.25));
@@ -117,7 +120,29 @@ void main(){
   o = vec4(col, 1.0);
 }`;
 
-export function createOcean(renderer, uni, { phone = false } = {}) {
+// round an island (lighthouse.js): surf along the rock, the lamp's own glitter on the water, and the beam lighting what it crosses
+const ISLE = `uniform sampler2D tShore; uniform vec2 uIsle, uLampDir; uniform vec3 uLampAt; uniform float uLampOn, uHasShore;`;
+const SHORE = `
+  vec2 fromIsle = vQ - uBoat.xy, il = vec2(uIsle.x * fromIsle.x - uIsle.y * fromIsle.y, uIsle.y * fromIsle.x + uIsle.x * fromIsle.y);
+  vec2 su = vec2(il.x, il.y) / 128.0 + 0.5;
+  if (uHasShore > 0.5 && all(greaterThan(su, vec2(0.0))) && all(lessThan(su, vec2(1.0)))) {
+    float off = (1.0 - texture(tShore, su).r) * 16.0;                                  // metres from the rock
+    float n = airNoise(vQ * 0.9 + uTime * 0.12) * 0.55 + airNoise(vQ * 2.7 - uTime * 0.2) * 0.3 + airNoise(vQ * 7.0) * 0.15;
+    float surge = 0.5 + 0.5 * sin(uTime * 0.75 + airNoise(vQ * 0.08) * 9.0), reach = 1.1 + 2.6 * surge * airNoise(vQ * 0.16 + 3.0);
+    float foam = smoothstep(reach, 0.0, off) * smoothstep(0.40, 0.66, n + 0.22 * smoothstep(0.9, 0.0, off));
+    float lace = smoothstep(9.0, 2.0, off) * smoothstep(0.56, 0.60, n) * smoothstep(0.66, 0.61, n) * 0.30;          // what is left of it, drifting off
+    c = mix(c, vec3(0.38, 0.47, 0.53), clamp(foam * 0.72 + lace, 0.0, 0.75));
+  }
+  if (uLampOn > 0.0) {
+    vec3 toL = uLampAt - vP; float dl = length(toL); toL /= dl;
+    vec2 away = (vP.xz - uLampAt.xz) / max(length(vP.xz - uLampAt.xz), 1e-3);
+    float turn = 1.0 - abs(dot(away, uLampDir)), lit = exp(-turn * 900.0) + 0.25 * exp(-turn * 90.0);
+    vec3 hl = normalize(V + toL); float mh = 0.004 + var * 0.8, nl = max(dot(n, hl), 0.02), tl = (1.0 - nl * nl) / (nl * nl);
+    float gll = exp(-tl / mh) / (mh * nl * nl * nl * nl);
+    c += uLampOn * (vec3(1.0, 0.86, 0.62) * min(gll * 0.00065, 0.7) * (0.35 + 2.6 * lit) + vec3(0.80, 0.92, 1.0) * lit * exp(-dl / 170.0) * smoothstep(20.0, 60.0, dl) * (0.012 + 0.11 * pow(max(dot(n, toL), 0.0), 1.5)));
+  }`;
+
+export function createOcean(renderer, uni, { phone = false, island = false } = {}) {
   const SIZE = 256, quad = new THREE.BufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const eye = new THREE.Camera();
@@ -134,12 +159,13 @@ export function createOcean(renderer, uni, { phone = false } = {}) {
   for (let j = 0, p = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { pos[p++] = (i / cols) * 2 - 1; pos[p++] = j / rows; pos[p++] = 0; }
   for (let j = 0, p = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, c = a + cols + 1; idx.set([a, a + 1, c, a + 1, c + 1, c], p); p += 6; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  const own = { uFace: { value: 0 }, uHalf: { value: 1.1 }, uStep: { value: Math.log(9000) / rows }, uLean: { value: new THREE.Vector3() } };
+  const own = { uFace: { value: 0 }, uHalf: { value: 1.1 }, uStep: { value: Math.log(9000) / rows }, uLean: { value: new THREE.Vector3() }, uHasShore: { value: 0 } };
   bands.forEach(({ rt }, i) => { own[`uD${i}`] = { value: rt.textures[0] }; own[`uS${i}`] = { value: rt.textures[1] }; });
-  const mesh = new THREE.Mesh(geo, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...uni, ...own }, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geo, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('//ISLE', island ? ISLE : '').replace('//SHORE', island ? SHORE : ''), uniforms: { ...uni, ...own }, side: THREE.DoubleSide }));
   mesh.frustumCulled = false;
   return {
     mesh, uniforms: own,
+    island(on) { own.uHasShore.value = on ? 1 : 0; },
     // sum the waves for this moment
     update(t) {
       for (const { w, W, rt, sc } of bands) {

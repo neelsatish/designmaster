@@ -77,9 +77,9 @@ void main(){
 
 export function createFog(renderer, uni, tri) {
   const rt = new THREE.WebGLRenderTarget(2, 2, { count: 2, depthBuffer: false });
-  const low = { value: new THREE.Vector2(2, 2) }, split = { value: 100 };
+  const low = { value: new THREE.Vector2(2, 2) }, split = { value: 100 }, noise = noiseTexture();
   const mat = (frag, uniforms, extra) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...extra });
-  const walk = new THREE.Mesh(tri, mat(march(30), { ...uni, uLow: low, uSplit: split, tN: { value: noiseTexture() } }));
+  const walk = new THREE.Mesh(tri, mat(march(30), { ...uni, uLow: low, uSplit: split, tN: { value: noise } }));
   walk.frustumCulled = false;
   const scene = new THREE.Scene(), eye = new THREE.Camera(); scene.add(walk);
   const layer = (i, order) => {
@@ -90,7 +90,7 @@ export function createFog(renderer, uni, tri) {
   };
   const layers = [layer(0, 1), layer(1, 3)];   // the sea is drawn at 0 and the boat at 2 (voyage.js)
   return {
-    layers,
+    layers, noise,
     size(w, h) { low.value.set(Math.max(2, Math.round(w / 4)), Math.max(2, Math.round(h / 4))); rt.setSize(low.value.x, low.value.y); },
     // work it out for this moment; the boat stands `d` metres away
     update(d) { split.value = d; renderer.setRenderTarget(rt); renderer.render(scene, eye); renderer.setRenderTarget(null); },
