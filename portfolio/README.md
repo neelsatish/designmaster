@@ -29,7 +29,8 @@ The things on the table are Poly Haven scans rendered by `tools/deck-objects.py`
 Its light is path-traced once in Blender and saved into its textures, so the page only draws it. Scripts are in `tools/lighthouse/`, run in this order with Blender's Python (`pip install bpy`), with the scans and textures they name fetched into `/tmp/ph`:
 - `island.py` bends three scanned cliffs round into an island; `lighthouse.py` adds the tower, cottage and room (`room.py`).
 - `bake.py split` throws away whatever the page's camera never sees and unwraps the rest, by the way in listed in its `path()`. **Keep that in step with `WAY`**: a new route shows holes.
-- `bake.py <isl|tower|room|desk|slab> 4096 <samples>` saves the light, one part at a time (up to 15 minutes each on 4 cores); `tone.py` takes out the grain and writes the picture; `bake.py glb` and `pack.py` write the meshes; `shore.py` the map the surf follows.
+- `bake.py relay <isl|tower>` lays that part's patches out again without cutting anything. Bake it and write its mesh again afterwards, always both.
+- `bake.py <isl|tower|room|desk|slab> 4096 <samples>` saves the light, one part at a time (up to 15 minutes each on 4 cores; run nothing else that needs much memory beside it); `tone.py` takes out the grain and writes the picture; `bake.py glb` and `pack.py` write the meshes; `shore.py` the map the surf follows.
 
 ## Adding a piece
 - Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.

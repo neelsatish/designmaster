@@ -93,7 +93,7 @@ showYeah(false);
 // what pours out: the cards' own pictures
 const pourPics = projects.flatMap((p) => (p.draft ? [1] : [1, 2, 3]).map((n) => `./formation/${p.id}-${n}.webp`));
 (DECK ? import('./lighthouse.js').then((m) => m.createLighthouse) : import('./voyage.js').then((m) => m.createVoyage)).then((create) => create($('.voyage-gl'), {
-  onView({ dx, dy }) { sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
+  onView({ dx, dy, dark }) { document.body.classList.toggle('indoors', !!dark); sky.style.setProperty('--sx', `${dx.toFixed(1)}px`); sky.style.setProperty('--sy', `${dy.toFixed(1)}px`); },
   onFramed(on) { framed = on; if (on) loadFormation(); showYeah(on && !warping); },
   pour: DECK && pourPics,
 })).then((v) => { voyage = v; if (placed) v?.place(...placed); onScroll(); });

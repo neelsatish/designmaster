@@ -282,10 +282,10 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     const roomLit = ready ? 1 : 0;
     window_.m.visible = roomLit && t < 0.8; window_.u.uSize.value = 2.6 + near * 0.02; window_.u.uAmt.value = 0.5 * smooth(8, 45, near);
     bulb.m.visible = roomLit && t > 0.5; bulb.u.uAmt.value = 0.62 * smooth(0.5, 0.8, t); dust.visible = roomLit && t > 0.7; dustU.uAmt.value = 0.5 * smooth(0.7, 0.95, t);
-    inside.value = mix(0.62, 1, smooth(0.6, 0.86, t));
+    inside.value = mix(0.62, 1, smooth(0.6, 0.76, t)) + 0.4 * smooth(0.755, 0.81, t) * (1 - smooth(0.82, 0.94, t));      // eyes get used to the room, then to the window's light behind the desk
 
     const f = new THREE.Vector3(-e[8], -e[9], -e[10]), pitch = Math.asin(Math.max(-1, Math.min(1, -f.y))), yaw = Math.atan2(-f.x, f.z);
-    onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, progress: t });
+    onView?.({ dy: -Math.tan(pitch) * F * H - (pp - hz) * H, dx: -Math.tan(yaw) * F * H, dark: t > 0.775 && t < 0.875 });      // (dark: the ceiling is behind the header)
     const isFramed = ready && t > 0.985 && dive === 0 && poured < 0.02;
     if (isFramed !== framed) { framed = isFramed; onFramed?.(framed); }
     return near;
@@ -314,7 +314,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     size();
     const time = window.__T ?? (reduce ? 4 : (now - t0) / 1000);
     // one after the other, however fast the scroll: the pour waits for the camera to arrive, and pours back in before it leaves
-    const goal = poured > 0.01 ? 1 : target;
+    const goal = poured > 0.01 ? 1 : ready ? target : Math.min(target, 0.53);      // until the room has loaded, wait outside it
     progress += (goal - progress) * (reduce || SNAP ? 1 : 0.09);
     if (Math.abs(goal - progress) < 2e-4) progress = goal;
     const pourGoal = progress > 0.985 && ready ? pourTo : 0;
@@ -335,7 +335,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
       renderer.setRenderTarget(rayRT); renderer.render(blurScene, flat);
       renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 0); renderer.render(addScene, flat);
     }
-    const moving = Math.abs(target - progress) > 1e-4 || poured !== pourTo || (came && now - came < 3000);
+    const moving = Math.abs(goal - progress) > 1e-4 || poured !== pourTo || (came && now - came < 3000);
     if (visible && !document.hidden && (!reduce || moving) && !window.__STOP) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };

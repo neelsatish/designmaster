@@ -31,7 +31,7 @@ def see(job):
     return keep
 
 def loops(o): a = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get('vertex_index', a); return a
-def patches(o, uv, cell=2.2):
+def patches(o, uv, cell=2.6, eyes=None):
     """rock is too rough to unwrap by its creases: cut it into patches about 2 m across that face one way, and lay each one flat"""
     me = o.data; nf = len(me.polygons); g = lambda n, k, t=np.float32: (lambda a: (me.polygons.foreach_get(n, a), a.reshape(-1, k) if k > 1 else a)[1])(np.empty(nf * k, t))
     c, n, ar, lt = g('center', 3), g('normal', 3), g('area', 1), g('loop_total', 1, np.int32); li = loops(o); lab = np.repeat(np.arange(nf), lt); v = verts(o)
@@ -44,12 +44,65 @@ def patches(o, uv, cell=2.2):
     fn = np.zeros((nf, 3)); np.add.at(fn, lab, vn[li]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-9
     side = np.argmax(fn @ D.T, 1); under = (n * D[side]).sum(1) < .04                 # overhangs get their own patch, seen from behind
     _, pid = np.unique(np.stack([key, side, under], 1), axis=0, return_inverse=True); pid = pid.reshape(-1); k = pid.max() + 1
+    # every connected piece is a patch of its own (two sheets of rock, one behind the other, must not share a place), and
+    # crumbs join the neighbour they share the longest edge with: thousands of crumbs, each with its own margin, ate nine tenths of the picture
+    # (edges are matched by place, as the scans come cut along their own seams)
+    spot = np.unique(np.round(v * 2000).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); nx = np.arange(len(li)) + 1; end = np.cumsum(lt); nx[end - 1] = end - lt
+    i0, i1 = spot[li], spot[li[nx]]; le = np.unique(np.minimum(i0, i1).astype(np.int64) << 32 | np.maximum(i0, i1), return_inverse=True)[1].reshape(-1)
+    o_ = np.argsort(le, kind='stable'); same = le[o_][1:] == le[o_][:-1]; fa, fb = lab[o_][:-1][same], lab[o_][1:][same]; el = np.linalg.norm(v[li] - v[li[nx]], axis=1)[o_][1:][same]
+    for go in range(12):
+        pid = pieces(nf, fa, fb, pid[fa] == pid[fb]); k = pid.max() + 1; pa = np.bincount(pid, ar, k); an = np.zeros((k, 3)); np.add.at(an, pid, n * ar[:, None]); an /= np.linalg.norm(an, axis=1, keepdims=True) + 1e-9
+        x, y, l = np.concatenate([pid[fa], pid[fb]]), np.concatenate([pid[fb], pid[fa]]), np.concatenate([el, el]); w = (x != y) & (pa[x] < .5) & ((pa[y] > pa[x]) | ((pa[y] == pa[x]) & (y > x))) & ((an[x] * an[y]).sum(1) > (.25 if go < 8 else -.1))
+        if not w.any(): break
+        kk, inv = np.unique(x[w].astype(np.int64) * k + y[w], return_inverse=True); tot = np.bincount(inv, l[w]); od = np.argsort(tot); to = np.arange(k); to[kk[od] // k] = kk[od] % k
+        for _ in range(20): to = to[to]
+        pid = to[pid]
+    pid = pieces(nf, fa, fb, pid[fa] == pid[fb]); k = pid.max() + 1
     # a patch lies along its own average facing
     an = np.zeros((k, 3)); np.add.at(an, pid, n * ar[:, None]); an /= np.linalg.norm(an, axis=1, keepdims=True) + 1e-9
     h = np.where(np.abs(an[:, 2:3]) > .7, [[1., 0, 0]], [[0, 0, 1.]]); t = np.cross(h, an); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; b = np.cross(an, t)
-    p = v[li]; q = pid[lab]; u = np.stack([(p * t[q]).sum(1), (p * b[q]).sum(1)], 1)
-    row = int(math.ceil(math.sqrt(k))); lo = np.full((k, 2), 1e9); np.minimum.at(lo, q, u); u = u - lo[q] + np.stack([q % row, q // row], 1) * cell * 4      # laid out apart, so each is its own island
-    uv.data.foreach_set('uv', (u / (row * cell * 4)).astype(np.float32).ravel()); print('patches', k)
+    p = v[li]; q = pid[lab]; shelves(uv, np.stack([(p * t[q]).sum(1), (p * b[q]).sum(1)], 1), pid, q, c, ar, eyes, 38, .5, 1.3)
+def shelves(uv, u0, pid, q, c, ar, eyes, near, least, most):
+    """lays the patches out on shelves, each turned to fit its box best"""
+    k = pid.max() + 1; best = np.full(k, 1e18); u = u0.copy(); wh = np.zeros((k, 2))
+    for deg in range(0, 180, 10):
+        c_, s_ = math.cos(math.radians(deg)), math.sin(math.radians(deg)); r = u0 @ np.array([[c_, s_], [-s_, c_]]); lo = np.full((k, 2), 1e9); hi = -lo; np.minimum.at(lo, q, r); np.maximum.at(hi, q, r); z = hi - lo
+        good = (z.prod(1) < best) & (z[:, 0] >= z[:, 1]); best[good] = z.prod(1)[good]; wh[good] = z[good]; g_ = good[q]; u[g_] = (r - lo[q])[g_]
+    if eyes is not None:                                                              # more of the picture for what the camera comes close to
+        P = np.array([tuple(e) for e in eyes]); mid = np.zeros((k, 3)); np.add.at(mid, pid, c * ar[:, None]); mid /= np.bincount(pid, ar, k)[:, None] + 1e-9
+        w = np.clip(near / np.sqrt(((mid[:, None] - P[None]) ** 2).sum(-1)).min(1), least, most); w[mid[:, 2] < -.3] *= .6; u = u * w[q][:, None]; wh = wh * w[:, None]
+    # shelves, tallest first, at the largest size that fits
+    od = np.argsort(-wh[:, 1]); at = np.zeros((k, 2)); gap = 4 / 4096
+    def shelve(sc):
+        x = y = gap; row = 0.
+        for i in od:
+            W_, H_ = wh[i] * sc
+            if x + W_ + gap > 1: x = gap; y += row + gap; row = 0.
+            at[i] = x, y; x += W_ + gap; row = max(row, H_)
+        return y + row + gap <= 1 and wh[:, 0].max() * sc < .98
+    a_, b_ = 1e-4, 1.
+    for _ in range(24): m_ = (a_ + b_) / 2; a_, b_ = (m_, b_) if shelve(m_) else (a_, m_)
+    shelve(a_); uv.data.foreach_set('uv', (u * a_ + at[q]).astype(np.float32).ravel()); print('patches', k, 'pixels per metre at 4096:', round(a_ * 4096, 1))
+def tidy(o, uv, eyes):
+    """keeps the patches Blender cut, but gives more of the picture to what the camera comes close to, and wastes less of it"""
+    me = o.data; nf = len(me.polygons); g = lambda n, k, t=np.float32: (lambda a: (me.polygons.foreach_get(n, a), a.reshape(-1, k) if k > 1 else a)[1])(np.empty(nf * k, t))
+    lab = np.repeat(np.arange(nf), g('loop_total', 1, np.int32)); u = np.empty(len(lab) * 2, np.float32); uv.data.foreach_get('uv', u); u = u.reshape(-1, 2)
+    key = np.unique(np.round(u * 2e5).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); first = np.zeros(key.max() + 1, np.int64); first[key] = lab
+    pid = pieces(nf, lab, first[key], np.ones(len(lab), bool)); c = g('center', 3); ar = g('area', 1); k = pid.max() + 1
+    # the rings that go round the tower are cut into twelfths: whole, each fills a square with nothing
+    lo = np.full((k, 2), 1e9); hi = -lo; np.minimum.at(lo, pid[lab], u); np.maximum.at(hi, pid[lab], u); x, y = u[:, 0], u[:, 1]; start = np.flatnonzero(np.r_[True, lab[1:] != lab[:-1]]); nx = np.r_[1:len(lab), 0]; nx[np.r_[start[1:], len(lab)] - 1] = start
+    fill = np.bincount(pid[lab], (x * y[nx] - x[nx] * y) / 2, k); fill = np.abs(fill) / np.maximum((hi - lo).prod(1), 1e-12)
+    ring = (fill < .6) & (np.bincount(pid, ar, k) > .02); part = np.floor((np.arctan2(c[:, 1] - TY, c[:, 0] - TX) / math.tau + .5) * 11.99).astype(np.int64)
+    pid = np.unique(pid * 12 + np.where(ring[pid], part, 0), return_inverse=True)[1].reshape(-1)
+    size = np.abs(np.add.reduceat((x * y[nx] - x[nx] * y) / 2, start)); size = np.sqrt(np.bincount(pid, ar) / np.maximum(np.bincount(pid, size), 1e-12))      # back to metres first
+    shelves(uv, u * size[pid[lab]][:, None], pid, pid[lab], c, ar, eyes, 12, .7, 1.6)
+def pieces(n, a, b, on):
+    """which connected piece each face belongs to"""
+    r = np.arange(n); a, b = a[on], b[on]
+    while True:
+        m = np.minimum(r[a], r[b]); s = r.copy(); np.minimum.at(s, a, m); np.minimum.at(s, b, m); np.minimum.at(s, r[a], m); np.minimum.at(s, r[b], m); s = s[s]
+        if (s == r).all(): return np.unique(r, return_inverse=True)[1].reshape(-1)
+        r = s
 
 if what == 'split':
     bpy.ops.wm.open_mainfile(filepath='/tmp/lh/all.blend'); S = bpy.context.scene; F = S['hill'] - .5 + 21.0
@@ -113,19 +166,25 @@ if what == 'split':
             if x != o: x.name = g + '_unseen'
         uv = o.data.uv_layers.new(name='bake'); o.data.uv_layers.active = uv; o.data.uv_layers['UVMap'].active_render = True
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
-        if g == 'isl': patches(o, uv)
+        if g == 'isl': patches(o, uv, eyes=EYES); continue
         if g == 'slab':                                    # the desk's top, straight from above
             v = verts(o)[loops(o)]; lo, hi = v.min(0), v.max(0); uv.data.foreach_set('uv', (.004 + .992 * (v[:, :2] - lo[:2]) / (hi[:2] - lo[:2])).astype(np.float32).ravel()); print('slab', lo, hi); continue
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        if g == 'isl':
-            bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=False, margin=.0009, shape_method='AABB')
-        else: bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=.0008, area_weight=0, correct_aspect=False, scale_to_bounds=False)
-        bpy.ops.object.mode_set(mode='OBJECT'); print(g, 'unwrapped', flush=True)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=.0008, area_weight=0, correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        if g == 'tower': tidy(o, uv, EYES)
+        print(g, 'unwrapped', flush=True)
     bpy.ops.wm.save_as_mainfile(filepath='/tmp/lh/split.blend')
+elif what == 'relay':                                     # lays the island's or the tower's patches out again, without cutting anything anew
+    bpy.ops.wm.open_mainfile(filepath='/tmp/lh/split.blend'); S = bpy.context.scene; F = S['hill'] - .5 + 21.0; o = bpy.data.objects[sys.argv[2]]; uv = o.data.uv_layers['bake']; eyes = [Vector(p) for p in path(F)]
+    if sys.argv[2] == 'isl': patches(o, uv, eyes=eyes)
+    else: tidy(o, uv, eyes)
+    o.data.uv_layers.active = uv; bpy.ops.wm.save_as_mainfile(filepath='/tmp/lh/split.blend')
 elif what in PARTS:
     px, spp = int(sys.argv[2]), int(sys.argv[3]); py = px // 2 if what == 'slab' else px
     bpy.ops.wm.open_mainfile(filepath='/tmp/lh/split.blend'); S = bpy.context.scene; F = S['hill'] - .5 + 21.0
     sky(.32, dome=2.0); bpy.ops.mesh.primitive_plane_add(size=3000); bpy.context.object.data.materials.append(plain('sea', (.01, .02, .03), .2))
+    bpy.context.object.location.z = -1.3 if what == 'isl' else 0      # the page's swell drops below the calm line and bares the rock there
     c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); S.collection.objects.link(co); co.location = (TX, TY + .88, F + 1.03) if what in ('room', 'desk', 'slab') else (TX + 15, TY - 45, F + 2.4); S.camera = co
     o = bpy.data.objects[what]; im = bpy.data.images.new('bake', px, py, float_buffer=True, alpha=True); im.generated_color = (0, 0, 0, 0)
     for m in o.data.materials:

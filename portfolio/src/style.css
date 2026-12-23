@@ -71,7 +71,8 @@ svg { display: block; }
   height: 64px; padding: 0 var(--gutter); transition: background-color 400ms ease;
 }
 /* over the sea the sky is pale, so the header is dark there */
-body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; }
+body:not(.in-castle) .bar, body:not(.in-castle) .bar .navlink { color: #1d2322; transition: color 260ms ease; }
+body.indoors:not(.in-castle) .bar, body.indoors:not(.in-castle) .bar .navlink { color: #f1ecdf; text-shadow: 0 0 10px rgba(14, 16, 16, 0.85), 0 0 3px rgba(14, 16, 16, 0.6); }
 .in-castle .bar { background: rgba(20, 20, 20, 0.82); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .mark { font: 600 16px/1 var(--name); letter-spacing: -0.03em; }
 .bar-nav { margin-left: auto; display: flex; align-items: center; gap: 8px; margin-right: -12px; }

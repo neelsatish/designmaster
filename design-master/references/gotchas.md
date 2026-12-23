@@ -17,6 +17,8 @@ Each of these cost a round on a real build in December 2026. Tools change, so if
 - Many static meshes: merge them per material. The castle hall went down to about 300 draw calls that way.
 - Rugs, decals and anything lying flat on a surface need thickness and a polygon offset, or they flicker.
 - Let resolution step down when frames run long.
+- For a still place seen from a known route, path-trace the light in Blender, save it into textures and draw those as they are. It looks far better than live lights and costs less (portfolio/tools/lighthouse).
+- When a baked texture looks soft, look at how much of the picture is used before making it bigger. The lighthouse island filled 10% of its picture, because thousands of crumbs each had a margin. Joining the crumbs, packing on shelves and giving near parts more room made it three times sharper at the same size.
 
 ## Assets
 

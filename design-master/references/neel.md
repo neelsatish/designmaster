@@ -34,7 +34,7 @@ He looked for these for a long time and wants them learned from: "I spent a whil
 - **Daylight** (daylightcomputer.com): light tells the story. Shadows drift over the page, and it goes from pale to amber to dark as you scroll.
 - **General Intelligence** (generalintelligencecompany.com): pixel flowers in a painted park. He wants that look for a game, not for the portfolio.
 
-Learned from building with them (portfolio, `table.html`): take the move, not the picture. Poly's table became the boat's own deck, because the page already had a boat, and Daylight's blinds became the shadow of its rigging.
+Learned from building with them (portfolio, `table.html`): take the move, not the picture. The pieces first landed on the deck of the page's boat, but Neel found that "kind of weird because the laptop just flies off the boat, and the boat also doesn't really fit the atmosphere", and asked for a lighthouse instead, with a desk and a lamp inside. A prop has to belong to the mood of the place, and what happens to it has to make sense there. Daylight's blinds became the shadow of the lighthouse window.
 
 ## Working with him
 

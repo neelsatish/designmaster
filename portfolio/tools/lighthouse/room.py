@@ -30,7 +30,7 @@ thing('Lantern_01', '2k', (-1.60, 1.84, .86), .5, 1.0, group='room')
 thing('dining_chair_02', '2k', (-1.35, .35, 0), 2.1, 1.0, group='room')
 thing('rubber_boots', '2k', (1.55, 1.2, 0), .9, .95, ['rubber_boots_l', 'rubber_boots_r'], group='room')
 def onwall(name, res, a, h, k, **q): return thing(name, res, (*[c for c in on(RI - .06, a, 0)[:2]], h), a + pi, k, group='room', **q)
-onwall('wall_clock', '2k', pi - .79, 1.75, .85); onwall('life_jacket', '2k', pi + 1.44, 1.1, .82)
+onwall('wall_clock', '2k', pi - .69, 2.62, .85); onwall('life_jacket', '2k', pi + 1.44, 1.1, .82)
 # the lamp's light: its bulb, inside the shade
 bpy.context.view_layer.update()
 bv = [lamp.matrix_world @ lamp.data.vertices[i].co for p in lamp.data.polygons if 'glass' in lamp.data.materials[p.material_index].name for i in p.vertices]
