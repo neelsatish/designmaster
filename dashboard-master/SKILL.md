@@ -46,7 +46,7 @@ A mark that shows an amount is drawn to scale from zero. In that version every b
 
 ## Check what the toolkit can draw
 
-Look at how the app draws before promising a look. The four references lean on photographs, wide blurs and a good typeface. Megaladon paints its own window on the processor and can't blur, so each effect there is hand-made and has to be worth it. If the look and the toolkit don't fit, tell Neel before building, with the cost of each way out.
+Look at how the app draws before promising a look. The four references lean on photographs, wide blurs and a good typeface. Megaladon paints its own window on the processor and can't blur, so each effect there is hand-made and has to be worth it. It can draw pictures, so glows and scenes can be made beforehand, and it can carry its own font. A system font is what he called "super duper basic". If the look and the toolkit don't fit, tell Neel before building, with the cost of each way out.
 
 For a native app, agree one screen as an HTML mock at the real window size, using only effects the toolkit can draw, before porting it.
 
