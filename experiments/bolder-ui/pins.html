@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Pin wall</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#d8341a;color:#fff;font:500 17px/1.3 Rubik,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+nav{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;background:#1a0f0ce6;border-radius:14px;padding:5px}
+nav button{all:unset;box-sizing:border-box;min-height:44px;padding:0 20px;display:grid;place-items:center;border-radius:10px;cursor:pointer;color:#ffffffc4}
+nav button[aria-pressed=true]{background:#fff;color:#1a0f0c}nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hint{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);margin:0;padding:7px 14px;border-radius:10px;background:#1a0f0ce6;white-space:nowrap;font-size:15px;transition:opacity .4s}
+@media(max-width:600px){nav button{padding:0 15px;font-size:16px}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head><body>
+<canvas id="c" role="img" aria-label="A wall of moving pins"></canvas>
+<p id="hint" aria-live="polite"></p>
+<nav aria-label="Screens"><button data-f="clock">Clock</button><button data-f="weather">Weather</button><button data-f="timer">Timer</button><button data-f="music">Music</button></nav>
+<script type="module">
+import * as T from 'three';
+const $=s=>document.querySelector(s),cv=$('#c'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.18;
+const S=new T.Scene(),cam=new T.PerspectiveCamera(26,1,1,400);
+const sun=new T.DirectionalLight('#fff1e0',4.6);sun.castShadow=true;sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;S.add(sun,sun.target);
+const hemi=new T.HemisphereLight('#ffffff','#401008',1.15);S.add(hemi);
+const rim=new T.PointLight('#ffffff',0,60,1.4);S.add(rim);
+// each screen has its own colour; the change sweeps over the wall with the pins
+const FACE={clock:['#e8330f','#ffe9d6'],weather:['#0f55d8','#f3fbff'],timer:['#f2a900','#fff7dc'],music:['#e0218a','#ffe3f2']};
+const U={cA:{value:new T.Color(FACE.clock[0])},cB:{value:new T.Color(FACE.clock[0])},hA:{value:new T.Color(FACE.clock[1])},hB:{value:new T.Color(FACE.clock[1])},sweep:{value:new T.Vector3(0,0,999)}};
+let W,H,N,mesh,h,v,tg,av,delay,ctx,img;
+const g2=document.createElement('canvas');
+function patch(m,depth){m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+ s.vertexShader='attribute float aH;attribute float aN;varying float vA;varying float vH;varying vec2 vC;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ float top=step(-1.,position.z);transformed.z+=aH*top;vH=aH;vC=instanceMatrix[3].xy;
+ vA=mix(.16,1.,smoothstep(aN-1.5,aN+.25,transformed.z));`);
+ if(!depth)s.fragmentShader='uniform vec3 cA,cB,hA,hB;uniform vec3 sweep;varying float vA;varying float vH;varying vec2 vC;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float k=smoothstep(sweep.z,sweep.z-5.,distance(vC,sweep.xy));vec3 lo=mix(cA,cB,k),hi=mix(hA,hB,k);
+ diffuseColor.rgb=mix(lo,hi,smoothstep(.9,2.1,vH))*vA*mix(.34,1.,smoothstep(-1.2,-.25,vH));`).replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vA;reflectedLight.directSpecular*=vA;')}}
+const M=new T.MeshPhysicalMaterial({roughness:.42,metalness:0,clearcoat:.35,clearcoatRoughness:.35});patch(M);
+const D=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});patch(D,1);
+function build(){
+ const w=innerWidth,hh=innerHeight,ph=w<hh;
+ if(ph){W=58;H=Math.ceil(W*hh/w)+6;W+=6}else{H=70;W=Math.ceil((H-4)*w/hh)+8}
+ if(W*H>13000){const k=Math.sqrt(13000/(W*H));W=W*k|0;H=H*k|0}
+ N=W*H;if(mesh){S.remove(mesh);mesh.geometry.dispose();mesh.dispose()}
+ const r=.455,p=[[r,-6],[r,-.12],[r*.93,-.035],[r*.8,0],[0,0]].map(a=>new T.Vector2(...a));
+ const G=new T.LatheGeometry(p,ph?12:14);G.rotateX(Math.PI/2);
+ mesh=new T.InstancedMesh(G,M,N);mesh.customDepthMaterial=D;mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;
+ h=new Float32Array(N);v=new Float32Array(N);tg=new Float32Array(N);av=new Float32Array(N);
+ const m=new T.Matrix4;for(let i=0;i<N;i++){m.makeTranslation(i%W-(W-1)/2,(H-1)/2-(i/W|0),0);mesh.setMatrixAt(i,m)}
+ G.setAttribute('aH',new T.InstancedBufferAttribute(h,1).setUsage(T.DynamicDrawUsage));G.setAttribute('aN',new T.InstancedBufferAttribute(av,1).setUsage(T.DynamicDrawUsage));
+ S.add(mesh);g2.width=W;g2.height=H;ctx=g2.getContext('2d',{willReadFrequently:true});
+ R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(w,hh,false);cam.aspect=w/hh;
+ const vis=ph?H-6:H-4,d=vis/2/Math.tan(cam.fov*Math.PI/360);cam.userData.d=d;cam.far=d*2;cam.updateProjectionMatrix();
+ const c=sun.shadow.camera;c.left=-W/2-3;c.right=W/2+3;c.top=H/2+3;c.bottom=-H/2-3;c.near=1;c.far=200;c.updateProjectionMatrix();sun.shadow.mapSize.set(ph?2048:4096,ph?3072:2048);
+ if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+}
+// ---- what the wall shows: a small height picture, one pixel per pin
+let face='clock',t=0,hour=null,mins=25,left=25*60,run=false,play=false,an=null,fd=new Uint8Array(64),drops=[],lastFace='clock';
+const fill=(a)=>{ctx.fillStyle=`rgba(255,255,255,${a})`};
+function text(s,x,y,size,maxW,al='center'){ctx.textAlign=al;ctx.textBaseline='alphabetic';ctx.font=`800 ${size}px Rubik,sans-serif`;const w=ctx.measureText(s).width;if(w>maxW){size*=maxW/w;ctx.font=`800 ${size}px Rubik,sans-serif`}ctx.fillText(s,x,y);return size}
+const F={
+ clock(){const d=new Date,p=W<H,hh=String(d.getHours()).padStart(2,'0'),mm=String(d.getMinutes()).padStart(2,'0'),cx=W/2;fill(1);
+  if(p){text(hh,cx,H*.42,40,W-22);text(mm,cx,H*.42+34,40,W-22)}else text(hh+':'+mm,cx,H*.60,46,W-26);
+  // seconds run round the edge
+  const s=(d.getSeconds()+d.getMilliseconds()/1000)/60,x0=p?7:7,y0=p?14:9,ww=W-2*x0,h2=H-2*y0-(p?14:6),L=2*(ww+h2),n=60;
+  for(let i=0;i<n;i++){let q=((i+.5)/n*L+ww/2)%L,x,y;if(q<ww){x=x0+q;y=y0}else if(q<ww+h2){x=x0+ww;y=y0+q-ww}else if(q<2*ww+h2){x=x0+ww-(q-ww-h2);y=y0+h2}else{x=x0;y=y0+h2-(q-2*ww-h2)}
+   const k=(i+1)/n<=s?.85:i/n<s?.85*(s*n-i):.22;fill(k);ctx.fillRect(Math.round(x)-1,Math.round(y)-1,2,2)}},
+ weather(){const p=W<H,hr=hour??new Date().getHours(),w=WX(hr),cx=p?W/2:W*.70,cy=p?H*.24:H*.30,R0=p?15:18;
+  if(w.sun>0){for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=x-cx-(w.cloud*7),dy=y-cy+w.cloud*7,r=Math.hypot(dx,dy)/R0;if(r<1)ex[y*W+x]=Math.max(ex[y*W+x],(Math.sqrt(1-r*r)*2.3+.8)*w.sun);else{const a=Math.atan2(dy,dx),b=Math.cos(a*12+t*.5);if(r>1.25&&r<1.25+.45&&b>.45)ex[y*W+x]=1.5*w.sun*(1-w.cloud*.6)}}}
+  if(w.cloud>.05){const B=[[-11,3,8],[0,-2,11],[11,3,8.5],[4,5,8],[-5,5,8]];const dr=Math.sin(t*.35)*1.5;for(let y=0;y<H;y++)for(let x=0;x<W;x++){let m=0;for(const b of B){const dx=x-cx-b[0]-dr,dy=y-cy-b[1]-2,q=1-(dx*dx+dy*dy)/(b[2]*b[2]);if(q>0)m=Math.max(m,Math.sqrt(q)*b[2]*.24)}if(m>0&&y<cy+11)ex[y*W+x]=Math.max(ex[y*W+x],(m+1.1)*w.cloud)}}
+  if(w.rain>0){for(const d of drops){const x=Math.round(cx+d.x*17),y=cy+13+((d.y+t*d.s)%1)*(p?13:15);for(let k=0;k<3;k++){const yy=Math.round(y)-k;if(yy>cy+11&&yy<cy+(p?28:30)&&x>=0&&x<W)ex[yy*W+x]=(1.9-k*.5)*w.rain}}}
+  fill(1);if(p){text(w.t+'°',W/2+2,H*.66,34,W-14);fill(.95);text(w.n,W/2,H*.66+12,9.5,W-12)}else{text(w.t+'°',W*.28,H*.53,42,W*.42);fill(.95);text(w.n,W*.28,H*.53+14,12,W*.40)}
+  const y=H-(p?22:13),x0=p?8:10,ww=W-2*x0;for(let i=0;i<24;i++){const q=WX(i);const hh=(q.t-12)*.55;fill(i===hr?1:.38);const bw=ww/24;ctx.fillRect(Math.round(x0+i*bw),y-(i===hr?4:3)+0,Math.max(1,Math.round(bw)-1),i===hr?4:3)}},
+ timer(){const p=W<H,f=left/3600,bot=H,top=H-(H-(p?14:8))*Math.min(1,left/3600);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const s=top+Math.sin(x*.22+t*2)*.8+Math.sin(x*.09-t*1.3)*1.1;if(y>s)ex[y*W+x]=-1.35}
+  const m=Math.floor(left/60),s=Math.floor(left%60);fill(1);if(p){text(String(m).padStart(2,'0'),W/2,H*.42,44,W-14);text(String(s).padStart(2,'0'),W/2,H*.42+36,44,W-14)}else text(String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'),W/2,H*.60,46,W-26)},
+ music(){const p=W<H,cx=(W-1)/2,cy=(H-1)/2-(p?6:3);if(an)an.getByteFrequencyData(fd);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy),a=Math.abs(Math.atan2(dx,-dy))/Math.PI;
+   const b=play?fd[Math.min(40,1+Math.floor(a*34))]/255:.0,bass=play?fd[2]/255:.12+.05*Math.sin(t*1.6);
+   const r0=9+bass*2.5,len=play?b*24:3+2*Math.sin(a*20+t*1.4);
+   const seg=(Math.atan2(dx,-dy)*32/Math.PI+64)%2;
+   if(r<r0){ex[y*W+x]=1.2+Math.sqrt(1-(r/r0)**2)*(1.2+bass*2.4)}else if(r>r0+2.2&&r<r0+2.2+len&&seg<1.25)ex[y*W+x]=.9+(1-(r-r0-2)/(len+1))*1.9;else ex[y*W+x]=Math.sin(r*.42-t*3)*.28*(play?.5+bass:.5)}
+  if(!play){ // a play mark pressed into the dome
+   for(let y=-4;y<=4;y++)for(let x=-3;x<=4;x++)if(Math.abs(y)<=(4-x)*.58+.2)ex[Math.round(cy+y)*W+Math.round(cx+x)]=4.1}}
+};
+let ex=new Float32Array(1);
+// a made-up day in the hills, sample data
+const WX=h=>{const T_=[14,14,13,13,12,13,14,16,19,21,23,24,25,24,21,19,18,19,20,19,17,16,15,15][h];const r=h>=14&&h<17,c=h>=12&&h<18?1:h>=10&&h<12?.75:0,n=h<6||h>=20;return{t:T_,rain:r?1:0,cloud:c,sun:r||(c===1)?0:1,n:r?'Rain':c===1?'Cloudy':c?'Some sun':n?'Clear night':'Sunny'}};
+for(let i=0;i<46;i++)drops.push({x:Math.random()*2-1,y:Math.random(),s:.7+Math.random()*.5});
+const HINT={clock:'Push the pins',weather:'Drag sideways to move through the day',timer:'Drag up or down to set it, tap to start',music:'Tap the dome to play'};
+let sweepOn=false,swT=0;
+function go(f,x=0,y=-H/2){if(f===face&&f!=='clock')return;const from=face;face=f;U.cA.value.copy(U.cB.value);U.hA.value.copy(U.hB.value);U.cB.value.set(FACE[f][0]);U.hB.value.set(FACE[f][1]);U.sweep.value.set(x,y,0);sweepOn=true;swT=0;
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));$('#hint').textContent=HINT[f];$('#hint').style.opacity=1;clearTimeout(go.t);go.t=setTimeout(()=>$('#hint').style.opacity=0,5000);
+ cv.setAttribute('aria-label','A wall of moving pins showing: '+f)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{const r=b.getBoundingClientRect(),q=toWall(r.left+r.width/2,r.top);go(b.dataset.f,q.x,q.y)});
+// ---- hands
+const ray=new T.Raycaster,pl=new T.Plane(new T.Vector3(0,0,1),0);
+function toWall(x,y){ray.setFromCamera(new T.Vector2(x/innerWidth*2-1,1-y/innerHeight*2),cam);const o=new T.Vector3;ray.ray.intersectPlane(pl,o);return o}
+let P={x:999,y:999,on:0,k:0},dn=null,mx=0,my=0;
+cv.addEventListener('pointermove',e=>{const q=toWall(e.clientX,e.clientY);P.x=q.x;P.y=q.y;P.on=1;mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
+ if(dn){const dx=e.clientX-dn.x,dy=e.clientY-dn.y;if(Math.hypot(dx,dy)>6)dn.m=1;
+  if(face==='weather'&&dn.m)hour=(((dn.h+Math.round(dx/innerWidth*24*(innerWidth<600?1.2:1)))%24)+24)%24;
+  if(face==='timer'&&dn.m){run=false;mins=Math.max(1,Math.min(60,Math.round(dn.min-dy/innerHeight*75)));left=mins*60}}});
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const q=toWall(e.clientX,e.clientY);P.x=q.x;P.y=q.y;P.on=1;P.k=1;dn={x:e.clientX,y:e.clientY,h:hour??new Date().getHours(),min:left/60,m:0}});
+cv.addEventListener('pointerup',e=>{P.k=0;if(dn&&!dn.m){ripples.push({x:P.x,y:P.y,t:0});if(face==='timer')run=!run;if(face==='music')toggle()}dn=null;if(e.pointerType!=='mouse')P.on=0});
+cv.addEventListener('pointerleave',()=>P.on=0);
+addEventListener('keydown',e=>{if(e.target.closest('button')&&(e.key===' '||e.key==='Enter'))return;const s=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;
+ if(s&&face==='weather')hour=((hour??new Date().getHours())+s+24)%24;if(s&&face==='timer'){run=false;left=Math.max(60,Math.min(3600,Math.round(left/60)*60+s*60))}if(e.key===' '){if(face==='timer')run=!run;if(face==='music')toggle()}});
+const ripples=[];
+// ---- a small loop made on the spot, so there is something to dance to
+let ac,next=0,step=0,out;
+function toggle(){if(!ac){ac=new(window.AudioContext||webkitAudioContext);an=ac.createAnalyser();an.fftSize=256;fd=new Uint8Array(an.frequencyBinCount);an.smoothingTimeConstant=.72;out=ac.createGain();out.gain.value=.55;out.connect(an);an.connect(ac.destination)}play=!play;if(play){ac.resume();next=ac.currentTime+.05}else ac.suspend()}
+function note(f,at,len,type,g,cut){const o=ac.createOscillator(),q=ac.createGain(),l=ac.createBiquadFilter();o.type=type;o.frequency.value=f;l.type='lowpass';l.frequency.setValueAtTime(cut,at);l.frequency.exponentialRampToValueAtTime(cut*.3+60,at+len);q.gain.setValueAtTime(0,at);q.gain.linearRampToValueAtTime(g,at+.008);q.gain.exponentialRampToValueAtTime(.001,at+len);o.connect(l).connect(q).connect(out);o.start(at);o.stop(at+len+.05)}
+function seq(){if(!play||!ac)return;while(next<ac.currentTime+.15){const s=step%16,bar=(step>>4)%4,root=[55,43.65,65.41,49][bar];
+ if(s%4===0){const o=ac.createOscillator(),q=ac.createGain();o.frequency.setValueAtTime(150,next);o.frequency.exponentialRampToValueAtTime(42,next+.12);q.gain.setValueAtTime(.95,next);q.gain.exponentialRampToValueAtTime(.001,next+.32);o.connect(q).connect(out);o.start(next);o.stop(next+.35)}
+ if(s%4===2){const n=ac.createBufferSource(),b=ac.createBuffer(1,2400,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<2400;i++)d[i]=(Math.random()*2-1)*(1-i/2400)**3;const f=ac.createBiquadFilter(),q=ac.createGain();f.type='highpass';f.frequency.value=7000;q.gain.value=.22;n.buffer=b;n.connect(f).connect(q).connect(out);n.start(next)}
+ if([0,3,6,10,11,14].includes(s))note(root*2,next,.22,'sawtooth',.26,700);
+ if(s===0)[4,4.76,6,7.13].forEach((m,i)=>note(root*m*(bar===0||bar===3?1:1.06*0+1),next,1.7,'sawtooth',.045,1500));
+ if([2,5,8,13].includes(s))note(root*[8,12,9.5,16][(step*7>>1)%4],next,.4,'triangle',.13,3500);
+ next+=60/112/4;step++}}
+// ---- springs
+function tick(dt){t+=dt;if(run){left=Math.max(0,left-dt);if(!left){run=false;ripples.push({x:0,y:0,t:0})}}seq();
+ if(sweepOn){swT+=dt;U.sweep.value.z=swT*95;if(U.sweep.value.z>W+H+20)sweepOn=false}
+ if(ex.length!==N)ex=new Float32Array(N);ex.fill(0);ctx.clearRect(0,0,W,H);F[face]();img=ctx.getImageData(0,0,W,H).data;
+ for(const r of ripples)r.t+=dt;while(ripples[0]&&ripples[0].t>2.5)ripples.shift();
+ const kk=150,cc=15,n=Math.max(1,Math.round(dt/.012)),q=dt/n;
+ for(let i=0;i<N;i++){const x=i%W-(W-1)/2,y=(H-1)/2-(i/W|0);
+  const wait=sweepOn&&Math.hypot(x-U.sweep.value.x,y-U.sweep.value.y)>U.sweep.value.z;
+  if(!wait)tg[i]=Math.max(ex[i],0)+Math.min(0,ex[i])*(1-img[i*4+3]/255)+img[i*4+3]/255*(2.7-Math.max(ex[i],0)*.6);
+  let g=tg[i];if(sweepOn){const e=U.sweep.value.z-Math.hypot(x-U.sweep.value.x,y-U.sweep.value.y);if(e>0&&e<9)g+=1.6*Math.sin(e/9*Math.PI)}
+  if(P.on){const d=(x-P.x)**2+(y-P.y)**2;if(d<140)g-=(P.k?3.4:1.9)*Math.exp(-d/(P.k?26:15))}
+  for(const r of ripples){const e=Math.hypot(x-r.x,y-r.y)-r.t*42;if(e>-14&&e<4)g+=Math.sin(e*.55)*1.5*Math.exp(-r.t*1.6)}
+  if(still){h[i]=tg[i];continue}
+  for(let s=0;s<n;s++){v[i]+=((g-h[i])*kk-v[i]*cc)*q;h[i]+=v[i]*q}}
+ for(let i=0;i<N;i++){const x=i%W;av[i]=(h[x?i-1:i]+h[x<W-1?i+1:i]+h[i>=W?i-W:i]+h[i<N-W?i+W:i])/4}
+ mesh.geometry.attributes.aH.needsUpdate=mesh.geometry.attributes.aN.needsUpdate=true;
+ // the light leans the way you do, and the lens a little
+ lx+=((mx)-lx)*Math.min(1,dt*3);ly+=((my)-ly)*Math.min(1,dt*3);
+ sun.position.set(-34+lx*46,40-ly*26,30);const d=cam.userData.d;cam.position.set(lx*9,-7-ly*6,d);cam.lookAt(0,-.6,0);R.render(S,cam)}
+let lx=0,ly=0,last=0;
+function loop(n){const dt=Math.min(.05,(n-last)/1000||.016);last=n;tick(dt);requestAnimationFrame(loop)}
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(build,120)});
+build();cam.position.set(0,-7,cam.userData.d);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+document.querySelector('[data-f=clock]').setAttribute('aria-pressed',true);$('#hint').textContent=HINT.clock;go.t=setTimeout(()=>$('#hint').style.opacity=0,5000);
+Object.assign(window,{pinTick:tick,pinGo:go,pinSet:o=>{if('hour'in o)hour=o.hour;if('left'in o)left=o.left;if('play'in o){play=o.play;for(let i=0;i<64;i++)fd[i]=255*Math.max(0,.95-i/50)*(.55+.45*Math.sin(i*1.9))}if(o.p)P={...P,...o.p}}});
+document.fonts.load('800 40px Rubik').finally(()=>{if(!location.search.includes('step'))requestAnimationFrame(loop);window.ready=1});
+</script></body></html>

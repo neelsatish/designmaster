@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The room</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0807;color:#fff4e8;font:500 17px/1.3 "Hanken Grotesk",system-ui,sans-serif}
+#st{position:fixed;left:0;top:0;width:100%;overflow:hidden;touch-action:none}canvas{display:block;width:100%;height:100%}
+.o{position:absolute;border-radius:16px;cursor:ns-resize;touch-action:none;outline-offset:2px}.o.w{cursor:ew-resize}.o:focus-visible{outline:2px solid #fff4e8}
+#tag{position:absolute;left:0;top:0;pointer-events:none;background:#120c09e8;border-radius:12px;padding:8px 13px;white-space:nowrap;opacity:0;transition:opacity .2s;display:flex;gap:9px;align-items:center}
+#tag.on{opacity:1}#tag i{width:14px;height:14px;border-radius:50%;flex:none}#tag b{font-weight:600}#tag span{font-variant-numeric:tabular-nums}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:26px 34px max(26px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:20px;pointer-events:none;background:linear-gradient(#0b080700,#0b0807d0)}
+#ui>*{pointer-events:auto}#time{font-size:58px;line-height:.9;font-weight:300;letter-spacing:-.03em;font-variant-numeric:tabular-nums}#sub{margin-top:10px;color:#fff4e8d8}
+#sc{display:flex;gap:6px;flex-wrap:wrap}#sc button{font:inherit;color:inherit;background:#120c09d0;border:0;min-height:46px;padding:0 19px;border-radius:12px;cursor:pointer}#sc button:hover{background:#2a1d16}#sc button[aria-pressed=true]{background:#fff4e8;color:#120c09}#sc button:focus-visible{outline:2px solid #fff4e8;outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#0b0807;transition:opacity .8s;pointer-events:none}
+@media(max-aspect-ratio:1/1){#ui{flex-direction:column;align-items:flex-start;padding:22px 20px max(24px,env(safe-area-inset-bottom));background:none}#time{font-size:64px}#sc button{background:#2a1d16}}
+</style></head><body>
+<div id="st"><canvas id="c" aria-hidden="true"></canvas><div id="tag" aria-hidden="true"><i></i><b></b><span></span></div></div>
+<div id="ui"><div><div id="time"></div><div id="sub"></div></div><div id="sc" role="group" aria-label="Scenes"></div></div>
+<div id="load" role="status">Lighting the room</div>
+<script id="fs" type="x-shader">#version 300 es
+precision highp float;out vec4 O;in vec2 v;
+uniform sampler2D dawn,day,late,dusk,pendant,arm,pipe,tv,stove,film;uniform vec4 sky;uniform vec3 night,cP,cA,cL;uniform float kT,kS,t,ex,asp;uniform vec2 pP,pA,pL,pSun;uniform float sunK;uniform vec4 qT,qF;uniform float hov;uniform vec2 res;
+vec3 g(sampler2D s){vec3 c=texture(s,v).rgb;c*=c;return c/(1.004-c);}
+vec3 lim(vec3 c,float k){float m=max(c.r,max(c.g,c.b));return c*min(1.,k/max(m,1e-4));}
+float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fb(vec2 p){return ns(p)*.55+ns(p*2.1+3.)*.3+ns(p*4.3+7.)*.15;}
+float gl(vec2 p,float r){vec2 d=(v-p)*vec2(asp,1.);return exp(-length(d)/r);}
+void main(){
+ vec3 c=g(dawn)*sky.x+g(day)*sky.y+g(late)*sky.z;vec3 du=g(dusk);c+=du*sky.w+dot(du,vec3(.35))*night;
+ c+=lim(g(pendant),2.2)*cP+lim(g(arm),3.)*cA+lim(g(pipe),3.5)*cL;
+ // the telly plays, and its light on the room is the colour of what is on
+ float x=.12+.5*fract(t*.006);float cut=floor(t/7.);x=fract(cut*.377)*.6+fract(t/7.)*.05;
+ vec3 av=textureLod(film,vec2(x+.12,.5),6.).rgb;av=av*av*(1.+.08*sin(t*31.)*sin(t*7.));
+ vec2 q=(v-qT.xy)/(qT.zw-qT.xy);vec3 tl=g(tv);
+ if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec2 w=q-.5;w*=1.+dot(w,w)*.25;w+=.5;vec3 f=texture(film,vec2(x+w.x*.25,w.y)).rgb;f*=f;f*=.78+.22*sin(w.y*300.);f+=(h1(v*res+t)-.5)*.07;float e=smoothstep(.5,.42,abs(q.x-.5))*smoothstep(.5,.42,abs(q.y-.5));tl=f*e*2.4;c+=tl*kT;}
+ else c+=tl*av*2.6*kT;
+ float fk=.80+.20*ns(vec2(t*7.,2.))+.12*(ns(vec2(t*17.,9.))-.5);c+=g(stove)*kS*fk;
+ vec2 f=(v-qF.xy)/(qF.zw-qF.xy);if(f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.){float y=1.-f.y;float n=fb(vec2(f.x*4.5,y*2.6-t*1.9)+fb(vec2(f.x*3.,y*2.-t))*.9);float a=smoothstep(.12+y*.95,.55+y*.95,n+.42)*smoothstep(0.,.14,f.x)*smoothstep(1.,.86,f.x);vec3 fc=mix(vec3(2.2,.28,.02),vec3(5.,2.4,.6),smoothstep(.35,1.,a*(1.2-y)));float em=smoothstep(.22,0.,y)*(.5+ns(vec2(f.x*16.,t*.6)));c+=(fc*a+vec3(2.6,.45,.05)*em)*sqrt(kS)*step(.004,kS);}
+ // air: a little glow round whatever is lit
+ c+=cP*vec3(1,.7,.42)*(gl(pP,.10)*.20+gl(pP,.34)*.030)+cA*vec3(1,.62,.32)*(gl(pA,.05)*.22+gl(pA,.22)*.03)+cL*vec3(1,.62,.3)*(gl(pL,.05)*.35+gl(pL,.22)*.035);
+ c+=vec3(1,.33,.07)*kS*fk*gl((qF.xy+qF.zw)*.5,.09)*.10;c+=vec3(1.,.72,.42)*sunK*(gl(pSun,.06)*.8+gl(pSun,.32)*.12);
+ c*=ex;vec2 d=v-.5;c*=1.-.55*dot(d,d);
+ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));O=vec4(c+(h1(v*res+fract(t))-.5)/170.,1.);}
+</script>
+<script type="module">
+const $=s=>document.querySelector(s),st=$('#st'),cv=$('#c'),step=location.search.includes('step'),gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:step}),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const P={"fire": [[0.9308834671974182, 0.312723845243454], [0.976448118686676, 0.30968108773231506], [0.976448118686676, 0.24713438749313354], [0.9308834671974182, 0.251076340675354]], "tv": [[0.7007982134819031, 0.42788219451904297], [0.7616509795188904, 0.42721521854400635], [0.7616509795188904, 0.34224188327789307], [0.7007982134819031, 0.34351104497909546]], "pendant": [0.29423078894615173, 0.8290255665779114], "arm": [0.4712424576282501, 0.5213332772254944], "pipe": [0.6046696305274963, 0.39607009291648865], "stove": [0.954117476940155, 0.2792876064777374], "win0": [0.10262007266283035, 0.8202173709869385], "win1": [0.5038209557533264, 0.38094836473464966]};
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,`#version 300 es
+in vec2 a;out vec2 v;uniform vec4 vw;void main(){vec2 u=a*.5+.5;v=vw.xy+vec2(u.x,1.-u.y)*vw.zw;gl_Position=vec4(a,0.,1.);}`));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,$('#fs').textContent));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+const U=new Proxy({},{get:(o,k)=>o[k]??=gl.getUniformLocation(pr,k)});
+const tex=['dawn','day','late','dusk','pendant','arm','pipe','tv','stove','film'];
+await Promise.all(tex.map((n,i)=>new Promise((ok,no)=>{const m=new Image;m.crossOrigin='anonymous';m.onerror=no;m.onload=()=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB8,gl.RGB,gl.UNSIGNED_BYTE,m);const mip=n==='film';if(mip)gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,mip?gl.REPEAT:gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.uniform1i(U[n],i);ok()};m.src=`room/${n}.jpg`})));
+const F=p=>[p[0],1-p[1]];
+const quad=q=>[Math.min(q[0][0],q[3][0]),1-Math.max(q[0][1],q[1][1]),Math.max(q[1][0],q[2][0]),1-Math.min(q[2][1],q[3][1])];
+const qT=quad(P.tv),qF=quad(P.fire);gl.uniform4fv(U.qT,qT);gl.uniform4fv(U.qF,qF);gl.uniform2fv(U.pP,F(P.pendant));gl.uniform2fv(U.pA,[.507,.508]);gl.uniform2fv(U.pL,F(P.pipe));gl.uniform1f(U.asp,16/9);
+const w0=F(P.win0),w1=F(P.win1),sun=[w0[0]+(w1[0]-w0[0])*.70,w0[1]+(w1[1]-w0[1])*.14];gl.uniform2fv(U.pSun,sun);
+// ---- what you can take hold of. Boxes are fractions of the picture
+const cen=(p,rx,ry,oy=0)=>[p[0]-rx,p[1]+oy-ry,p[0]+rx,p[1]+oy+ry];
+const T=[{k:'win',n:'Window',b:[...w0,...w1]},{k:'pendant',n:'Ceiling lamp',b:cen(F(P.pendant),.036,.085),hue:0},{k:'arm',n:'Reading lamp',b:[.455,.45,.527,.67],hue:0},{k:'pipe',n:'Side lamp',b:cen(F(P.pipe),.028,.075,.02),hue:0},{k:'tv',n:'TV',b:[qT[0]-.012,qT[1]-.03,qT[2]+.022,qT[3]+.03]},{k:'stove',n:'Stove',b:[qF[0]-.05,qF[1]-.30,1,qF[3]+.16]}];
+const L={pendant:0,arm:.75,pipe:.55,tv:.5,stove:.8},cur={pendant:0,arm:0,pipe:0,tv:0,stove:0},mem={...L,pendant:.7};let hr=21.2,chr=19.2;
+// sideways on a lamp runs through these, from cold light to warm to colours; 0 is the bulb it came with
+const RAMP=[[-1,[.25,.55,1.9]],[-.6,[.62,.95,1.5]],[-.3,[1,.92,.82]],[0,[1,.64,.34]],[.3,[1.25,.34,.06]],[.55,[1.4,.10,.16]],[.8,[1.15,.12,.95]],[1,[.55,.14,1.7]]];
+const ramp=x=>{for(let i=1;i<RAMP.length;i++)if(x<=RAMP[i][0]){const[a,A]=RAMP[i-1],[b,B]=RAMP[i],k=(x-a)/(b-a);return A.map((v,j)=>v+(B[j]-v)*k)}return RAMP.at(-1)[1]};
+const SC={Reading:{hr:21.2,L:{pendant:0,arm:.95,pipe:.35,tv:0,stove:.7}},Film:{hr:22.5,L:{pendant:0,arm:0,pipe:.12,tv:1,stove:.35}},Party:{hr:23,L:{pendant:.7,arm:.8,pipe:.9,tv:.6,stove:.8},hue:{pendant:.86,arm:-1,pipe:.55}},Sunset:{hr:17.4,L:{pendant:0,arm:0,pipe:0,tv:0,stove:.25}},Morning:{hr:9.5,L:{pendant:0,arm:0,pipe:0,tv:0,stove:0}}};
+let ch={};T.forEach(o=>{if('hue'in o)ch[o.k]=0});
+for(const n in SC){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{const s=SC[n];Object.assign(L,s.L);hr=s.hr;T.forEach(o=>{if('hue'in o)o.hue=s.hue?.[o.k]??0});mark(n);say()};$('#sc').append(b)}
+const mark=n=>document.querySelectorAll('#sc button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===n));mark('');
+const clock=h=>{h=((h%24)+24)%24;let H=Math.floor(h),M=Math.floor((h-H)*12)*5;return`${H%12||12}:${String(M).padStart(2,'0')} ${H<12?'am':'pm'}`};
+const deg=()=>Math.round(17+L.stove*7);
+function say(){$('#time').textContent=clock(hr);const n=['pendant','arm','pipe'].filter(k=>L[k]>.01).length;$('#sub').textContent=`Living room, ${deg()}°, ${n?n+(n>1?' lamps on':' lamp on'):'lamps off'}`;T.forEach(o=>{if(o.k==='win'){o.e.setAttribute('aria-valuenow',hr.toFixed(1));o.e.setAttribute('aria-valuetext',clock(hr))}else o.e.setAttribute('aria-valuenow',Math.round(L[o.k]*100))})}
+// ---- hands
+let hold=null,over=null,pan=.06,dirty=1;const tag=$('#tag');
+const val=o=>o.k==='win'?clock(hr):o.k==='stove'?(L.stove>.01?deg()+'°':'Out'):L[o.k]>.01?Math.round(L[o.k]*100)+'%':'Off';
+function label(){const o=hold?.o||over;tag.classList.toggle('on',!!o);if(!o)return;tag.children[1].textContent=o.n;tag.children[2].textContent=val(o);const s=tag.children[0];s.style.display='hue'in o?'':'none';if('hue'in o){const c=ramp(o.hue),m=Math.max(...c);s.style.background=`rgb(${c.map(v=>Math.round(255*(v/m)**.45))})`}
+ const r=box(o),tw=tag.offsetWidth;let x=(r[0]+r[2])/2-tw/2,y=r[1]-50;if(o.k==='win'){y=r[1]+14}if(o.k==='pendant'||y<8)y=o.k==='win'?r[1]+14:r[3]+10;tag.style.transform=`translate(${Math.max(8,Math.min(VW-tw-8,x))}px,${y}px)`}
+T.forEach(o=>{const e=document.createElement('div');e.className='o'+(o.k==='win'?' w':'');e.tabIndex=0;e.setAttribute('role','slider');e.setAttribute('aria-label',o.k==='win'?'Time of day':o.n);e.setAttribute('aria-valuemin',0);e.setAttribute('aria-valuemax',o.k==='win'?24:100);st.append(e);o.e=e;
+ e.onpointerenter=()=>{over=o;label()};e.onpointerleave=()=>{if(over===o)over=null;label()};e.onfocus=()=>{if(e.matches(':focus-visible')){over=o;label()}};e.onblur=()=>{over=null;label()};
+ e.onpointerdown=v=>{v.stopPropagation();e.setPointerCapture(v.pointerId);hold={o,x:v.clientX,y:v.clientY,l:L[o.k],h:hr,q:o.hue,m:0};label()};
+ e.onpointermove=v=>{if(hold?.o!==o)return;const dx=v.clientX-hold.x,dy=v.clientY-hold.y;if(!hold.m&&Math.hypot(dx,dy)<6)return;if(!hold.m)hold.m=Math.abs(dx)>Math.abs(dy)?'x':'y';
+  if(o.k==='win')hr=(hold.h+dx/Math.max(320,VW*.42)*14+48)%24;else if(hold.m==='y'||!('hue'in o))L[o.k]=Math.max(0,Math.min(1,hold.l-dy/200));else o.hue=Math.max(-1,Math.min(1,hold.q+dx/220));mark('');say();label()};
+ e.onpointerup=e.onpointercancel=()=>{if(hold&&!hold.m&&o.k!=='win'){if(L[o.k]>.01){mem[o.k]=L[o.k];L[o.k]=0}else L[o.k]=mem[o.k]||.8;mark('');say()}hold=null;label()};
+ e.onkeydown=v=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[v.key];if(s){v.preventDefault();if(o.k==='win')hr=(hr+s*.5+24)%24;else if('hue'in o&&/Left|Right/.test(v.key))o.hue=Math.max(-1,Math.min(1,o.hue+s*.1));else L[o.k]=Math.max(0,Math.min(1,L[o.k]+s*.1));mark('');say();label()}else if((v.key==='Enter'||v.key===' ')&&o.k!=='win'){v.preventDefault();L[o.k]=L[o.k]>.01?0:mem[o.k]||.8;say();label()}}});
+let pd=null;st.onpointerdown=e=>{pd={x:e.clientX,p:pan};st.setPointerCapture(e.pointerId)};st.onpointermove=e=>{if(pd){pan=pd.p-(e.clientX-pd.x)/VW*vw[2];lay()}};st.onpointerup=st.onpointercancel=()=>pd=null;
+let VW,VH,vw=[0,0,1,1];
+function box(o){const f=(x,y)=>[(x-vw[0])/vw[2]*VW,(y-vw[1])/vw[3]*VH];return[...f(o.b[0],o.b[1]),...f(o.b[2],o.b[3])]}
+function lay(){const A=16/9;VW=innerWidth;const tall=VW<innerHeight;VH=tall?Math.min(innerHeight-215,VW*1.55):innerHeight;st.style.height=VH+'px';const a=VW/VH;if(a>A){const h=A/a;vw=[0,(1-h)*.55,1,h]}else{const w=a/A;pan=Math.max(0,Math.min(1-w,tall?pan:(1-w)/2));vw=[pan,0,w,1]}
+ const k=Math.min(devicePixelRatio||1,2),W=Math.round(VW*k),H=Math.round(VH*k);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}gl.viewport(0,0,W,H);gl.uniform4fv(U.vw,vw);gl.uniform2f(U.res,W,H);T.forEach(o=>{const r=box(o),px=Math.max(0,44-(r[2]-r[0]))/2;Object.assign(o.e.style,{left:r[0]-px+'px',top:r[1]+'px',width:r[2]-r[0]+2*px+'px',height:r[3]-r[1]+'px'})});label()}
+addEventListener('resize',lay);
+// ---- the day: how much of each hour's light is in the room
+const DAY=[[0,0,0,0,0,1],[5,0,0,0,0,1],[6.2,1,0,0,0,.2],[7.5,.7,.5,0,0,0],[9.5,0,1,0,0,0],[14,0,1.05,0,0,0],[16.2,0,.45,.75,0,0],[17.4,0,0,1,0,0],[18.4,0,0,.25,.8,0],[19.2,0,0,0,.7,.3],[20.3,0,0,0,.12,1],[21.1,0,0,0,.02,1],[24,0,0,0,0,1]];
+const day=h=>{for(let i=1;i<DAY.length;i++)if(h<=DAY[i][0]){const a=DAY[i-1],b=DAY[i],k=(h-a[0])/(b[0]-a[0]);return a.slice(1).map((v,j)=>v+(b[j+1]-v)*k)}};
+let t=0,ex=1;const G=window.GAIN={sky:[2.0,2.9,1.5,.8],night:[.006,.012,.028],pendant:1.9,arm:1.5,pipe:1.25,tv:1.0,stove:1.1};
+function tick(dt){t+=calm?0:dt;const e=1-Math.exp(-dt*5);for(const k in cur)cur[k]+=(L[k]-cur[k])*e;let d=hr-chr;if(d>12)d-=24;if(d<-12)d+=24;chr=(chr+d*(1-Math.exp(-dt*(hold?.o.k==='win'?14:2.6)))+24)%24;
+ for(const o of T)if('hue'in o)ch[o.k]+=(o.hue-ch[o.k])*e;
+ const s=day(chr),B={pendant:[1,.7,.42],arm:[1,.62,.32],pipe:[1,.62,.31]};
+ const col=k=>{const c=ramp(ch[k]),l=cur[k]**1.7*G[k];return c.map((v,i)=>v/(B[k][i]/B[k][1]*.64)*l*(i===2?Math.min(1,.55/B[k][2]):1))};
+ const tot=s[0]*.9+s[1]*1.2+s[2]*1.1+s[3]*.8+(cur.pendant**1.7*1.5+cur.arm**1.7*1.1+cur.pipe**1.7*.9+cur.tv**1.5*.6+cur.stove**1.5*.7);
+ ex+=(1.55/(.62+tot*.62)-ex)*(1-Math.exp(-dt*2.4));
+ gl.uniform4f(U.sky,...s.slice(0,4).map((v,i)=>v*G.sky[i]));gl.uniform3f(U.night,...G.night.map(v=>v*s[4]));gl.uniform3fv(U.cP,col('pendant'));gl.uniform3fv(U.cA,col('arm'));gl.uniform3fv(U.cL,col('pipe'));gl.uniform1f(U.kT,cur.tv**1.5*G.tv);gl.uniform1f(U.kS,cur.stove**1.5*G.stove);gl.uniform1f(U.sunK,s[2]**2*.55);gl.uniform1f(U.t,t%600);gl.uniform1f(U.ex,ex);gl.drawArrays(gl.TRIANGLES,0,3)}
+lay();say();const want={...L};for(const k in L)L[k]=0;['stove','tv','arm','pipe','pendant'].forEach((k,i)=>setTimeout(()=>{if(L[k]===0)L[k]=want[k];say()},step?0:700+i*450));
+$('#load').style.opacity=0;
+let last=0;const loop=n=>{const dt=Math.min(.05,(n-last)/1000||.016);last=n;tick(dt);requestAnimationFrame(loop)};if(!step)requestAnimationFrame(loop);
+Object.assign(window,{rTick:tick,rScene:n=>[...document.querySelectorAll('#sc button')].find(b=>b.textContent===n).click(),rOver:k=>{over=T.find(o=>o.k===k);label()}});setTimeout(()=>window.ready=1,100);
+</script></body></html>
