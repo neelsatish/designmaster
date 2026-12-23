@@ -125,13 +125,13 @@ const ISLE = `uniform sampler2D tShore; uniform vec2 uIsle, uLampDir; uniform ve
 const SHORE = `
   vec2 fromIsle = vQ - uBoat.xy, il = vec2(uIsle.x * fromIsle.x - uIsle.y * fromIsle.y, uIsle.y * fromIsle.x + uIsle.x * fromIsle.y);
   vec2 su = vec2(il.x, il.y) / 128.0 + 0.5;
-  if (uHasShore > 0.5 && all(greaterThan(su, vec2(0.0))) && all(lessThan(su, vec2(1.0)))) {
+  if (uHasShore > 0.0 && all(greaterThan(su, vec2(0.0))) && all(lessThan(su, vec2(1.0)))) {
     float off = (1.0 - texture(tShore, su).r) * 16.0;                                  // metres from the rock
     float n = airNoise(vQ * 0.9 + uTime * 0.12) * 0.55 + airNoise(vQ * 2.7 - uTime * 0.2) * 0.3 + airNoise(vQ * 7.0) * 0.15;
     float surge = 0.5 + 0.5 * sin(uTime * 0.75 + airNoise(vQ * 0.08) * 9.0), reach = 1.1 + 2.6 * surge * airNoise(vQ * 0.16 + 3.0);
     float foam = smoothstep(reach, 0.0, off) * smoothstep(0.40, 0.66, n + 0.22 * smoothstep(0.9, 0.0, off));
     float lace = smoothstep(9.0, 2.0, off) * smoothstep(0.56, 0.60, n) * smoothstep(0.66, 0.61, n) * 0.30;          // what is left of it, drifting off
-    c = mix(c, vec3(0.38, 0.47, 0.53), clamp(foam * 0.72 + lace, 0.0, 0.75));
+    c = mix(c, vec3(0.38, 0.47, 0.53), clamp(foam * 0.72 + lace, 0.0, 0.75) * uHasShore);
   }
   if (uLampOn > 0.0) {
     vec3 toL = uLampAt - vP; float dl = length(toL); toL /= dl;
@@ -165,7 +165,7 @@ export function createOcean(renderer, uni, { phone = false, island = false } = {
   mesh.frustumCulled = false;
   return {
     mesh, uniforms: own,
-    island(on) { own.uHasShore.value = on ? 1 : 0; },
+    island(on) { own.uHasShore.value = on; },
     // sum the waves for this moment
     update(t) {
       for (const { w, W, rt, sc } of bands) {

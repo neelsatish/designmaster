@@ -39,12 +39,12 @@ in vec3 position; in vec2 uv; uniform mat4 modelMatrix, viewMatrix, projectionMa
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const PART_FRAG = `precision highp float;
 in vec2 vUv; in vec3 vP; out vec4 o;
-uniform sampler2D tMap; uniform vec3 cameraPosition; uniform vec2 uSun; uniform float uTime, uLight, uHaze, uLinear; uniform vec4 uBulb;
+uniform sampler2D tMap; uniform vec3 cameraPosition; uniform vec2 uSun; uniform float uTime, uLight, uHaze, uLinear, uShown;
 ${SKY}
 void main(){
   vec3 c = texture(tMap, vUv).rgb * uLight, V = vP - cameraPosition; float d = length(V); V /= d;
   float bank = 0.75 + 0.5 * airNoise(vP.xz * 0.0045 + uTime * 0.012);
-  float fog = uHaze * (1.0 - exp(-pow(d * 0.0017 * bank, 1.25)));
+  float fog = mix(uHaze * (1.0 - exp(-pow(d * 0.0017 * bank, 1.25))), 1.0, 1.0 - uShown);      // it comes out of the haze once it has loaded
   c = mix(c, air(normalize(vec3(V.x, 0.002 + max(V.y, 0.0), V.z))), fog);
   o = vec4(uLinear > 0.5 ? pow(c, vec3(2.2)) : c, 1.0);
 }`;
@@ -134,10 +134,10 @@ export async function createLighthouse(canvas, { onView, onFramed, pour = null }
     t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; ok(t);
   }, undefined, () => ok(null)));
   const black = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, side: THREE.DoubleSide }), occluders = [], inside = { value: 1 }, one = { value: 1 }, linear = { value: 0 };
-  const indoors = [];
+  const indoors = [], shownU = { value: 0 };
   async function part(name, haze, light) {
     const [{ geos, lo, size }, map] = await Promise.all([loadPart(name), tex(SMALL.includes(name) ? `${name}-2048` : name)]);
-    const mt = raw(PART_VERT, PART_FRAG, { tMap: { value: map }, uSun: uni.uSun, uTime: uni.uTime, uLight: light, uHaze: { value: haze }, uLinear: linear }, { side: THREE.DoubleSide });
+    const mt = raw(PART_VERT, PART_FRAG, { tMap: { value: map }, uSun: uni.uSun, uTime: uni.uTime, uLight: light, uHaze: { value: haze }, uLinear: linear, uShown: haze ? shownU : one }, { side: THREE.DoubleSide });
     for (const g of geos) {
       const m = new THREE.Mesh(g, mt); m.renderOrder = 2; m.scale.set(...size); m.position.set(lo[0] + 5, lo[1], lo[2] + 1);   // (Blender's tower stands at -5, 1)
       m.frustumCulled = false; isle.add(m); occluders.push([m, mt, black]); if (haze === 0) indoors.push(m);
@@ -187,7 +187,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     scene.environmentIntensity = 0.95;
   }
   const cam = new THREE.PerspectiveCamera(50, 1, 0.05, 9000);
-  tex('shore').then((t) => { if (t) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; uni.tShore.value = t; ocean.island(true); } });
+  tex('shore').then((t) => { if (t) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; uni.tShore.value = t; } });
   // the island comes first; the room follows while you look at it
   const loaded = Promise.all([part('isl', 0.85, one), part('tower', 0.85, one)]).then(() => { came = performance.now(); kick(); return Promise.all([part('room', 0, inside), part('desk', 0, inside), part('slab', 0, inside)]); })
     .then(() => { ready = true; desk.group.visible = shade.visible = true; buildEnv(); }).catch((e) => console.error('lighthouse', e));
@@ -272,6 +272,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
 
     // the light: how it stands now, and whether it looks at us
     const shown = came ? smooth(0, 2600, performance.now() - came) : 0, ang = (time / TURN) * Math.PI * 2 + 0.6, dip = -0.035;
+    shownU.value = shown; isle.visible = shown > 0; ocean.island(uni.tShore.value ? shown : 0);
     uni.uLampDir.value.set(Math.sin(ang), Math.cos(ang));
     beams.forEach((m, i) => { const s = i ? -1 : 1; m.material.uniforms.uDir.value.set(s * Math.sin(ang), dip, s * Math.cos(ang)).normalize(); });
     toCam.copy(cam.position).sub(uni.uLampAt.value); const far = toCam.length(); toCam.divideScalar(far);
@@ -279,7 +280,7 @@ void main(){ vec3 d = normalize(vd), c = air(d) + vec3(1.0, 0.97, 0.92) * 0.8 * 
     const flash = Math.pow(faces, 900) + 0.35 * Math.pow(faces, 60);
     power.value = 0.85 * shown * mix(0.25, 1, out); uni.uLampOn.value = shown * out; for (const m of beams) m.visible = shown > 0;
     halo.m.visible = shown > 0 && t < 0.8; halo.u.uSize.value = 7 + far * 0.075; halo.u.uAmt.value = shown * out * (0.55 + 3.4 * flash); halo.u.uFlare.value = shown * out * Math.pow(faces, 500) * 0.9;
-    const roomLit = ready ? 1 : 0;
+    const roomLit = ready;
     window_.m.visible = roomLit && t < 0.8; window_.u.uSize.value = 2.6 + near * 0.02; window_.u.uAmt.value = 0.5 * smooth(8, 45, near);
     bulb.m.visible = roomLit && t > 0.5; bulb.u.uAmt.value = 0.62 * smooth(0.5, 0.8, t); dust.visible = roomLit && t > 0.7; dustU.uAmt.value = 0.5 * smooth(0.7, 0.95, t);
     inside.value = mix(0.62, 1, smooth(0.6, 0.76, t)) + 0.4 * smooth(0.755, 0.81, t) * (1 - smooth(0.82, 0.94, t));      // eyes get used to the room, then to the window's light behind the desk
