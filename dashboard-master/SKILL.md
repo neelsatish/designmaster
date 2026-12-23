@@ -36,7 +36,7 @@ If two words in a request fight each other, say so in a line and choose. Clay is
 
 ## Colour
 
-Colour carries meaning here: a state, or the one part he can act on. Black, white and greys do the rest. Say what each colour means before using it, and use it for nothing else.
+Colour carries meaning here: a state, or the one part he can act on. Black, white and greys do the rest. Say what each colour means before using it, and use it for nothing else. For Megaladon he chose dark "but I want the slight color variation as well" (2026-12-23): greys far enough apart that panels separate from the background, plus one accent.
 
 ## Check what the toolkit can draw
 

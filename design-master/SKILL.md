@@ -1,9 +1,10 @@
 ---
 name: design-master
 description: >-
-  Design and motion work to Neel's taste: websites, 3D and shader scenes, animation,
-  design systems and motion graphics video. For dashboards, app screens and tools use dashboard-master. Also makes and applies named design rules ("make me a
-  design rule", "use cyberpunk2077"). Use when building, restyling or reviewing any of these for Neel.
+  Design and motion work to Neel's taste: websites, 3D and shader scenes, animation, design systems
+  and motion graphics video. For dashboards, app screens and tools use dashboard-master. Also makes
+  and applies named design rules ("make me a design rule", "use cyberpunk2077"). Use when building,
+  restyling or reviewing any of these for Neel.
 ---
 
 # Design master
