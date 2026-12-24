@@ -1,11 +1,7 @@
-// The sixteen cards of the ring, in order: three views of each real piece (moments.js) and one cover for each piece not
-// made yet, dealt so that no two views of one piece sit side by side. 
-import { MOMENTS } from './moments.js';
-
-export function deal(areas, projects) {
-  const decks = areas.map((a) => projects.filter((p) => p.area === a.id)
-    .flatMap((p) => Array.from({ length: p.piece ? MOMENTS[p.piece].length : 1 }, (_, i) => ({ p, src: `./formation/${p.id}-${i + 1}.webp` }))));
-  const most = Math.max(...decks.map((d) => d.length));
-  const all = Array.from({ length: most }, (_, r) => decks.flatMap((d, i) => d[(r + i) % most] ?? [])).flat();
-  return [...all.slice(1), all[0]];   // turned by one, so the card in front on arrival is a finished piece
-}
+// The sixteen cards of the ring, in order: two or three views of each finished piece ([id, view]; the pictures are
+// public/formation/<id>-<view>.webp) and the cover of the one not made yet, so that no two views of a piece sit side by side.
+const RING = [
+  ['interfaces-2', 1], ['brands-1', 1], ['interfaces-3', 1], ['motion-1', 1], ['interfaces-4', 1], ['games-1', 1], ['interfaces-1', 2], ['interfaces-2', 2],
+  ['brands-1', 2], ['interfaces-3', 2], ['motion-1', 2], ['interfaces-2', 3], ['games-1', 2], ['interfaces-4', 3], ['brands-2', 1], ['interfaces-3', 3],
+];
+export const deal = (projects) => RING.map(([id, n]) => ({ p: projects.find((p) => p.id === id), src: `./formation/${id}-${n}.webp` }));

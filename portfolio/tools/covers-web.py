@@ -2,7 +2,7 @@
 import os, sys
 from PIL import Image
 src, here = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public')
-IDS = {'dash': 'interfaces-2', 'poster': 'brands-2', 'loop': 'motion-2', 'sprites': 'games-2'}
+IDS = {'poster': 'brands-2'}   # the covers still in use; the others' cloths are in covers.py
 os.makedirs(f'{here}/covers', exist_ok=True)
 for name, pid in IDS.items():
     for side in 'lr':

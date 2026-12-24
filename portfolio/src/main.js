@@ -8,6 +8,7 @@ import { createCatalogue } from './catalogue.js';
 import { coverHTML } from './covers.js';
 import { areas, projects, byArea } from './data.js';
 import { live } from './pieces.js';
+import { stillHTML, openPage, holdPages } from './pages.js';
 import { smoothScroll } from './scroll.js';
 import { buildChart, ACROSS } from './chart.js';
 import { createStars } from './stars.js';
@@ -170,7 +171,14 @@ function fillDetail(p) {
   const a = areaOf(p), next = projects[(projects.indexOf(p) + 1) % projects.length];
   panel.style.setProperty('--c', a.accent);
   running?.stop(); running = null;
-  if (p.piece) {
+  $('.panel-art').classList.toggle('page', !!p.page);
+  if (p.page) {
+    $('.panel-art').innerHTML = stillHTML(p.page);
+    // the page starts once the picture has grown to its full size, so the two don't fight over the frame rate
+    let page = null;
+    const wait = setTimeout(() => { page = openPage($('.panel-art'), p.page, p.title); }, fromRect && !reduce ? 780 : 0);
+    running = { stop() { clearTimeout(wait); page?.stop(); }, owns: (w) => !!page?.owns(w), set() {}, get: () => ({}) };
+  } else if (p.piece) {
     $('.panel-art').innerHTML = '<canvas class="piece-live" aria-hidden="true"></canvas>';
     running = live($('.piece-live'), p.piece);
   } else $('.panel-art').innerHTML = coverHTML(p.art);
@@ -193,7 +201,7 @@ function fillControls(p) {
   $('.panel-ctl').innerHTML = p.piece ? `
     <button class="ctl-btn" type="button" data-ctl="pause" aria-pressed="${paused}">${paused ? 'Play' : 'Pause'}</button>
     <div class="ctl-seg" role="group" aria-label="Speed">${SPEEDS.map((v) => `<button type="button" data-speed="${v}" aria-pressed="${v === 1}">${v}×</button>`).join('')}</div>
-    <button class="ctl-switch" type="button" role="switch" aria-checked="true" data-ctl="follow"><i aria-hidden="true"></i><span>Follow the cursor</span></button>` : `
+    <button class="ctl-switch" type="button" role="switch" aria-checked="true" data-ctl="follow"><i aria-hidden="true"></i><span>Follow the cursor</span></button>` : p.page ? `<p class="ctl-how">${esc(p.how)}</p>` : `
     <p class="ctl-note">Move across the cloth to shift the light.</p>`;
 }
 $('.panel-ctl').addEventListener('click', (e) => {
@@ -221,6 +229,7 @@ function openDetail(p) {
   if (openId === p.id) return;
   if (!openId) { lastFocus = document.activeElement; openY = scrollY; }
   openId = p.id;
+  holdPages(true);
   fillDetail(p);
   detail.hidden = false;
   document.body.classList.add('locked');
@@ -254,6 +263,7 @@ function closeDetail() {
     document.body.classList.remove('locked');
     contours.stop();
     running?.stop(); running = null;
+    holdPages(false);
     const back = o && document.contains(o.el) && o.el.offsetParent ? o.el : $(`.tile-link[href="#${p.id}"]`) ;
     (back || lastFocus)?.focus({ preventScroll: true });
     if (inCastle) castle?.shut();                            // step back from the door, and it swings shut
@@ -410,6 +420,8 @@ $$('.c-back').forEach((b) => b.addEventListener('click', async () => {
 }));
 
 /* ---------------- keyboard ---------------- */
+// Escape pressed inside a piece that is a page of its own (public/live/embed.js)
+addEventListener('message', (e) => { if (e.data?.page === 'escape' && openId && running?.owns?.(e.source)) closeTo(); });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!allDlg.hidden) return closeAll();

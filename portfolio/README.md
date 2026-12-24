@@ -20,7 +20,7 @@ An open piece fills the screen, with its story under it (`fillDetail` in `src/ma
 Neel is comparing it with the page above, so both are kept. The sea, sky and planet are the same, then:
 1. **The lighthouse** (`src/lighthouse.js`): an island far out, its beam turning while nobody scrolls. The scroll flies in at the window of the round room under the lamp, to a desk where the laptop asks "Ready?". The way in is the `WAY` list at the top of the file.
 2. **The pour** (`src/spill.js`): no cut. The laptop lifts off the desk and the pieces fly out of its screen, past the lens. "Yeah" scrolls it for you. The scroll positions of every step are in `onDeckScroll` in `src/main.js`.
-3. **The table** (`src/deck.js`, `deck.css`): the pieces land on the table, seen from above, and four go on as things to use: a print you light, a contact sheet under a magnifying glass, a handheld, a tablet. `src/deck-light.js` lays the windows' light and the time of day over it, from dawn to night.
+3. **The table** (`src/deck.js`, `deck.css`): the pieces land on the table, seen from above, and four go on as things to use: a print you light, a contact sheet under a magnifying glass, a handheld, a tablet running the Room. `src/deck-light.js` lays the windows' light and the time of day over it, from dawn to night.
 4. **The cards**, then **every piece as widgets** (the `widgets` option in `src/catalogue.js`).
 
 The things on the table are Poly Haven scans rendered by `tools/deck-objects.py`, the two devices are modelled in `tools/deck-devices.py`, and `tools/deck-prints.mjs` draws the prints and the contact sheet. What it takes from Neel's five favourite sites is in `design-master/references/neel.md`.
@@ -35,7 +35,9 @@ Its light is path-traced once in Blender and saved into its textures, so the pag
 The room is lit differently from the outside, like a film set at dusk: `bake.py` gives it a hard pale sun from high on the right and one warm lamp. `src/room-air.js` adds the shafts in its air, live; its `SUN` and window angles repeat the ones in `bake.py` and `lighthouse.py`, so change them together.
 
 ## Adding a piece
-- Add it to `src/data.js`. A real one also needs a shader in `src/pieces.js` and three crops in `moments.js`; then run `tools/formation-cards.mjs`.
+- Add it to `src/data.js`, to the ring in `src/formation/deck.js` and to the rows in `src/catalogue.js`. Then it is one of two sorts:
+- **A shader** (`piece`) lives in `src/pieces.js`, with three crops in `moments.js`; run `tools/formation-cards.mjs`.
+- **A whole page** (`page`: Room, Pin wall, Mercury) lives in `public/live/`, one HTML file each with no build step, copied from `experiments/bolder-ui` on `claude/project-thread-k3wpj3`. To replace one, copy the new file in, swap its Google Fonts links for `embed.js` and `fonts.css`, keep the small-size rules at the end of its styles, and run `tools/live-shots.mjs`. `src/pages.js` shows it in a frame and holds it still while nobody sees it. On touch screens it runs only once opened.
 - A piece not made yet shows a cloth cover (`src/covers.js`). Those are Blender renders: `tools/covers.py`, then `tools/covers-web.py`.
 
 ## Type and colour

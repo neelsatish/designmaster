@@ -1,8 +1,9 @@
 // The lighthouse table, seen from above (table.html): where the pieces land when they pour out of the laptop (spill.js), and where
 // four of them carry on as things you can use: a print you light, a contact sheet under a magnifying glass, a handheld that
-// plays Event Horizon, and a tablet. The light over it all is deck-light.js. The page scrolls the wood like any page; only the
+// plays Event Horizon, and a tablet running the Room. The light over it all is deck-light.js. The page scrolls the wood like any page; only the
 // landing is pinned, so the prints can settle before it moves.
 import { live } from './pieces.js';
+import { stillHTML, watchPages, PLAY_IN_PLACE } from './pages.js';
 import { createLight } from './deck-light.js';
 import './deck.css';
 
@@ -12,17 +13,17 @@ const F = './formation/', D = './deck/';
 // a percentage of the screen; widths are in vmax-ish units (see deck.css). Later ones land on top.
 const PRINTS = [
   ['brands-1', D + 'moss-b', [9, 14], 25, -9, [8, 9], 48],
-  ['interfaces-2', F + 'interfaces-2-1', [92, 10], 15, 8, null, 0],
+  ['interfaces-3', F + 'interfaces-3-2', [92, 10], 15, 8, null, 0],
   ['motion-1', F + 'motion-1-2', [27, 7], 13, 5, null, 0],
-  ['games-1', D + 'horizon-a', [78, 13], 25, -4, [86, 11], 52],
+  ['interfaces-2', D + 'room-b', [78, 13], 25, -4, [86, 11], 52],
   ['interfaces-1', F + 'interfaces-1-2', [3, 47], 14, 6, null, 0],
-  ['motion-2', F + 'motion-2-1', [97, 44], 14.5, -7, [97, 32], 30],
+  ['interfaces-4', F + 'interfaces-4-3', [97, 44], 14.5, -7, [97, 32], 30],
   ['brands-1', F + 'brands-1-3', [50, 3], 13, -3, [50, 3], 28],
-  ['games-2', F + 'games-2-1', [6, 84], 15, -12, [4, 71], 32],
+  ['interfaces-3', F + 'interfaces-3-1', [6, 84], 15, -12, [4, 71], 32],
   ['motion-1', D + 'prism-a', [23, 90], 25, 4, [20, 91], 52],
   ['brands-2', F + 'brands-2-1', [91, 82], 15, 11, [98, 72], 30],
-  ['games-1', F + 'games-1-1', [42, 97], 13.5, -5, null, 0],
-  ['interfaces-1', D + 'glyphs-a', [73, 92], 25, -6, [80, 92], 50],
+  ['interfaces-4', F + 'interfaces-4-1', [42, 97], 13.5, -5, null, 0],
+  ['interfaces-2', D + 'room-a', [73, 92], 25, -6, [80, 92], 50],
   ['brands-1', D + 'moss-a', [17, 63], 20, 9, null, 0],
   ['games-1', D + 'horizon-b', [84, 62], 19, 5, null, 0],
 ];
@@ -83,6 +84,11 @@ export function createDeck(root, { projects, esc, reduce }) {
   }), { rootMargin: '300px 0px' });
   root.querySelectorAll('canvas[data-piece]').forEach((c) => io.observe(c));
 
+  /* ---- the Room runs on the tablet; on a touch screen its picture opens it ---- */
+  const tab = $('.tab .scr');
+  tab.innerHTML = PLAY_IN_PLACE ? stillHTML('room') : `<a href="#interfaces-2" aria-label="Open Room">${stillHTML('room')}</a>`;
+  watchPages(root);
+
   /* ---- the magnifying glass over the contact sheet ---- */
   const sheet = $('.sheet'), glass = $('.loupe'), lens = $('.loupe-lens'), Z = 2.7;
   let at = [0.62, 0.42], moved = false;
@@ -125,7 +131,7 @@ export function createDeck(root, { projects, esc, reduce }) {
 
   /* ---- scroll: the landing, the light, the time of day ---- */
   const air = $('.dk-light'), light = createLight(air, { still: reduce });
-  const screens = [[hand.querySelector('.scr'), [0.8, 0.82, 0.85]], [$('.tab .scr'), [0.45, 0.62, 1.0]]];
+  const screens = [[hand.querySelector('.scr'), [0.8, 0.82, 0.85]], [tab, [1.0, 0.72, 0.42]]];
   let last = { p: -1 };
   // p: the landing (0..1); on: whether any of the deck shows
   function update(p, on) {

@@ -2,6 +2,7 @@
 // ones not made yet stand in a row under their covers. Area filters sit over the grid, and the search (also ⌘K) filters by
 // area, style, colour and technique, or jumps straight to a piece.
 import { live } from './pieces.js';
+import { stillHTML, watchPages, PLAY_IN_PLACE } from './pages.js';
 import { coverHTML } from './covers.js';
 
 export const COLOURS = { navy: '#2c4c7c', gold: '#d4ac64', orange: '#e46434', red: '#cc2434' };
@@ -21,34 +22,42 @@ export function createCatalogue(root, { areas, projects, esc, widgets = false })
     { key: 'colours', name: 'Colour', opts: Object.keys(COLOURS).map((v) => ({ v, label: COLOUR_NAMES[v] })), swatch: true },
     { key: 'tech', name: 'Technique', opts: uniq('tech').map((v) => ({ v, label: v })) },
   ];
-  // the real pieces in this order (wide, two halves, wide), then the covers
-  const real = ['moss', 'glyphs', 'prism', 'horizon'];
-  const rank = (p) => (p.piece ? real.indexOf(p.piece) : 10 + projects.indexOf(p));
+  // the finished pieces in this order (two wide ones, two halves, one wide ...), then the covers
+  const real = ['room', 'moss', 'glyphs', 'prism', 'pins', 'mercury', 'horizon'];
+  const rank = (p) => (p.draft ? 10 : real.indexOf(p.page || p.piece));
   const order = [...projects].sort((a, b) => rank(a) - rank(b));
+  const art = (p) => (p.page ? stillHTML(p.page) : p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : coverHTML(p.art));
   const tile = (p) => `
-      <li class="tile ${p.piece ? `t-${p.piece}` : 't-cover'}" data-id="${p.id}">
+      <li class="tile ${p.piece ? `t-${p.piece}` : p.page ? `t-${p.page}` : 't-cover'}" data-id="${p.id}">
         <a class="tile-link" href="#${p.id}">
-          <span class="tile-art">${p.piece ? `<canvas data-piece="${p.piece}" aria-hidden="true"></canvas>` : coverHTML(p.art)}</span>
-          <span class="tile-cap"><span class="tile-name">${esc(p.title)}</span><span class="tile-kind">${p.piece ? `${esc(areaName(p.area))}, ${esc(p.kind.toLowerCase())}` : 'Not made yet'}</span></span>
+          <span class="tile-art">${art(p)}</span>
+          <span class="tile-cap"><span class="tile-name">${esc(p.title)}</span><span class="tile-kind">${p.draft ? 'Not made yet' : `${esc(areaName(p.area))}, ${esc(p.kind.toLowerCase())}`}</span></span>
         </a>
       </li>`;
 
-  // table.html's version: a running piece in a wide card, with its controls framed over the picture, next to a narrow picture of
-  // one that isn't made yet, melting into its own colour where the words sit. The pairs swap sides row by row.
+  // table.html's version: every piece runs in its card. Whole pages are used right there; the shaders have their controls framed
+  // over the picture; one that isn't made yet is a picture melting into its own colour where the words sit.
   const MELT = { interfaces: '#223a60', brands: '#86632a', motion: '#a8421c', games: '#8c1723' };
-  const widget = (p) => p.piece ? `
-      <li class="tile wd wd-live" data-id="${p.id}" style="--c:${areas.find((a) => a.id === p.area).accent}">
+  const OPEN = '<span class="wd-go">Open <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5.5 15.5 10 11 14.5"/></svg></span>';
+  const box = (p, tag, more = '') => `<${tag} class="tile-art"${more}>${art(p)}</${tag}>`;
+  const widget = ([p, size]) => p.page ? `
+      <li class="tile wd wd-live wd-page ${size}" data-id="${p.id}">
+        <a class="tile-link" href="#${p.id}"><span class="wd-text"><b>${esc(p.title)}</b><i>${esc(p.line)}</i>${OPEN}</span>${PLAY_IN_PLACE ? '' : box(p, 'span')}</a>${PLAY_IN_PLACE ? box(p, 'div', ` data-page="${p.page}" data-title="${esc(p.title)}, running"`) : ''}
+      </li>` : p.piece ? `
+      <li class="tile wd wd-live ${size}" data-id="${p.id}" style="--c:${areas.find((a) => a.id === p.area).accent}">
         <a class="tile-link" href="#${p.id}"><span class="wd-text"><b>${esc(p.title)}</b><i>${esc(p.line)}</i></span><span class="tile-art"><canvas data-piece="${p.piece}" aria-hidden="true"></canvas></span></a>
         <div class="wd-ui"><button type="button" data-play aria-label="Pause ${esc(p.title)}">${PAUSE}</button><label>Speed <input type="range" min="0.25" max="3" step="0.05" value="1" aria-label="Speed of ${esc(p.title)}"></label></div>
       </li>` : `
       <li class="tile wd wd-soon" data-id="${p.id}" style="--melt:${MELT[p.area]}">
         <a class="tile-link" href="#${p.id}"><span class="tile-art">${coverHTML(p.art)}</span><span class="wd-text"><b>${esc(p.title)}</b><i>Not made yet.</i></span></a>
       </li>`;
-  const pairs = ['moss', 'glyphs', 'prism', 'horizon'].flatMap((k, i) => { const a = projects.find((p) => p.piece === k), b = projects.filter((p) => !p.piece)[[2, 1, 0, 3][i]]; return i % 2 ? [b, a] : [a, b]; });
+  // the rows: one across the whole width, then a wide one beside a narrow one, swapping sides
+  const by = (id) => projects.find((p) => p.id === id);
+  const rows = [['interfaces-2', 'wd-wide'], ['interfaces-3', ''], ['interfaces-4', 'wd-narrow'], ['interfaces-1', 'wd-narrow'], ['brands-1', ''], ['motion-1', ''], ['brands-2', ''], ['games-1', 'wd-wide']].map(([id, size]) => [by(id), size]);
 
   root.innerHTML = `
     <header class="cat-head">
-      <h2 id="work-h">Every piece</h2>${widgets ? '\n      <p class="cat-sub">Four are finished and running below. Four are still under wraps.</p>' : ''}
+      <h2 id="work-h">Every piece</h2>${widgets ? '\n      <p class="cat-sub">Seven are finished<span class="for-mouse">, and you can use them right here</span>. <span class="for-touch">Open one to play with it. </span>The posters are still under wraps.</p>' : ''}
       <div class="cat-bar">
         <div class="cat-chips" role="group" aria-label="Show one area">
           <button type="button" data-area="" aria-pressed="true">All</button>
@@ -59,10 +68,11 @@ export function createCatalogue(root, { areas, projects, esc, widgets = false })
       </div>
       <p class="sr-only cat-count" aria-live="polite"></p>
     </header>
-    <ul class="cat-grid">${(widgets ? pairs.map(widget) : order.map(tile)).join('')}
+    <ul class="cat-grid">${(widgets ? rows.map(widget) : order.map(tile)).join('')}
     </ul>
     <p class="cat-empty" hidden>Nothing matches. <button class="linkish" type="button">Clear the filters</button></p>`;
 
+  if (widgets) watchPages(root);
   // ---- live tiles: mount when near the screen, run only while on it
   const runs = new Map();
   const io = new IntersectionObserver((es) => es.forEach((e) => {

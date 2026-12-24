@@ -16,7 +16,7 @@ const MODES: FormationMode[] = ["flat", "tilt", "ring", "gallery"];
 const App = ({ section, areas, projects }: { section: HTMLElement; areas: Area[]; projects: Piece[] }) => {
   const [mode, setMode] = useState<FormationMode>("flat");
 
-  const cards = useMemo<{ p: Piece; src: string }[]>(() => deal(areas, projects), [areas, projects]);
+  const cards = useMemo<{ p: Piece; src: string }[]>(() => deal(projects), [projects]);
   const works = useMemo(() => cards.map(({ p, src }) => ({ title: p.title, image: src, href: `#${p.id}` })), [cards]);
 
   useEffect(() => {

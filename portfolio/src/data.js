@@ -1,4 +1,5 @@
-// The four areas of work, catalogued like a star chart. One real piece per area so far; the rest are placeholders.
+// The four areas of work, catalogued like a star chart. The pieces come in three sorts: whole pages
+// (`page`, in public/live/), live shaders (`piece`, in pieces.js) and ones not made yet (slot, under a cover).
 // `accent` is the area's stripe colour (see the tokens in style.css); `code` is its catalogue number.
 
 export const areas = [
@@ -8,8 +9,8 @@ export const areas = [
   { id: 'games', code: 'NS-04', name: 'Games', line: 'Game screens, sprites and the parts in between.', accent: 'var(--red-hi)' },
 ];
 
-// Placeholders only: Neel picks the real designed pieces later.
-// Each one: id, area, code, title, kind, line, did[], stack[], repo (or null), glow (the light it throws on the page), art: its cover (see covers.js), draft.
+// A piece that isn't made yet.
+// Each one: id, area, code, title, kind, line, did[], stack[], repo (or null), glow (the light it throws on the page), how (for a page: how to use it), art: its cover (see covers.js), draft.
 const slot = (area, n, kind, art, glow) => ({
   glow,
   id: `${area}-${n}`,
@@ -30,6 +31,30 @@ const slot = (area, n, kind, art, glow) => ({
 const piece = (area, n, o) => ({ id: `${area}-${n}`, area, code: `${areas.find((a) => a.id === area).code}.${n}`, repo: null, draft: false, ...o });
 
 export const projects = [
+  piece('interfaces', 2, {
+    title: 'Room', glow: '#a8602c', kind: 'Home app', page: 'room',
+    line: 'A home app that is one photoreal room. You turn on a lamp by touching the lamp, and move the day by dragging the window.',
+    how: 'Drag a lamp up or down to dim it, sideways to change its colour.',
+    did: ['Rendered the room once for every light and every time of day, each with only that light on.', 'The page adds those pictures up live, so any lamp can take any brightness or colour and the light still falls the way it should.', 'Drag across the window to move from dawn to night, or pick a scene.'],
+    stack: ['Blender', 'WebGL shader', 'Claude'],
+    style: ['Photoreal'], tech: ['3D render', 'Relighting', 'Shader'], colours: ['orange', 'gold'],
+  }),
+  piece('interfaces', 3, {
+    title: 'Pin wall', glow: '#c23a1c', kind: 'Smart display', page: 'pins',
+    line: 'A clock, the weather, a timer and a music screen, all pushed out of a wall of thousands of pins.',
+    how: 'Push the pins, or drag to change the hour and the timer.',
+    did: ['Every pin moves on its own spring, so the wall gives way under your hand and settles again.', 'One screen turns into the next in a wave that starts at the button you pressed.', 'The music screen dances to a loop made on the spot.'],
+    stack: ['three.js', 'Claude'],
+    style: ['Bold'], tech: ['3D, live', 'Sound'], colours: ['red', 'navy', 'gold'],
+  }),
+  piece('interfaces', 4, {
+    title: 'Mercury', glow: '#8f86ad', kind: 'Sound mixer', page: 'mercury',
+    line: 'A mixer for rain, sea, fire, wind, crickets and a singing bowl, made of liquid metal. Closer to the middle is louder.',
+    how: 'Drag a drop towards the middle to hear it. It has sound.',
+    did: ['Drops merge as they meet, so the mix is one shape you can read at a glance.', 'The metal and the ground take on the colour of whatever is loudest.', 'No recordings: every sound is made in the page.'],
+    stack: ['WebGL shader', 'Web Audio', 'Claude'],
+    style: ['Minimal'], tech: ['Shader', 'Sound'], colours: ['navy', 'orange'],
+  }),
   piece('interfaces', 1, {
     title: 'Glyph icons', glow: '#34598f', kind: 'Icon set', piece: 'glyphs',
     line: 'Four 3D icons drawn entirely in text characters: a ringed planet, a crystal, a ring and a cube, each in one stripe colour.',
@@ -37,7 +62,6 @@ export const projects = [
     stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
     style: ['Retro stripe', 'Pixel'], tech: ['Shader', 'Text glyphs'], colours: ['navy', 'gold', 'orange', 'red'],
   }),
-  slot('interfaces', 2, 'Dashboard', 'dash', '#2c4c7c'),
   piece('brands', 1, {
     title: 'Moss and driftwood', glow: '#8d8055', kind: 'Style study', piece: 'moss',
     line: 'An organic style: warm beige paper, weathered wood and living moss, lit like a studio still life.',
@@ -45,7 +69,6 @@ export const projects = [
     stack: ['WebGL shader', 'Unicorn Studio (image and reference)', 'Claude'],
     style: ['Organic'], tech: ['Shader', 'AI image', 'Relighting'], colours: ['gold'],
   }),
-  slot('brands', 2, 'Poster', 'poster', '#d4ac64'),
   piece('motion', 1, {
     title: 'Prism', glow: '#5a4a8c', kind: 'Light study', piece: 'prism',
     line: 'A glass prism turning slowly in a white beam, splitting it into a spectrum that fans out with diffraction fringes.',
@@ -53,7 +76,6 @@ export const projects = [
     stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
     style: ['Minimal'], tech: ['Shader', 'Ray tracing'], colours: ['navy', 'gold', 'orange', 'red'],
   }),
-  slot('motion', 2, 'Loop', 'loop', '#e46434'),
   piece('games', 1, {
     title: 'Event Horizon', glow: '#6f6c66', kind: 'Title screen', piece: 'horizon',
     line: 'The title screen for a game about falling slowly into a black hole.',
@@ -61,7 +83,7 @@ export const projects = [
     stack: ['WebGL shader', 'Unicorn Studio (reference)', 'Claude'],
     style: ['Space', 'Monochrome'], tech: ['Shader', 'Ray tracing'], colours: ['red'],
   }),
-  slot('games', 2, 'Sprite sheet', 'sprites', '#cc2434'),
+  slot('brands', 2, 'Poster', 'poster', '#d4ac64'),
 ];
 
 // catalogue numbers, in order: 001, 002 ...

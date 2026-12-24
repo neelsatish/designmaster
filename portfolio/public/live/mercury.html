@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mercury mixer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="./embed.js"></script>
+<link rel="stylesheet" href="./fonts.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#e4e2ea;color:#17141f;font:500 17px/1.3 "Instrument Sans",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas.d{cursor:grabbing}
+.l{position:fixed;left:0;top:0;pointer-events:none;text-align:center;width:110px;margin:-24px 0 0 -55px;padding:4px;border-radius:10px;outline-offset:2px}
+.l b{display:block;font-weight:600;font-size:21px}.l span{font-variant-numeric:tabular-nums;color:#3b3649}
+.l:focus-visible{outline:3px solid #17141f}
+#p{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);font:inherit;font-weight:600;min-height:48px;padding:0 26px;border:0;border-radius:12px;background:#17141f;color:#fff;cursor:pointer}
+#p:focus-visible{outline:3px solid #17141f;outline-offset:3px}
+@media(max-height:460px){.l{font-size:15px}.l b{font-size:17px}}
+@media(max-aspect-ratio:135/100){#p{left:14px;top:14px;bottom:auto;transform:none;min-height:44px;padding:0 18px}}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas><div id="ls" role="group" aria-label="Sounds"></div><button id="p">Play</button>
+<script id="fs" type="x-shader">#version 300 es
+precision highp float;out vec4 O;
+#define N 24
+uniform vec2 res;uniform float t,amp;uniform vec3 B[N];uniform vec3 C[N];uniform sampler2D sky;uniform vec3 mixc;
+float F(vec2 p){float f=0.;for(int i=0;i<N;i++){vec2 d=p-B[i].xy;float q=B[i].z*B[i].z/(dot(d,d)+1e-5);f+=q*q;}return f;}
+float FS(vec2 p,vec2 o){float f=0.;for(int i=0;i<N;i++){vec2 d=p+o*B[i].z*13.-B[i].xy;float q=B[i].z*B[i].z/(dot(d,d)+1e-5);f+=q*q;}return f;}
+vec3 env(vec3 d){d=normalize(d);float a=.55,c=cos(a),s=sin(a);d=vec3(d.x,c*d.y-s*d.z,s*d.y+c*d.z);
+ vec2 u=vec2(atan(d.x,-d.y)/6.28318+.60,acos(clamp(d.z,-1.,1.))/3.14159);vec2 gx=dFdx(u),gy=dFdy(u);gx.x-=floor(gx.x+.5);gy.x-=floor(gy.x+.5);vec3 v=textureGrad(sky,u,gx*.7,gy*.7).rgb;v*=v;return v/(1.02-min(v,1.));}
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){float m=min(res.x,res.y);vec2 p=(gl_FragCoord.xy-.5*res)/m;
+ vec2 e=vec2(1.2/m,0.);
+ float w=.0035*amp;vec2 q=p+w*vec2(sin(p.y*23.+t*2.1)+sin(p.y*41.-t*3.3)*.5,sin(p.x*21.-t*1.8)+sin(p.x*37.+t*2.9)*.5);
+ vec2 g=vec2(0.);float f=0.;vec3 col=vec3(0.);float R=0.;
+ for(int i=0;i<N;i++){vec2 d=q-B[i].xy;float dd=dot(d,d)+1e-5,k=B[i].z*B[i].z/dd,k2=k*k;f+=k2;g+=-4.*k2*d/dd;float ws=k2;col+=C[i]*ws;R+=B[i].z*ws;}
+ col/=max(f,1e-6);R/=max(f,1e-6);
+ // ground: pale stone, lit from the upper left, with the metal's shadow and its colour thrown back
+ vec2 Ld=vec2(-.026,.038);float sh=0.;sh+=smoothstep(.12,1.7,FS(p,Ld));sh+=smoothstep(.12,1.7,FS(p,Ld*.45))*.8;
+ float gl=smoothstep(.02,.9,f);
+ vec3 ground=mix(vec3(.80,.79,.835),vec3(.93,.925,.945),smoothstep(-.8,.7,p.y-p.x*.5));
+ ground=mix(ground,ground*mixc*1.2,.42*smoothstep(1.1,.0,length(p)));
+ ground*=1.-.40*min(sh,1.5);ground+=col*gl*.10;ground+=(hash(gl_FragCoord.xy)-.5)*.018;
+ // metal: a sheet with a rounded rim; the height of one drop is exactly a sphere's
+ float s=1./sqrt(max(f,1e-6)),in_=max(1.-s,0.);
+ float hh=pow(in_+1e-4,.5);vec2 dh=R*.62*.5/hh*(.5*s/max(f,1e-6))*g;
+ dh+=amp*.05*vec2(cos(q.x*34.+t*2.3),cos(q.y*31.-t*2.));
+ vec3 n=normalize(vec3(-dh,1.)),V=normalize(vec3(p*.5,-1.)),r=reflect(V,n);
+ vec3 c=env(r);
+ // a second, dimmer bounce off the ground near the rim
+ float up=smoothstep(-.75,-.35,r.z);c=mix(ground*.35,c,up);
+ float lum=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(lum)*col*1.8,.50);
+ float hi=pow(max(dot(r,normalize(vec3(-.5,.62,.6))),0.),260.);c+=hi*5.;hi=pow(max(dot(r,normalize(vec3(.7,-.3,.65))),0.),60.);c+=hi*col*.7;
+ c*=mix(.45,1.,smoothstep(0.,.35,hh));c*=1.15;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);c=pow(clamp(c,0.,1.),vec3(1./2.2));
+ float aa=length(g)*1.1/m;float a=smoothstep(1.-aa,1.+aa,f);
+ O=vec4(mix(ground,c,a),1.);}
+</script>
+<script type="module">
+const $=s=>document.querySelector(s),cv=$('#c'),gl=cv.getContext('webgl2',{antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:location.search.includes('step')}),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,$('#fs').textContent));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(pr,'a'),2,gl.FLOAT,false,0,0);
+const u=n=>gl.getUniformLocation(pr,n),Lc={res:u('res'),t:u('t'),amp:u('amp'),B:u('B'),C:u('C'),mixc:u('mixc')};
+// ---- the sounds. Colours are the metal's own tint
+const D=[['Rain',[.30,.62,1.15],.72],['Sea',[.10,.95,.92],0],['Fire',[1.35,.42,.12],.5],['Wind',[.86,.92,1.0],0],['Crickets',[.62,1.05,.22],0],['Bowl',[1.05,.36,1.1],0]].map(([n,c,v],i)=>({n,c,v,i,x:0,y:0,vx:0,vy:0,r:.07,tail:[{x:0,y:0},{x:0,y:0}]}));
+const beads=Array.from({length:5},(_,i)=>({a:i*1.9,s:.10+.05*(i%3),d:.13+.035*i}));
+const SILVER=[.95,.93,1.0];let w,h,m,E={x:0,y:0};
+D.forEach(d=>{const e=document.createElement('div');e.className='l';e.tabIndex=0;e.setAttribute('role','slider');e.setAttribute('aria-label',d.n);e.setAttribute('aria-valuemin',0);e.setAttribute('aria-valuemax',100);e.innerHTML=`<b>${d.n}</b><span></span>`;$('#ls').append(e);d.e=e;d.o=e.querySelector('span');
+ e.onkeydown=k=>{const s={ArrowUp:.1,ArrowRight:.1,ArrowDown:-.1,ArrowLeft:-.1}[k.key];if(s){k.preventDefault();d.v=Math.max(0,Math.min(1,d.v+s))}}});
+const home=d=>{const a=Math.PI/2-(d.i+.5)*Math.PI/3;return{x:Math.cos(a)*E.x,y:Math.sin(a)*E.y}};
+const at=d=>{const q=home(d),k=1-.64*d.v;return{x:q.x*k,y:q.y*k}};
+function size(){w=innerWidth;h=innerHeight;m=Math.min(w,h);const k=Math.min(devicePixelRatio||1,2);cv.width=w*k;cv.height=h*k;gl.viewport(0,0,cv.width,cv.height);E=w>h*1.35?{x:Math.min(.40*w/m,.66,w/m/2-.24),y:.345}:{x:Math.min(.35*w/m,.45),y:Math.min(.34*h/m,.62,(h/m/2-.235)/.866)}}
+size();D.forEach(d=>{Object.assign(d,at(d));d.tail.forEach(t=>{t.x=d.x;t.y=d.y})});
+addEventListener('resize',size);
+const pt=e=>({x:(e.clientX-w/2)/m,y:(h/2-e.clientY)/m});let g=null,wob=.25;
+cv.onpointerdown=e=>{const p=pt(e);let b=null,q=.2;for(const d of D){const k=Math.hypot(d.x-p.x,d.y-p.y);if(k<q){q=k;b=d}}wob=1;if(b){g={d:b,p,ox:b.x-p.x,oy:b.y-p.y};cv.setPointerCapture(e.pointerId);cv.classList.add('d');start()}};
+cv.onpointermove=e=>{if(!g)return;g.p=pt(e);const d=g.d,q=home(d),L=Math.hypot(q.x,q.y),px=g.p.x+g.ox,py=g.p.y+g.oy;d.v=Math.max(0,Math.min(1,(1-Math.hypot(px/E.x,py/E.y)*E.x/Math.hypot(E.x,0)-.06)/.62))};
+cv.onpointerup=cv.onpointercancel=()=>{if(g){g=null;wob=1;cv.classList.remove('d')}};
+let t=0,amp=.25;const Bf=new Float32Array(72),Cf=new Float32Array(72);
+function put(i,x,y,r,c){Bf.set([x,y,r],i*3);Cf.set(c,i*3)}
+function tick(dt){t+=dt;wob+=(.22-wob)*Math.min(1,dt*1.4);amp=calm?0:wob;let sum=0;const mc=[0,0,0];
+ for(const d of D){const f=at(d),dr=calm?0:.008;let x=f.x+Math.sin(t*.7+d.i*2)*dr,y=f.y+Math.cos(t*.6+d.i*1.3)*dr;const held=g&&g.d===d;if(held){x=g.p.x+g.ox;y=g.p.y+g.oy}
+  const K=held?320:60,c=held?26:8.5;for(let n=0;n<2;n++){const q=dt/2;d.vx+=((x-d.x)*K-d.vx*c)*q;d.vy+=((y-d.y)*K-d.vy*c)*q;d.x+=d.vx*q;d.y+=d.vy*q}
+  d.r+=((.082+.056*d.v+(held?.008:0))-d.r)*Math.min(1,dt*6);
+  let p=d;d.tail.forEach((k,i)=>{const z=Math.min(1,dt*(held?9-i*3:7));k.x+=(p.x-k.x)*z;k.y+=(p.y-k.y)*z;p=k});
+  put(1+d.i,d.x,d.y,d.r,d.c);put(7+d.i,d.tail[0].x,d.tail[0].y,d.r*.55,d.c);put(13+d.i,d.tail[1].x,d.tail[1].y,d.r*.36,d.c);
+  sum+=d.v;for(let i=0;i<3;i++)mc[i]+=d.c[i]*d.v;
+  const L=Math.hypot(d.x/E.x,d.y/E.y)||1,ho=home(d),hl=Math.hypot(ho.x,ho.y),ax=ho.x/hl,ay=ho.y/hl;
+  const P=w<=h*1.35,lx=P?d.x:d.x+(Math.abs(ax)<.3?0:ax*(d.r+.085)),ly=P?d.y+(ay>.3?d.r+.075:-d.r-.075):d.y+(Math.abs(ax)<.3?Math.sign(ay)*(d.r+.048):ay*(d.r+.03));
+  d.e.style.transform=`translate(${(w/2+lx*m).toFixed(1)}px,${(h/2-ly*m).toFixed(1)}px)`;const pc=Math.round(d.v*100);if(d.pc!==pc){d.pc=pc;d.o.textContent=pc?pc+'%':'Off';d.e.setAttribute('aria-valuenow',pc)}}
+ const R=.115+.026*sum,br=calm?0:.003*Math.sin(t*1.5);put(0,0,0,R+br,sum?mc.map((c,i)=>(c/sum)*.55+SILVER[i]*.45):SILVER);
+ beads.forEach((b,i)=>{const a=b.a+t*b.s*(calm?0:1),q=(R+b.d)*(.85+.1*Math.sin(t*.4+i));put(19+i,Math.cos(a)*q,Math.sin(a)*q*(w>h?.9:1),.013+.007*(i%3),SILVER)});
+ for(let i=0;i<3;i++)mix[i]+=((sum?mc[i]/sum:1)*Math.min(1,sum)+Math.max(0,1-sum)-mix[i])*Math.min(1,dt*3);
+ gl.uniform2f(Lc.res,cv.width,cv.height);gl.uniform1f(Lc.t,t);gl.uniform1f(Lc.amp,amp);gl.uniform3fv(Lc.B,Bf);gl.uniform3fv(Lc.C,Cf);gl.uniform3fv(Lc.mixc,mix);gl.drawArrays(gl.TRIANGLES,0,3);sound()}
+const mix=[1,1,1];
+// ---- the sounds are made here from noise and sine waves, no recordings
+let ac,on=false,master,G=[],nxt=[0,0];
+function start(){if(!ac)make();if(!on)toggle()}
+function toggle(){if(!ac)make();on=!on;on?ac.resume():ac.suspend();$('#p').textContent=on?'Pause':'Play'}$('#p').onclick=toggle;
+function make(){ac=new(window.AudioContext||webkitAudioContext);master=ac.createGain();master.gain.value=.8;const lim=ac.createDynamicsCompressor();master.connect(lim).connect(ac.destination);
+ const nb=ac.createBuffer(2,ac.sampleRate*6,ac.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+ const noise=(type,f,q,g,out)=>{const s=ac.createBufferSource(),b=ac.createBiquadFilter(),a=ac.createGain();s.buffer=nb;s.loop=true;s.loopStart=Math.random()*2;b.type=type;b.frequency.value=f;b.Q.value=q;a.gain.value=g;s.connect(b).connect(a).connect(out);s.start();return{b,a}};
+ const lfo=(f,d,p)=>{const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;a.gain.value=d;o.connect(a).connect(p);o.start()};
+ G=D.map(()=>{const a=ac.createGain();a.gain.value=0;a.connect(master);return a});
+ noise('highpass',2600,.3,.13,G[0]);noise('bandpass',900,.5,.16,G[0]);
+ let s=noise('lowpass',520,.4,.55,G[1]);lfo(.11,.36,s.a.gain);lfo(.11,260,s.b.frequency);s=noise('highpass',3000,.2,.045,G[1]);lfo(.11,.04,s.a.gain);
+ noise('lowpass',190,.6,.8,G[2]);
+ s=noise('bandpass',420,2.6,.75,G[3]);lfo(.07,190,s.b.frequency);lfo(.19,.35,s.a.gain);
+ for(const [f,r] of[[4300,15],[4720,13.2]]){const o=ac.createOscillator(),a=ac.createGain(),b=ac.createGain();o.frequency.value=f;a.gain.value=.02;b.gain.value=.5;lfo(r,.02,a.gain);lfo(f===4300?.7:.53,.5,b.gain);o.connect(a).connect(b).connect(G[4]);o.start()}
+ for(const [f,g] of[[174,.16],[174.7,.16],[349,.06],[471,.035],[523,.03]]){const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;a.gain.value=g;lfo(.09+f/9000,g*.6,a.gain);o.connect(a).connect(G[5]);o.start()}
+ make.nb=nb}
+function sound(){if(!on)return;const n=ac.currentTime;D.forEach((d,i)=>G[i].gain.setTargetAtTime(d.v**1.6,n,.08));
+ if(D[2].v>0&&n>nxt[0]){nxt[0]=n+Math.random()**2*.35;const s=ac.createBufferSource(),b=ac.createBiquadFilter(),a=ac.createGain();s.buffer=make.nb;b.type='bandpass';b.frequency.value=1200+Math.random()*3500;b.Q.value=1.5;const v=.25+Math.random()*.8;a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+.012+Math.random()*.04);s.connect(b).connect(a).connect(G[2]);s.start(n,Math.random()*5,.08)}
+ if(D[0].v>0&&n>nxt[1]){nxt[1]=n+Math.random()*.12;const o=ac.createOscillator(),a=ac.createGain(),f=900+Math.random()*2200;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*1.5,n+.03);a.gain.setValueAtTime(.05*Math.random(),n);a.gain.exponentialRampToValueAtTime(.0005,n+.045);o.connect(a).connect(G[0]);o.start(n);o.stop(n+.05)}}
+let last=0;function loop(n){const dt=Math.min(.033,(n-last)/1000||.016);last=n;tick(dt);requestAnimationFrame(loop)}
+const im=new Image;im.crossOrigin='anonymous';im.onload=()=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+ if(!location.search.includes('step'))requestAnimationFrame(loop);window.ready=1};im.src='sky.jpg';
+window.mTick=tick;window.mSet=(i,v)=>D[i].v=v;
+</script></body></html>

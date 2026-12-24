@@ -85,7 +85,9 @@ canvas.on { opacity: 1 !important; }
 
 .tab { position: relative; grid-column: 1 / 9; aspect-ratio: 2.2 / 1.58; margin-left: -4%; }
 .tab .scr { left: 9.09%; top: 12.97%; width: 76.36%; height: 66.46%; border-radius: 4px; }
-.demo-glyphs .demo-copy { grid-column: 9 / 13; }
+.demo-room .demo-copy { grid-column: 9 / 13; }
+
+.tab .scr a { position: absolute; inset: 0; }
 
 @media (max-width: 880px) {
   .deck { --u: min(1vw, 0.52vh); --wood: 1240px; }
@@ -127,13 +129,21 @@ canvas.on { opacity: 1 !important; }
 .one-page .cat-bar { margin-top: 14px; flex-wrap: wrap; justify-content: center; gap: 12px 32px; }
 .one-page .cat-grid { gap: clamp(12px, 1.15vw, 18px); }
 .wd { position: relative; border-radius: 16px; overflow: hidden; background: #1d1c1b; }
-.one-page .wd { grid-column: span 5; } .one-page .wd-live { grid-column: span 7; } .one-page .cat-grid.filtered .wd { grid-column: span 6; }
+.one-page .wd { grid-column: span 5; } .one-page .wd-live { grid-column: span 7; } .one-page .wd-narrow { grid-column: span 5; } .one-page .cat-grid.filtered .wd { grid-column: span 6; }
 .wd .tile-link { display: flex; flex-direction: column; height: 100%; }
 .wd .tile-link:focus-visible { outline-offset: -3px; border-radius: 16px; }
 .wd-text { display: block; padding: clamp(22px, 2.2vw, 34px) clamp(22px, 2.2vw, 34px) clamp(18px, 1.7vw, 26px); }
 .wd-text b { display: block; font: 400 clamp(28px, 2.5vw, 40px)/1.05 var(--display); letter-spacing: -0.03em; }
 .wd-text i { display: block; margin-top: 10px; max-width: 52ch; font-style: normal; font-size: 16.5px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
 .one-page .wd-live .tile-art { flex: 1; min-height: clamp(280px, 30vw, 460px); aspect-ratio: auto; margin: 0 10px 10px; border-radius: 9px; }
+/* a piece that is a page of its own is used right in its card, so only its words are the link */
+.wd-page { display: flex; flex-direction: column; }
+.wd-page > .tile-link { height: auto; flex: none; }
+.wd-page > .tile-art { flex: 1; min-height: clamp(300px, 34vw, 560px); aspect-ratio: auto; margin: 0 10px 10px; border-radius: 9px; }
+.one-page .wd.wd-wide { grid-column: 1 / -1; } .wd-wide > .tile-art, .wd-wide .tile-link > .tile-art { min-height: min(48vw, 780px) !important; }
+.wd-go { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font: 550 16px/1 var(--sans); }
+.wd-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t2) var(--ease-out); }
+.tile-link:hover .wd-go svg { transform: translateX(4px); }
 /* the framed control card that sits over the picture */
 .wd-ui { position: absolute; left: clamp(22px, 2.2vw, 34px); bottom: clamp(22px, 2.2vw, 34px); display: flex; align-items: center; gap: 16px; padding: 8px 18px 8px 8px; border-radius: 12px; background: rgba(24, 24, 24, 0.66); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 14px 30px -14px rgba(0, 0, 0, 0.7); font: 500 15px/1 var(--sans); }
 .wd-ui button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.12); cursor: pointer; }
@@ -151,8 +161,10 @@ canvas.on { opacity: 1 !important; }
 .wd-soon .wd-text b { font-weight: 300; font-size: clamp(44px, 4.6vw, 76px); line-height: 0.95; color: #fbf7ec; }
 .wd-soon .wd-text i { margin-inline: auto; color: rgba(255, 252, 243, 0.92); }
 @media (max-width: 880px) {
-  .one-page .wd, .one-page .wd-live, .one-page .cat-grid.filtered .wd { grid-column: 1 / -1; }
+  .one-page .wd, .one-page .wd-live, .one-page .wd-narrow, .one-page .cat-grid.filtered .wd { grid-column: 1 / -1; }
   .wd-soon, .wd-soon .tile-link { min-height: 120vw; }
+  .one-page .wd-page .tile-art { flex: none; min-height: 0 !important; aspect-ratio: 16 / 10; }
+  .one-page .wd-page > .tile-art { aspect-ratio: 4 / 5; }   /* running in place, on a narrow window */
   .wd-ui { position: static; margin: 0 10px 10px; background: #2a2927; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .wd-ui label { flex: 1; } .wd-ui input { flex: 1; width: auto; }
   .wd-live .tile-link { height: auto; }
 }
