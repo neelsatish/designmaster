@@ -1,0 +1,10 @@
+[
+{"title":"Sour","cover":"covers/sour.jpg","audio":"tracks/sour.mp3","note":"Bright house","loop":true},
+{"title":"Call Back","cover":"covers/callback.jpg","audio":"tracks/callback.mp3","note":"Funk","loop":true},
+{"title":"Deep End","cover":"covers/deepend.jpg","audio":"tracks/deepend.mp3","note":"Dub techno","loop":true},
+{"title":"Monobloc","cover":"covers/monobloc.jpg","audio":"tracks/monobloc.mp3","note":"Bossa nova","loop":true},
+{"title":"Adrift","cover":"covers/adrift.jpg","audio":"tracks/adrift.mp3","note":"Ambient","loop":true},
+{"title":"Loud","cover":"covers/loud.jpg","audio":"tracks/loud.mp3","note":"Breakbeat","loop":true},
+{"title":"Player Two","cover":"covers/playertwo.jpg","audio":"tracks/playertwo.mp3","note":"Chip tune","loop":true},
+{"title":"Low Tide","cover":"covers/lowtide.jpg","audio":"tracks/lowtide.mp3","note":"Slow and dusty","loop":true}
+]
