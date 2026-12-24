@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Three bolder interfaces</title>
-<meta name="claude:search" content="Three interface experiments you can play with: a home app that is a lit, photoreal living room, a clock and weather wall made of thousands of moving pins, and a sound mixer made of liquid metal drops.">
+<meta name="claude:search" content="Three interface experiments you can play with: a home app that is a photoreal house cut open, with every lamp a control, a clock and weather wall made of thousands of moving pins, and a sound mixer made of liquid metal drops.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b0807}
@@ -10,7 +10,7 @@ nav a{display:grid;place-items:center;min-height:44px;padding:0 15px;border-radi
 nav a[aria-current]{background:#ffffff26;color:#fff}nav a:hover{color:#fff}nav a:focus-visible{outline:2px solid #fff;outline-offset:1px}
 @media(max-width:600px){nav{left:50%;right:auto;transform:translateX(-50%);top:10px}}
 </style></head><body>
-<iframe id="f" title="The room" allow="autoplay"></iframe>
+<iframe id="f" title="Room" allow="autoplay"></iframe>
 <nav aria-label="Designs"><a href="#room">Room</a><a href="#pins">Pin wall</a><a href="#mercury">Mercury</a></nav>
 <script>{const N={room:'Room',pins:'Pin wall',mercury:'Mercury'},f=document.getElementById('f');let cur;
 const go=()=>{const k=N[location.hash.slice(1)]?location.hash.slice(1):'room';if(k===cur)return;cur=k;const n=f.cloneNode();n.title=N[k];n.src=k+'.html';document.getElementById('f').replaceWith(n);document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
