@@ -37,7 +37,7 @@ The room is lit differently from the outside, like a film set at dusk: `bake.py`
 ## Adding a piece
 - Add it to `src/data.js`, to the ring in `src/formation/deck.js` and to the rows in `src/catalogue.js`. Then it is one of two sorts:
 - **A shader** (`piece`) lives in `src/pieces.js`, with three crops in `moments.js`; run `tools/formation-cards.mjs`.
-- **A whole page** (`page`: Room, Pin wall, Mercury) lives in `public/live/`, one HTML file each with no build step, copied from `experiments/bolder-ui` on `claude/project-thread-k3wpj3`. To replace one, copy the new file in, swap its Google Fonts links for `embed.js` and `fonts.css`, keep the small-size rules at the end of its styles, and run `tools/live-shots.mjs`. `src/pages.js` shows it in a frame and holds it still while nobody sees it. On touch screens it runs only once opened.
+- **A whole page** (`page`: Room, Pin wall, Mercury) lives in `public/live/`, one HTML file each with no build step, copied from `experiments/bolder-ui` on `claude/project-thread-k3wpj3`. To replace one, copy the new file in, swap its Google Fonts links for `embed.js` and `fonts.css`, keep what our copy changed (Room: the small-frame styles, `stack`, `VH<520` and `keepsEscape`; Mercury: its styles' last lines and `size()`), and run `tools/live-shots.mjs`. `src/pages.js` shows it in a frame and holds it still while nobody sees it. On touch screens it runs only once opened.
 - A piece not made yet shows a cloth cover (`src/covers.js`). Those are Blender renders: `tools/covers.py`, then `tools/covers-web.py`.
 
 ## Type and colour

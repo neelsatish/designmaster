@@ -33,9 +33,9 @@ const piece = (area, n, o) => ({ id: `${area}-${n}`, area, code: `${areas.find((
 export const projects = [
   piece('interfaces', 2, {
     title: 'Room', glow: '#a8602c', kind: 'Home app', page: 'room',
-    line: 'A home app that is one photoreal room. You turn on a lamp by touching the lamp, and move the day by dragging the window.',
-    how: 'Drag a lamp up or down to dim it, sideways to change its colour.',
-    did: ['Rendered the room once for every light and every time of day, each with only that light on.', 'The page adds those pictures up live, so any lamp can take any brightness or colour and the light still falls the way it should.', 'Drag across the window to move from dawn to night, or pick a scene.'],
+    line: 'A home app that is a photoreal house, cut open. Tap a room to fly in, touch a lamp to turn it on, and drag a window to move the day.',
+    how: 'Tap a room to go in. Drag a lamp up or down to dim it, sideways to change its colour.',
+    did: ['Rendered four rooms once for every light and every time of day, each picture with only that light on.', 'The page adds those pictures up live, so any lamp can take any brightness or colour and the light still falls the way it should.', 'A scene changes the whole house at once: Film, Party, Asleep.'],
     stack: ['Blender', 'WebGL shader', 'Claude'],
     style: ['Photoreal'], tech: ['3D render', 'Relighting', 'Shader'], colours: ['orange', 'gold'],
   }),

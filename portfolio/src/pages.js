@@ -14,7 +14,12 @@ export function openPage(box, key, title) {
   box.append(f);
   return {
     active(v) { on = v; send(); },
-    stop() { removeEventListener('message', hear); f.remove(); },
+    stop() {
+      removeEventListener('message', hear);
+      // hand its pictures' memory back at once: Room holds a lot of it
+      try { f.contentDocument.querySelectorAll('canvas').forEach((c) => c.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()); } catch { /* not loaded, or another origin */ }
+      f.remove();
+    },
     owns: (w) => w === f.contentWindow,
   };
 }
