@@ -2,7 +2,7 @@
 
 Sent 2026-12-23 as inspiration after a dashboard he called "probably the worst dashboard I've ever seen". He likes Aurex Living best; the others are "for you to get the idea". Quotes are his. The rest is Claude's reading. Colours are sampled from the pictures; sizes are estimates at the pictures' 1200px width.
 
-## What the four share
+## What the first four share
 
 - Cards are flat. Depth comes from two or three close greys, and the only real shadow is under the whole window.
 - One or two loud things per screen, on a quiet field.
@@ -36,6 +36,15 @@ What he likes: "the simple type, the slight color variations", "how the pictures
 ## CityCare (hospital, light over black)
 
 - White cards above a solid black band that holds the alerts. The split separates "how things are" from "what needs you".
+
+## Helios Investments (finance, dark plum)
+
+Sent 2026-12-31: "can you redesign meg dashboard using this insp". Unlike the other four, its cards are outlined and it uses glow.
+
+- The window is a lit plum-grey, `#5d565d` at the top falling to `#373737`. The cards on it are almost black, `#0a0a0a`, with a thin grey outline. That contrast is the look: a black window with grey cards loses it.
+- Poppins for headings and buttons, Urbanist for rows and small text. Both are free to ship (OFL).
+- One gradient, `#947990` to `#4e3549` to clear, marks whatever is selected. Everything else that can be pressed is a black pill or a thin outline.
+- The loudest thing is a sunrise behind the main button. On Megaladon the arc over it became the RAM gauge, so it has a job.
 
 ## What not to copy
 
