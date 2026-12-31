@@ -10,7 +10,7 @@ description: >-
 
 A website is there to be remembered. A dashboard is there to be read, many times a day, often for a few seconds. This skill is separate because the website skill's advice (one memorable idea, rich material, a scene carried through) made a worse dashboard. It holds what Neel said and what one failed build taught. You already know layout, type, charts and accessibility, so use your full range for the rest.
 
-Read `references/looks.md` before choosing a look. It has the four dashboards Neel picked, measured, with what to take from each and what not to. If the work is for one of his brands, its colours are in `design-master/references/brands.md` or in the project's own files.
+Read `references/looks.md` before choosing a look. It has the dashboards Neel picked, measured, with what to take from each and what not to. If the work is for one of his brands, its colours are in `design-master/references/brands.md` or in the project's own files.
 
 ## Before drawing
 
