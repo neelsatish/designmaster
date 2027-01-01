@@ -4,12 +4,13 @@
   /* stepped temple motif, as woven into the Gadwal borders */
   --temple: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 60' preserveAspectRatio='none'%3E%3Cpath d='M0 60V54H3V46H6V37H10V27H14V16H18V6H21V0H23V6H26V16H30V27H34V37H38V46H41V54H44V60Z'/%3E%3C/svg%3E");
 }
-[data-ground] { background: var(--g); color: var(--ink); --edge: var(--g); --mark: var(--ink); }
+:where([data-ground]) { background: var(--g); color: var(--ink); --edge: var(--g); --mark: var(--ink); }
+/* Silk: quiet grounds so the photos carry the colour; the strong dye stays in the woven border */
 [data-colour=silk] {
-  & #kanchi { --g: #f2ac3b; --ink: #41131c; }
-  & #cotton { --g: #07585c; --ink: #fff4e2; --mark: #f2ac3b; }
-  & #gadwal { --g: #9c0f52; --ink: #fff4e2; --mark: #ffc768; }
-  & #ilkal { --g: #3a1259; --ink: #fff4e2; --mark: #f2ac3b; }
+  & #kanchi { --g: #f3e7d3; --ink: #41131c; --mark: #7a1630; --edge: #d3952f; }
+  & #cotton { --g: #0d3033; --ink: #f6ecdc; --mark: #e5b766; --edge: #14585a; }
+  & #gadwal { --g: #f1dfd9; --ink: #41131c; --mark: #7a1630; --edge: #8a1f4b; }
+  & #ilkal { --g: #24162e; --ink: #f6ecdc; --mark: #e5b766; --edge: #4b2a63; }
 }
 [data-colour=white] .coll { --g: #fff; --ink: #41131c; --mark: #5a0d21;
   &#kanchi { --edge: #f2ac3b; } &#cotton { --edge: #07787c; } &#gadwal { --edge: #b3125e; } &#ilkal { --edge: #4f1a78; } }
@@ -89,7 +90,7 @@ h1 .rise { display: block; overflow: clip; overflow-clip-margin: .12em; & > span
 .wrap { max-width: 1680px; margin: auto; padding: clamp(72px, 11vh, 130px) var(--pad) clamp(130px, 19vh, 210px); }
 .edge { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: clamp(40px, 5vw, 76px); background: var(--edge); -webkit-mask: var(--temple) bottom left / clamp(29px, 3.66vw, 56px) 100% round; mask: var(--temple) bottom left / clamp(29px, 3.66vw, 56px) 100% round; transform: scaleY(var(--h, 1)); transform-origin: bottom; pointer-events: none; z-index: 1; }
 .coll::before, footer::before { content: ''; position: absolute; inset: 0 0 auto; height: 14px; border-bottom: 2px solid var(--mark); opacity: .9; }
-[data-colour=white] .coll::before { height: 26px; background: var(--edge); border-bottom: 4px double var(--gold); opacity: 1; }
+:is([data-colour=white], [data-colour=silk]) .coll::before { height: 26px; background: var(--edge); border-bottom: 4px double var(--gold); opacity: 1; }
 #kanchi .edge { z-index: 3; }
 .coll h2 { font-size: clamp(38px, 5.4vw, 92px); line-height: 1.02; }
 .head p { display: flex; gap: 22px; align-items: center; margin-top: clamp(14px, 2vh, 24px); font-size: 18px; }
@@ -129,7 +130,7 @@ footer .wrap { display: grid; grid-template-columns: 1.3fr 1.2fr 1fr 1.2fr; gap:
 .chat { position: fixed; right: 20px; bottom: 20px; z-index: 15; display: flex; align-items: center; gap: 10px; color: #fff; & span { background: #fff; color: var(--maroon); padding: 8px 16px; border-radius: 20px; box-shadow: 0 2px 10px #0002; } & svg { width: 56px; height: 56px; padding: 11px; border-radius: 50%; background: #14683c; } }
 .tint { position: fixed; z-index: 15; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 24px; background: #fff; color: var(--maroon); box-shadow: 0 2px 14px #0003; font-size: 14px;
   & b { font-weight: 400; padding: 0 8px 0 12px; } & button { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px 0 9px; border-radius: 18px; &[aria-pressed=true] { background: #41131c14; } }
-  & i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #41131c40; } & [data-c=silk] i { background: conic-gradient(#f2ac3b 25%, #07585c 0 50%, #9c0f52 0 75%, #3a1259 0); } & [data-c=maroon] i { background: #5a0d21; } }
+  & i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #41131c40; } & [data-c=silk] i { background: conic-gradient(#d3952f 25%, #14585a 0 50%, #8a1f4b 0 75%, #4b2a63 0); } & [data-c=maroon] i { background: #5a0d21; } }
 .chat, .tint { transition: translate .6s var(--out), opacity .3s; }
 body:has(.bar[data-over]) :is(.chat, .tint) { translate: 0 90px; opacity: 0; visibility: hidden; }
 
