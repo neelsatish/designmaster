@@ -46,6 +46,7 @@ Sent 2026-12-31: "can you redesign meg dashboard using this insp". Unlike the ot
 - One gradient, `#947990` to `#4e3549` to clear, marks whatever is selected. Everything else that can be pressed is a black pill or a thin outline.
 - The loudest thing is a sunrise behind the main button. On Megaladon the arc over it became the RAM gauge, so it has a job.
 - Neel on the first version, which had a plain gradient behind the cards and the stick of RAM in one: "make a nicer background with effects, dont use the ram stick anymore". The answer was folds of plum satin rendered in Blender, with cards that show a blurred, darkened copy of the same picture. That gives frosted glass in an app that can't blur.
+- The next note was "smoother, liquid glass". Flat frosting with a thin outline wasn't it. What made it read as liquid glass: wide, soft folds behind with no dust or fine stripes, edges that bend the folds, and light only on the rims that face it. It was drawn by a small Rust file on the processor, so the picture and the app use the same code.
 
 ## What not to copy
 
