@@ -105,7 +105,8 @@ h1 .rise { display: block; overflow: clip; overflow-clip-margin: .12em; & > span
 .row .head { display: flex; justify-content: space-between; align-items: end; gap: 32px; margin-bottom: clamp(32px, 5vh, 60px); & p { flex: none; margin: 0 0 8px; } }
 .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(12px, 1.7vw, 30px); }
 
-.photo { display: block; aspect-ratio: 4 / 5; }
+.card { display: flex; flex-direction: column; }
+.photo { display: block; flex: none; aspect-ratio: 4 / 5; }
 .roll { display: block; position: relative; height: 100%; overflow: hidden; clip-path: inset(0 0 100% 0); transition: clip-path 1.3s var(--out);
   & img { position: absolute; left: 0; top: -5%; width: 100%; height: 110%; object-fit: cover; translate: 0 var(--y, 0); }
   & .alt { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); transition: clip-path .9s var(--out); }
@@ -113,7 +114,8 @@ h1 .rise { display: block; overflow: clip; overflow-clip-margin: .12em; & > span
 .card.in .roll { clip-path: inset(0); }
 .card:nth-child(2) .roll { transition-delay: .09s; } .card:nth-child(3) .roll { transition-delay: .18s; } .card:nth-child(4) .roll { transition-delay: .27s; }
 @media (hover: hover) { .card:hover .alt { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
-.info { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: end; margin-top: 14px;
+/* price and Add sit at the foot of the card, level across a row however long the names run */
+.info { flex: 1; display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; gap: 6px 12px; margin-top: 14px;
   & h3 { grid-column: 1 / -1; font-weight: 400; font-size: 16px; line-height: 1.35; text-wrap: pretty; & small { display: block; font-size: 13px; line-height: 1.7; opacity: .85; } }
   & .price { font-size: 19px; line-height: 36px; } }
 .big .info h3 { font-size: 20px; & small { font-size: 15px; } } .big .price { font-size: 24px; }

@@ -176,7 +176,7 @@ function scroll() {
   }
   rows.forEach((c, i) => {
     const r = c.parentElement.getBoundingClientRect(); if (r.bottom < -200 || r.top > vh + 200) return
-    c.style.transform = wide ? `translateY(${((i % 4) * 46 * clamp((r.top - vh * .12) / (vh * .88))).toFixed(1)}px)` : ''
+    c.style.transform = wide ? `translateY(${((i % 4) * 46 * clamp((r.top - vh * .5) / (vh * .5))).toFixed(1)}px)` : ''
   })
 }
 const ask = () => { if (!queued) { queued = true; requestAnimationFrame(scroll) } }
